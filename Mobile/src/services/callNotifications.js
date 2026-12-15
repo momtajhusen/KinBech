@@ -198,7 +198,8 @@ export async function displayIncomingCall(call, { fullScreen = false } = {}) {
     visibility: AndroidVisibility.PUBLIC,
     ongoing: true,
     autoCancel: false,
-    color: '#16A34A',
+    smallIcon: 'notification_icon',
+    color: '#047857',
     showTimestamp: true,
     pressAction: {
       id: 'default',

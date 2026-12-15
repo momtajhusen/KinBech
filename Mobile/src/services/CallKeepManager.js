@@ -75,7 +75,7 @@ function callOptions() {
         channelId: 'com.codersalpha.kinbech.calls',
         channelName: 'KinBech calls',
         notificationTitle: 'KinBech voice call',
-        notificationIcon: 'ic_launcher',
+        notificationIcon: 'notification_icon',
       },
     },
   };

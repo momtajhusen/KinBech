@@ -27,7 +27,7 @@ const REASONS = {
 };
 const LOW_CONFIDENCE = { icon: 'help-circle-outline', text: 'This could be a few different things.' };
 
-function CheckContent({ photo, suggestion, onChoose, voiceBar }) {
+function CheckContent({ photo, suggestion, onChoose }) {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { height } = useWindowDimensions();
@@ -123,8 +123,6 @@ function CheckContent({ photo, suggestion, onChoose, voiceBar }) {
           </Pressable>
         </ScrollView>
 
-        {voiceBar ? <View style={styles.voice}>{voiceBar}</View> : null}
-
         <View style={styles.actions}>
           <PressableScale style={styles.actionFlex} contentStyle={styles.secondary} onPress={unsure}>
             <Text style={styles.secondaryText}>{"I'm not sure"}</Text>
@@ -144,12 +142,12 @@ function CheckContent({ photo, suggestion, onChoose, voiceBar }) {
 /**
  * Shown only when the AI is unsure what the cover photo shows: the seller confirms its guess,
  * picks another item, says they are not sure, or retakes the photo.
- * `onChoose` gets 'main', an alternative `{ title, category }`, 'unsure' or 'retake'. `voiceBar` shows above the buttons.
+ * `onChoose` gets 'main', an alternative `{ title, category }`, 'unsure' or 'retake'.
  */
-export default function AiItemCheckModal({ visible, photo, suggestion, onChoose, voiceBar }) {
+export default function AiItemCheckModal({ visible, photo, suggestion, onChoose }) {
   return (
     <Modal visible={!!visible && !!suggestion} transparent animationType="none" statusBarTranslucent onRequestClose={() => onChoose('unsure')}>
-      {visible && suggestion ? <CheckContent photo={photo} suggestion={suggestion} onChoose={onChoose} voiceBar={voiceBar} /> : null}
+      {visible && suggestion ? <CheckContent photo={photo} suggestion={suggestion} onChoose={onChoose} /> : null}
     </Modal>
   );
 }
@@ -311,10 +309,6 @@ const createStyles = (colors) =>
       fontSize: 12.5,
       fontWeight: '800',
       color: colors.primary,
-    },
-    voice: {
-      paddingHorizontal: 16,
-      paddingTop: 12,
     },
     actions: {
       flexDirection: 'row',

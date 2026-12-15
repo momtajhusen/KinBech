@@ -146,6 +146,7 @@ export async function displayAlert({ id, title, body, data, image }) {
     channelId: isDigest ? DIGEST_CHANNEL_ID : ALERT_CHANNEL_ID,
     importance: isDigest ? AndroidImportance.DEFAULT : AndroidImportance.HIGH,
     sound: isDigest ? 'default' : ALERT_SOUND,
+    smallIcon: 'notification_icon',
     color: '#047857',
     showTimestamp: true,
     pressAction: {

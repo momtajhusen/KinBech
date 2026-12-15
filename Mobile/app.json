@@ -23,7 +23,7 @@
         "foregroundImage": "./assets/icons/adaptive-icon.png",
         "backgroundImage": "./assets/icons/adaptive-icon-background.png",
         "monochromeImage": "./assets/icons/adaptive-icon-monochrome.png",
-        "backgroundColor": "#047857"
+        "backgroundColor": "#FFFFFF"
       },
       "softwareKeyboardLayoutMode": "resize",
       "package": "com.codersalpha.kinbech",
@@ -58,7 +58,7 @@
       ]
     },
     "web": {
-      "favicon": "./assets/icons/app-icon.png"
+      "favicon": "./assets/icons/favicon.png"
     },
     "experiments": {
       "reactCompiler": true
@@ -127,6 +127,7 @@
       "./plugins/withGradleMemory",
       "./plugins/withScrollStyle",
       "./plugins/withLaunchGradient",
+      "./plugins/withNotificationIcon",
       "./plugins/withAgoraSlim",
       "./plugins/withReleaseSigning",
       "./plugins/withReleaseSigning",

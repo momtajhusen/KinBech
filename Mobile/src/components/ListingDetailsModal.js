@@ -71,7 +71,7 @@ function Field({ field, value, onChange }) {
   );
 }
 
-function DetailsContent({ details, values, onChange, onSave, onSkip, voiceBar }) {
+function DetailsContent({ details, values, onChange, onSave, onSkip }) {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { height } = useWindowDimensions();
@@ -126,8 +126,6 @@ function DetailsContent({ details, values, onChange, onSave, onSkip, voiceBar })
             ))}
           </ScrollView>
 
-          {voiceBar ? <View style={styles.voice}>{voiceBar}</View> : null}
-
           <View style={styles.actions}>
             <PressableScale style={styles.actionFlex} contentStyle={styles.secondary} onPress={onSkip}>
               <Text style={styles.secondaryText}>Skip</Text>
@@ -149,10 +147,9 @@ function DetailsContent({ details, values, onChange, onSave, onSkip, voiceBar })
 
 /**
  * Item-specific details (RAM and storage for a phone, kilometres for a bike) asked after AI fills
- * the form. Every field is optional. `values` is `{ [field.key]: value }`, changed with `onChange(key, value)`
- * (the voice helper fills them too); `voiceBar` shows above the buttons.
+ * the form. Every field is optional. `values` is `{ [field.key]: value }`, changed with `onChange(key, value)`.
  */
-export default function ListingDetailsModal({ visible, details, values, onChange, onSave, onSkip, voiceBar }) {
+export default function ListingDetailsModal({ visible, details, values, onChange, onSave, onSkip }) {
   const open = !!visible && !!details?.fields?.length;
   return (
     <Modal visible={open} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={onSkip}>
@@ -163,7 +160,6 @@ export default function ListingDetailsModal({ visible, details, values, onChange
           onChange={onChange}
           onSave={onSave}
           onSkip={onSkip}
-          voiceBar={voiceBar}
         />
       ) : null}
     </Modal>
@@ -309,10 +305,6 @@ const createStyles = (colors) =>
       fontSize: 13,
       fontWeight: '700',
       color: colors.textMuted,
-    },
-    voice: {
-      paddingHorizontal: 16,
-      paddingTop: 12,
     },
     actions: {
       flexDirection: 'row',

@@ -15,6 +15,7 @@ import {
   SUPPORT_PHONE,
   SUPPORT_PHONE_HREF,
 } from '../content/brand';
+import { DOWNLOAD_ICON_SRC, QR_LOGO_SRC } from '../content/brandAssets';
 
 const PERKS = [
   { icon: LoginRounded, text: 'One-tap Google sign-in', ne: 'Google बाट साइन इन', tone: 'blue' },
@@ -51,7 +52,7 @@ export default function Download({ embedded = false }) {
     <Reveal as="div" className="download-card" variant="scale" delay={100}>
       <div className="download-card-main">
         <div className="download-app">
-          <img src="/app-icon.png?v=4" alt="" width="76" height="76" className="download-app-icon" />
+          <img src={DOWNLOAD_ICON_SRC} alt="" width="76" height="76" className="download-app-icon" />
           <div className="download-app-text">
             <strong>KinBech</strong>
             <span>Buy &amp; sell near you</span>
@@ -79,7 +80,7 @@ export default function Download({ embedded = false }) {
       <div className="download-qr" aria-hidden>
         <div className="download-qr-code">
           <img src={PLAY_QR_SRC} alt="" width="150" height="150" />
-          <img src="/app-icon.png?v=4" alt="" className="download-qr-logo" width="34" height="34" />
+          <img src={QR_LOGO_SRC} alt="" className="download-qr-logo" width="34" height="34" />
         </div>
         <strong>Scan to install</strong>
         <span>Open your phone camera and point it here</span>

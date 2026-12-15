@@ -35,12 +35,7 @@ import ListingLiveModal from '../components/ListingLiveModal';
 import PublishConfirmModal from '../components/PublishConfirmModal';
 import AiItemCheckModal from '../components/AiItemCheckModal';
 import ListingDetailsModal from '../components/ListingDetailsModal';
-import SellVoiceBar, { VoiceToggle } from '../components/SellVoiceBar';
 import { useListingDetailsStep } from '../hooks/useListingDetailsStep';
-import { useSellVoice } from '../hooks/useSellVoice';
-import { useSellVoiceSetting } from '../hooks/useSellVoiceSetting';
-import { readDetails } from '../utils/listingDetails';
-import { describeControls, detailsForVoice, runVoiceTurn } from '../utils/sellVoiceControls';
 import ListingMediaPreview from '../components/ListingMediaPreview';
 import { analysedPhotoKey, priceWarning, useListingAiFill, USED_PRICE_SHARE } from '../hooks/useListingAiFill';
 import { AiFillButton, AiFillNotice } from '../components/AiFillStatus';
@@ -85,8 +80,6 @@ function assignVideoSlot(prev, videoItem) {
 }
 
 const CONDITIONS = ['New', 'Good', 'Fair'];
-// Room at the end of the form so the floating voice bar never covers the last field.
-const VOICE_BAR_SPACE = 72;
 const MEETUP_OPTIONS = ['Public place', 'Seller location', 'Buyer location'];
 
 function FloatingField({
@@ -210,11 +203,8 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
   const [price, setPrice] = useState(editListing?.price != null ? String(editListing.price) : '');
   const priceTextRef = useRef(price);
   priceTextRef.current = price;
-  // No automatic keyboard while the details card is open or the voice helper is talking.
+  // No automatic keyboard while the details card is open.
   const holdFocusRef = useRef(false);
-  const voiceOnRef = useRef(false);
-  const [voicePhoto, setVoicePhoto] = useState(null);
-  const [voiceOn, setVoiceOn] = useSellVoiceSetting({ askMic: !isEdit });
   const [location, setLocation] = useState(
     () => editListing?.location || (isEdit ? '' : getHomePlace()?.location || '')
   );
@@ -424,11 +414,9 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
         revealField(priceAnchorRef, priceRef);
       };
       if (ai.limitReached) {
-        setVoicePhoto(pickedUri);
         setTimeout(focusPrice, 350);
       } else {
         aiFillDetails({ silent: true, photoUri: pickedUri, onlyEmpty: true }).then((result) => {
-          if (result !== 'blocked') setVoicePhoto(pickedUri);
           if (result !== 'blocked' && result !== 'confirm') setTimeout(focusPrice, 250);
         });
       }
@@ -445,8 +433,7 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
     if (choice === 'retake') {
       pickPhoto(0);
     } else if (choice === 'unsure') {
-      // While the voice helper talks, the keyboard would only interrupt it.
-      if (!voiceOnRef.current) revealField(titleAnchorRef, titleRef);
+      revealField(titleAnchorRef, titleRef);
     } else {
       focusEmptyPrice();
     }
@@ -524,100 +511,7 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
     onClosed: () => focusEmptyPrice(),
   });
 
-  // The Hindi voice helper talks from the moment AI has read the cover photo until the listing is posted.
-  const voiceActive = !isEdit && voiceOn && Boolean(mainPhoto) && voicePhoto === mainPhoto && !submitting && !alertConfig?.live;
-  const voiceStage = ai.filling ? 'reading' : ai.pending ? 'check' : detailsStep.open ? 'details' : confirmOpen ? 'publish' : 'form';
-  const applyVoiceSet = (set, descriptionAdd) => {
-    if (set.title) {
-      setTitle(set.title);
-      clearFieldError('title');
-    }
-    if (set.category) {
-      const item = categories.find((cat) => cat.label === set.category);
-      categoryTouchedRef.current = true;
-      setCategory(set.category);
-      if (item) setAiCategory(item);
-      chipScrollRef.current?.scrollTo({ x: 0, animated: true });
-    }
-    if (set.condition && CONDITIONS.includes(set.condition)) setCondition(set.condition);
-    if (set.price) {
-      setPrice(String(set.price));
-      clearFieldError('price');
-    }
-    if (typeof set.negotiable === 'boolean') setNegotiable(set.negotiable);
-    if (descriptionAdd) {
-      setDescription((current) => (current.trim() ? `${current.trim()}\n${descriptionAdd}` : descriptionAdd));
-    }
-  };
-
-  // Everything on the screen the seller could tap right now, so the voice helper can tap it for them.
-  const voiceControls = () => {
-    const list = [];
-    const add = (id, kind, label, run, extra = {}) => list.push({ id, kind, label, run, ...extra });
-    const fieldAnchors = { photos: photoAnchorRef, title: titleAnchorRef, description: descAnchorRef, price: priceAnchorRef, location: locationAnchorRef };
-    const fieldInputs = { title: titleRef, description: descRef, price: priceRef, location: locationRef };
-    if (confirmOpen) {
-      add('publish_now', 'button', 'Final review: "Publish now" — posts the listing', () => submitListing(), { later: true });
-      add('edit_review', 'button', 'Final review: "Edit" — closes the review and goes back to the form', () => setConfirmOpen(false));
-    } else if (!detailsStep.open && !ai.pending) {
-      add('publish', 'button', 'Publish button — checks the form and opens the final review', () => publish());
-    }
-    if (detailsStep.open) {
-      add('save_details', 'button', `${detailsStep.details.label} details card: save`, () => detailsStep.save(), { later: true });
-      add('skip_details', 'button', `${detailsStep.details.label} details card: skip / close`, () => detailsStep.skip(), { later: true });
-    } else if (detailsStep.known) {
-      add('edit_details', 'button', `Open the ${detailsStep.known.label} details card to change details`, () => detailsStep.edit());
-    }
-    add('description', 'text', 'Description box: replace the whole description with this English text', (value) => setDescription(String(value)));
-    add('meetup', 'select', 'Meetup choice', (value) => setMeetup(value), { options: MEETUP_OPTIONS, value: meetup });
-    add('show_field', 'select', 'Scroll the form to a section', (value) => revealField(fieldAnchors[value]), { options: Object.keys(fieldAnchors) });
-    add('type_in', 'select', 'Open the keyboard in a field so the seller types it by hand', (value) => revealField(fieldAnchors[value], fieldInputs[value]), {
-      options: Object.keys(fieldInputs),
-      later: true,
-    });
-    if (!ai.filling) add('ai_refill', 'button', 'AI sparkle button — read the cover photo again and refill the form', () => aiFillDetails());
-    add('view_cover', 'button', 'Show the cover photo full screen', () => openMediaPreview(0), { later: true });
-    add('change_cover', 'button', 'Take or choose a new cover photo', () => pickPhoto(0), { later: true });
-    const freeSlot = Array.from({ length: VIDEO_SLOT_INDEX - 1 }, (_, i) => i + 1).find((i) => !photos[i]?.uri);
-    if (freeSlot) add('add_photo', 'button', 'Add another photo', () => pickPhoto(freeSlot), { later: true });
-    if (!photos[VIDEO_SLOT_INDEX]?.uri) add('add_video', 'button', 'Record a short video', () => pickVideo(VIDEO_SLOT_INDEX), { later: true });
-    add('clear_form', 'button', 'Clear — removes the photo and empties the whole form', () => resetForm(), { later: true });
-    add('back', 'button', 'Back — leave the sell screen', () => handleBack(), { later: true });
-    return list;
-  };
-
-  const voice = useSellVoice({
-    active: voiceActive,
-    stage: voiceStage,
-    paused: keyboardHeight > 0 || previewIndex != null || limitModal || (!!alertConfig && !alertConfig.live),
-    buildTurn: () => ({
-      form: { title, description, category, condition, price, negotiable, location, meetup },
-      categories: categories.map((cat) => cat.label),
-      conditions: CONDITIONS,
-      aiPrice: ai.aiPrice,
-      check: ai.pending ? ai.pending.suggestion : null,
-      details: detailsForVoice(detailsStep, (known) => readDetails(known, description)),
-      controls: describeControls(voiceControls()),
-    }),
-    applyTurn: (turn, when) =>
-      runVoiceTurn(turn, when, {
-        controls: voiceControls(),
-        applySet: applyVoiceSet,
-        detailsStep,
-        savedDetails: detailsStep.known ? readDetails(detailsStep.known, description) : {},
-        pending: ai.pending,
-        answerCheck: answerAiCheck,
-        confirmOpen,
-        openPublish: publish,
-        closePublish: () => setConfirmOpen(false),
-        confirmPublish: () => {
-          if (!repeatCheck.checking) submitListing();
-        },
-      }),
-  });
-  voiceOnRef.current = voiceActive && !voice.muted;
-  holdFocusRef.current = detailsStep.openRef.current || voiceOnRef.current;
-  const voiceBar = voiceActive ? <SellVoiceBar voice={voice} inline /> : null;
+  holdFocusRef.current = detailsStep.openRef.current;
 
   const formDirty = Boolean(
     photos.some((item) => item?.uri) || title.trim() || description.trim() || price.trim() || searchWords.length
@@ -626,7 +520,6 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
   const resetForm = () => {
     Keyboard.dismiss();
     ai.reset();
-    setVoicePhoto(null);
     uploadedRef.current = null;
     setPreviewIndex(null);
     setPhotos([]);
@@ -904,7 +797,7 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
       <View style={styles.flex}>
         <FormScroll
           ref={scrollRef}
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 12 + (voiceActive ? VOICE_BAR_SPACE : 0) }]}
+          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 12 }]}
         >
           {!isEdit ? (
             <PostQuotaBanner quota={quota} onUpgrade={() => navigation.navigate(ROUTES.SUBSCRIPTION)} />
@@ -919,7 +812,6 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
               ) : null}
             </View>
             <View style={styles.mediaCountRow}>
-              {!isEdit ? <VoiceToggle value={voiceOn} onChange={setVoiceOn} /> : null}
               <AiFillButton filling={ai.filling} onPress={() => aiFillDetails()} />
             </View>
           </View>
@@ -1240,10 +1132,6 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
             )}
           </Pressable>
         </FormScroll>
-
-        {keyboardHeight === 0 && voiceActive ? (
-          <SellVoiceBar voice={voice} style={[styles.voiceFloat, { bottom: insets.bottom + 8 }]} />
-        ) : null}
       </View>
 
       <ListingMediaPreview
@@ -1263,7 +1151,6 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
         photo={ai.pending?.photoUri || null}
         suggestion={ai.pending?.suggestion}
         onChoose={answerAiCheck}
-        voiceBar={voiceBar}
       />
       <ListingDetailsModal
         visible={detailsStep.open}
@@ -1272,10 +1159,8 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
         onChange={detailsStep.setValue}
         onSave={detailsStep.save}
         onSkip={detailsStep.skip}
-        voiceBar={voiceBar}
       />
       <PublishConfirmModal
-        voiceBar={voiceBar}
         visible={confirmOpen}
         photo={mainPhoto ? resolveMediaUrl(mainPhoto) : null}
         photoCount={photos.filter((item) => item?.uri).length}
@@ -1655,11 +1540,6 @@ const createStyles = (colors) => ({
   },
   locBtn: {
     paddingLeft: 6,
-  },
-  voiceFloat: {
-    position: 'absolute',
-    left: 12,
-    right: 12,
   },
   continueBtn: {
     marginTop: 6,
