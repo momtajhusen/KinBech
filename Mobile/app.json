@@ -2,7 +2,7 @@
   "expo": {
     "name": "KinBech",
     "slug": "kinbech",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icons/app-icon.png",
     "userInterfaceStyle": "automatic",
@@ -27,6 +27,7 @@
       },
       "softwareKeyboardLayoutMode": "resize",
       "package": "com.codersalpha.kinbech",
+      "versionCode": 958200,
       "googleServicesFile": "./google-services.json",
       "newArchEnabled": false,
       "permissions": [
