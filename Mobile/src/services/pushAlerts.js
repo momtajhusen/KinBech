@@ -1,3 +1,5 @@
+import i18n from 'i18next';
+
 const KinBechCall = require('../../modules/kinbech-call').default;
 // Android fixes a channel's sound when it is created, so a new sound needs a new channel id.
 const ALERT_CHANNEL_ID = 'kinbech-alerts-v2';
@@ -47,15 +49,15 @@ export async function ensureAlertChannel() {
   const notifee = notifeeModule.default;
   await notifee.createChannel({
     id: ALERT_CHANNEL_ID,
-    name: 'KinBech alerts',
+    name: i18n.t('pushAlerts.alertsChannel'),
     importance: AndroidImportance.HIGH,
     sound: ALERT_SOUND,
     vibration: true,
   });
   await notifee.createChannel({
     id: DIGEST_CHANNEL_ID,
-    name: 'Daily updates',
-    description: 'Your daily summary, nearby finds and listing tips',
+    name: i18n.t('pushAlerts.digestChannel'),
+    description: i18n.t('pushAlerts.digestChannelDescription'),
     importance: AndroidImportance.DEFAULT,
     sound: 'default',
   });
@@ -123,13 +125,15 @@ export async function displayAlert({ id, title, body, data, image }) {
   }
   const senderImage = pictureUrl(data?.image || image || '');
   const productImage = pictureUrl(data?.listingImage || '');
-  const bigPicture = isDigest ? pictureUrl(data?.bigPicture || '') : '';
+  const bigPicture = isDigest || ['admin_push', 'interest_alert', 'price_drop'].includes(data?.type)
+    ? pictureUrl(data?.bigPicture || '')
+    : '';
   if (isChat && chatId && KinBechCall?.showChatAlert) {
     try {
       const shown = await KinBechCall.showChatAlert({
         chatId,
         title,
-        body: body || 'New message',
+        body: body || i18n.t('pushAlerts.newMessage'),
         listingTitle: data?.listingTitle ? String(data.listingTitle) : '',
         senderImage,
         itemImage: productImage,
@@ -170,7 +174,7 @@ export async function displayAlert({ id, title, body, data, image }) {
       person,
       messages: [
         {
-          text: body || 'New message',
+          text: body || i18n.t('pushAlerts.newMessage'),
           timestamp: Date.now(),
           person,
         },

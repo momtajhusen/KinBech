@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTranslation } from 'react-i18next';
 import {
   FadeIn,
   FadeInDown,
@@ -40,6 +41,7 @@ export default function PostLimitModal({ visible, quota, onClose, ...rest }) {
 }
 
 function LimitContent({ quota, onClose, onSeePlans, onContact }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const fill = useSharedValue(0);
@@ -51,23 +53,23 @@ function LimitContent({ quota, onClose, onSeePlans, onContact }) {
   }, [fill]);
 
   const limit = quota.limit || 0;
-  const wait = timeUntil(quota.resetsAt) || '24h';
+  const wait = timeUntil(quota.resetsAt) || t('postQuota.hours24');
   const custom = quota.source === 'custom';
   const onPlan = quota.source === 'plan' && quota.plan;
   const lead = custom
-    ? `KinBech set your account to ${limit} post${limit === 1 ? '' : 's'} a day.`
+    ? t('postLimit.leadCustom', { count: limit })
     : onPlan
-      ? `Your ${quota.plan.name} plan includes ${limit} post${limit === 1 ? '' : 's'} a day, and you have used them all.`
-      : `You have posted ${limit} item${limit === 1 ? '' : 's'} in the last 24 hours, the most allowed for free.`;
+      ? t('postLimit.leadPlan', { count: limit, name: quota.plan.name })
+      : t('postLimit.leadFree', { count: limit });
 
   const rows = [
-    { icon: 'time-outline', tint: colors.info, title: `Next free post in ${wait}`, sub: 'Each post frees up 24 hours after you posted it.' },
+    { icon: 'time-outline', tint: colors.info, title: t('postQuota.nextFreeIn', { time: wait }), sub: t('postLimit.freesUpSub') },
     custom
-      ? { icon: 'chatbubbles-outline', tint: colors.primary, title: 'Need more?', sub: 'Message KinBech support to change your limit.' }
-      : { icon: 'rocket-outline', tint: colors.primary, title: onPlan ? 'Need more posts?' : 'Post more with a plan', sub: onPlan ? 'Pick a bigger plan for more posts every day.' : 'Plans give you more posts every day. Pay with eSewa, Khalti, IME Pay or bank.' },
+      ? { icon: 'chatbubbles-outline', tint: colors.primary, title: t('postLimit.needMore'), sub: t('postLimit.needMoreCustomSub') }
+      : { icon: 'rocket-outline', tint: colors.primary, title: onPlan ? t('postLimit.needMorePosts') : t('postLimit.postMoreWithPlan'), sub: onPlan ? t('postLimit.biggerPlanSub') : t('postLimit.plansSub') },
   ];
   if (quota.hints?.length) {
-    rows.push({ icon: 'shield-checkmark-outline', tint: colors.warning, title: 'Or raise your free limit', sub: `${quota.hints[0][0].toUpperCase()}${quota.hints.slice(0, 2).join(' or ').slice(1)}.` });
+    rows.push({ icon: 'shield-checkmark-outline', tint: colors.warning, title: t('postLimit.raiseFreeLimit'), sub: `${quota.hints[0][0].toUpperCase()}${quota.hints.slice(0, 2).join(t('postLimit.orJoin')).slice(1)}.` });
   }
 
   return (
@@ -77,7 +79,7 @@ function LimitContent({ quota, onClose, onSeePlans, onContact }) {
           <LinearGradient colors={['#064E3B', colors.gradientStart, colors.gradientEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
             <View style={styles.heroCircleLg} pointerEvents="none" />
             <View style={styles.heroCircleSm} pointerEvents="none" />
-            <Pressable onPress={onClose} hitSlop={10} style={styles.close} accessibilityLabel="Close">
+            <Pressable onPress={onClose} hitSlop={10} style={styles.close} accessibilityLabel={t('postLimit.close')}>
               <Icon name="close" size={18} color="#FFFFFF" />
             </Pressable>
             <Reanimated.View entering={ZoomIn.delay(100).duration(320)}>
@@ -89,12 +91,12 @@ function LimitContent({ quota, onClose, onSeePlans, onContact }) {
                 </View>
               </Pulse>
             </Reanimated.View>
-            <Text style={styles.heroTitle}>Today's posts are used up</Text>
+            <Text style={styles.heroTitle}>{t('postLimit.heroTitle')}</Text>
             <View style={styles.meter}>
               <View style={styles.meterTrack}>
                 <Reanimated.View style={[styles.meterFill, fillStyle]} />
               </View>
-              <Text style={styles.meterText}>{quota.used ?? limit} / {limit} used</Text>
+              <Text style={styles.meterText}>{t('postLimit.used', { used: quota.used ?? limit, limit })}</Text>
             </View>
           </LinearGradient>
 
@@ -117,11 +119,11 @@ function LimitContent({ quota, onClose, onSeePlans, onContact }) {
                 <LinearGradient colors={colors.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.primary}>
                   <Shimmer />
                   <Icon name={custom ? 'chatbubbles' : 'rocket'} size={18} color="#FFFFFF" />
-                  <Text style={styles.primaryText}>{custom ? 'Contact support' : 'See plans'}</Text>
+                  <Text style={styles.primaryText}>{custom ? t('postLimit.contactSupport') : t('postLimit.seePlans')}</Text>
                 </LinearGradient>
               </PressableScale>
               <Pressable onPress={onClose} style={({ pressed }) => [styles.secondary, pressed && { opacity: 0.7 }]}>
-                <Text style={styles.secondaryText}>Maybe later</Text>
+                <Text style={styles.secondaryText}>{t('postLimit.maybeLater')}</Text>
               </Pressable>
             </Reanimated.View>
           </View>

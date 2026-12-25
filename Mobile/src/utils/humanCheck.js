@@ -1,4 +1,5 @@
 import { Alert, AppState, Linking } from 'react-native';
+import i18n from 'i18next';
 
 const RETURN_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -22,11 +23,11 @@ function waitForReturn() {
 function askToVerify() {
   return new Promise((resolve) => {
     Alert.alert(
-      'Quick security check',
-      'We noticed many sign-in attempts from this number or network. Confirm you are human in your browser, then come back to KinBech.',
+      i18n.t('humanCheck.title'),
+      i18n.t('humanCheck.message'),
       [
-        { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
-        { text: 'Verify', onPress: () => resolve(true) },
+        { text: i18n.t('humanCheck.cancel'), style: 'cancel', onPress: () => resolve(false) },
+        { text: i18n.t('humanCheck.verify'), onPress: () => resolve(true) },
       ],
       { cancelable: true, onDismiss: () => resolve(false) }
     );
@@ -44,12 +45,12 @@ export async function withHumanCheck(send) {
   if (info?.code !== 'CAPTCHA_REQUIRED' || !/^https:\/\//i.test(info?.verifyUrl || '')) return first;
 
   if (!(await askToVerify())) {
-    return { data: info, error: 'A quick security check is needed before we can send the code.' };
+    return { data: info, error: i18n.t('humanCheck.needed') };
   }
   try {
     await Linking.openURL(info.verifyUrl);
   } catch {
-    return { data: info, error: 'Could not open the browser for the security check.' };
+    return { data: info, error: i18n.t('humanCheck.browserFailed') };
   }
   await waitForReturn();
   return send({ captchaTicket: info.captchaTicket });

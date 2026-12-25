@@ -1,5 +1,6 @@
 import { forwardRef } from 'react';
 import { Image, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { LinearGradient } from 'expo-linear-gradient';
 import Icon from './Icon';
 import { BRAND_TAGLINE } from '../content/brand';
@@ -12,6 +13,7 @@ const ListingShareCard = forwardRef(function ListingShareCard(
   { listing, style },
   ref,
 ) {
+  const { t } = useTranslation();
   const shareUrl = buildListingShareUrl(listing?.id);
   const priceLabel = formatSharePrice(listing?.price);
 
@@ -63,7 +65,7 @@ const ListingShareCard = forwardRef(function ListingShareCard(
             backgroundColor: 'rgba(255,255,255,0.18)',
           }}
         >
-          <Text style={{ color: '#fff', fontSize: 9, fontWeight: '800' }}>FOR SALE</Text>
+          <Text style={{ color: '#fff', fontSize: 9, fontWeight: '800' }}>{t('listingShare.forSale')}</Text>
         </View>
       </LinearGradient>
 
@@ -96,7 +98,7 @@ const ListingShareCard = forwardRef(function ListingShareCard(
             numberOfLines={2}
             style={{ color: '#fff', fontSize: 18, fontWeight: '800', lineHeight: 22 }}
           >
-            {listing?.title || 'New listing'}
+            {listing?.title || t('listingShare.newListing')}
           </Text>
           <Text style={{ color: '#8FBAA8', fontSize: 24, fontWeight: '900' }}>{priceLabel}</Text>
 
@@ -111,7 +113,7 @@ const ListingShareCard = forwardRef(function ListingShareCard(
                 }}
               >
                 <Text style={{ color: '#D1D5DB', fontSize: 10, fontWeight: '700' }}>
-                  {listing.condition}
+                  {t(`postListing.conditions.${listing.condition}`, { defaultValue: listing.condition })}
                 </Text>
               </View>
             ) : null}
@@ -151,7 +153,7 @@ const ListingShareCard = forwardRef(function ListingShareCard(
           }}
         >
           <Text style={{ color: '#F9FAFB', fontSize: 11, fontWeight: '800', marginBottom: 2 }}>
-            Available on KinBech
+            {t('listingShare.availableOnKinBech')}
           </Text>
           <Text numberOfLines={1} style={{ color: '#9CA3AF', fontSize: 9 }}>
             {shareUrl.replace('https://', '')}

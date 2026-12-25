@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import i18n from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Modal, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { FadeIn, FadeInDown, ZoomIn, withSpring, withTiming } from 'react-native-reanimated';
@@ -123,6 +125,7 @@ const createStyles = (colors) => ({
 });
 
 function AlertContent({ onClose, title, message, type, primaryButton, secondaryButton, loading }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const tone = TONES[type] || { icon: 'information', gradient: colors.gradient, haptic: 'toggleOn' };
@@ -170,7 +173,7 @@ function AlertContent({ onClose, title, message, type, primaryButton, secondaryB
                   end={{ x: 1, y: 0 }}
                   style={[styles.primary, loading && { opacity: 0.7 }]}
                 >
-                  <Text style={styles.primaryText}>{loading ? 'Please wait...' : primaryButton.text}</Text>
+                  <Text style={styles.primaryText}>{loading ? t('alerts.pleaseWait') : primaryButton.text}</Text>
                 </LinearGradient>
               </PressableScale>
             ) : null}
@@ -208,7 +211,7 @@ export function showSuccessAlert({ title, message, onConfirm }) {
     title, 
     message, 
     primaryButton: { 
-      text: 'OK', 
+      text: i18n.t('alerts.ok'), 
       onPress: () => {
         if (onConfirm) onConfirm();
       } 
@@ -222,7 +225,7 @@ export function showErrorAlert({ title, message, onConfirm }) {
     title, 
     message, 
     primaryButton: { 
-      text: 'OK', 
+      text: i18n.t('alerts.ok'), 
       onPress: () => {
         if (onConfirm) onConfirm();
       } 
@@ -236,13 +239,13 @@ export function showWarningAlert({ title, message, onConfirm, onCancel }) {
     title,
     message,
     primaryButton: { 
-      text: 'Continue', 
+      text: i18n.t('alerts.continue'), 
       onPress: () => {
         if (onConfirm) onConfirm();
       } 
     },
     secondaryButton: onCancel ? { 
-      text: 'Cancel', 
+      text: i18n.t('alerts.cancel'), 
       onPress: () => {
         if (onCancel) onCancel();
       } 
@@ -262,94 +265,86 @@ export function getImageSafetyCopy(code, fallbackMessage = '', issues = []) {
   const map = {
     NSFW_BLOCKED: {
       type: 'error',
-      title: 'Inappropriate photo blocked',
-      message:
-        'This image looks sexual or NSFW and cannot be uploaded.\n\nPlease choose a clear product or profile photo with no adult content.',
-      button: 'Choose another photo',
+      title: i18n.t('alerts.imageSafety.nsfwBlocked.title'),
+      message: i18n.t('alerts.imageSafety.nsfwBlocked.message'),
+      button: i18n.t('alerts.imageSafety.chooseAnother'),
     },
     ADULT_IMAGE_TEXT: {
       type: 'error',
-      title: 'Adult content not allowed',
-      message:
-        'Adult or sexual content is not allowed on KinBech.\n\nUpload a normal product or profile photo instead.',
-      button: 'Choose another photo',
+      title: i18n.t('alerts.imageSafety.adultImageText.title'),
+      message: i18n.t('alerts.imageSafety.adultImageText.message'),
+      button: i18n.t('alerts.imageSafety.chooseAnother'),
     },
     WEAPON_IMAGE: {
       type: 'error',
-      title: 'Weapons cannot be listed',
-      message:
-        'Guns, firearms, and weapons are not allowed on KinBech.\n\nThis photo was blocked. Do not list weapons or ammunition.',
-      button: 'Got it',
+      title: i18n.t('alerts.imageSafety.weaponImage.title'),
+      message: i18n.t('alerts.imageSafety.weaponImage.message'),
+      button: i18n.t('alerts.imageSafety.gotIt'),
     },
     VIOLENT_IMAGE: {
       type: 'error',
-      title: 'Violent photo not accepted',
-      message:
-        'This image shows violence or gore and cannot be used on KinBech.\n\nPlease upload a clear photo of the item only.',
-      button: 'Choose another photo',
+      title: i18n.t('alerts.imageSafety.violentImage.title'),
+      message: i18n.t('alerts.imageSafety.violentImage.message'),
+      button: i18n.t('alerts.imageSafety.chooseAnother'),
     },
     DRUG_IMAGE: {
       type: 'error',
-      title: 'Drug content not accepted',
-      message:
-        'Drugs and drug items are not allowed on KinBech.\n\nThis photo cannot be used for a listing.',
-      button: 'Got it',
+      title: i18n.t('alerts.imageSafety.drugImage.title'),
+      message: i18n.t('alerts.imageSafety.drugImage.message'),
+      button: i18n.t('alerts.imageSafety.gotIt'),
     },
     STOCK_OR_WATERMARK: {
       type: 'warning',
-      title: 'Stock / watermark photo blocked',
-      message:
-        'This looks like a stock or watermarked image (Shutterstock, Getty, etc.).\n\nScammers often use these. Please upload a real photo of your own item.',
-      button: 'Upload real photo',
+      title: i18n.t('alerts.imageSafety.stockOrWatermark.title'),
+      message: i18n.t('alerts.imageSafety.stockOrWatermark.message'),
+      button: i18n.t('alerts.imageSafety.uploadReal'),
     },
     SUSPECT_WATERMARK: {
       type: 'warning',
-      title: 'Photo looks fake or watermarked',
-      message:
-        'This photo may be watermarked or misleading.\n\nPlease take a clear original photo of the actual item in your hand / shop.',
-      button: 'Upload real photo',
+      title: i18n.t('alerts.imageSafety.suspectWatermark.title'),
+      message: i18n.t('alerts.imageSafety.suspectWatermark.message'),
+      button: i18n.t('alerts.imageSafety.uploadReal'),
     },
     FRAUD_IMAGE_TEXT: {
       type: 'error',
-      title: 'Misleading photo blocked',
-      message:
-        'This image has text that looks fraudulent or misleading.\n\nUpload an honest photo of the real product.',
-      button: 'Choose another photo',
+      title: i18n.t('alerts.imageSafety.fraudImageText.title'),
+      message: i18n.t('alerts.imageSafety.fraudImageText.message'),
+      button: i18n.t('alerts.imageSafety.chooseAnother'),
     },
     IMAGE_BLOCKED: {
       type: 'error',
-      title: 'Photo blocked',
+      title: i18n.t('alerts.imageSafety.imageBlocked.title'),
       message:
         fallbackMessage ||
-        'This image was blocked by our safety checks.\n\nUse a clear, original photo of your item.',
-      button: 'Choose another photo',
+        i18n.t('alerts.imageSafety.imageBlocked.message'),
+      button: i18n.t('alerts.imageSafety.chooseAnother'),
     },
     IMAGE_SAFETY_UNAVAILABLE: {
       type: 'warning',
-      title: 'Could not verify photo',
-      message: 'Photo safety check is temporarily unavailable. Please try again in a moment.',
-      button: 'Try again',
+      title: i18n.t('alerts.imageSafety.imageSafetyUnavailable.title'),
+      message: i18n.t('alerts.imageSafety.imageSafetyUnavailable.message'),
+      button: i18n.t('alerts.imageSafety.tryAgain'),
     },
   };
 
   const base = map[code] || {
     type: 'error',
-    title: 'Photo upload failed',
+    title: i18n.t('alerts.imageSafety.uploadFailed.title'),
     message:
       fallbackMessage ||
-      'We could not upload this photo. Please try a different clear image.',
-    button: 'OK',
+      i18n.t('alerts.imageSafety.uploadFailed.message'),
+    button: i18n.t('alerts.ok'),
   };
 
   let message = base.message;
   if (fallbackMessage && code && map[code] && !message.includes(fallbackMessage.slice(0, 40))) {
     // Prefer server message when it is specific, keep tip structure
-    message = `${fallbackMessage}\n\n${base.message.split('\n\n').slice(1).join('\n\n') || 'Please choose another photo.'}`.trim();
+    message = `${fallbackMessage}\n\n${base.message.split('\n\n').slice(1).join('\n\n') || i18n.t('alerts.imageSafety.chooseAnotherTip')}`.trim();
   } else if (!code && fallbackMessage) {
     message = fallbackMessage;
   }
   if (extras.length) {
-    message = `${message}\n\nAlso: ${extras.join(' ')}`;
+    message = `${message}\n\n${i18n.t('alerts.imageSafety.also', { details: extras.join(' ') })}`;
   }
 
   return { ...base, message };
@@ -362,7 +357,7 @@ export function showImageSafetyAlert({ code, message, issues, onConfirm }) {
     title: copy.title,
     message: copy.message,
     primaryButton: {
-      text: copy.button || 'OK',
+      text: copy.button || i18n.t('alerts.ok'),
       onPress: () => {
         if (onConfirm) onConfirm();
       },

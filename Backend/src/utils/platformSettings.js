@@ -10,6 +10,55 @@ const DEFAULTS = {
 };
 
 const MAX_DAILY_LISTINGS = 1000;
+const REFERRAL_MILESTONES = ['listing', 'purchase', 'either'];
+const REFERRAL_LIMITS = {
+  referrerCredits: [0, 10],
+  inviteeCredits: [0, 10],
+  monthlyCap: [0, 100],
+  maxPerIp: [0, 50],
+  maxAccountAgeDays: [0, 90],
+};
+const REFERRAL_DEFAULTS = {
+  milestone: 'listing',
+  referrerCredits: 1,
+  inviteeCredits: 1,
+  monthlyCap: 10,
+  maxPerIp: 2,
+  maxAccountAgeDays: 7,
+};
+
+function presentReferral(raw = {}) {
+  const out = { ...REFERRAL_DEFAULTS };
+  if (REFERRAL_MILESTONES.includes(raw.milestone)) out.milestone = raw.milestone;
+  for (const [key, [min, max]] of Object.entries(REFERRAL_LIMITS)) {
+    const value = Number(raw[key]);
+    if (Number.isInteger(value) && value >= min && value <= max) out[key] = value;
+  }
+  return out;
+}
+
+/** Paid boost tiers. Hours are fixed; admins set the price and can switch a tier off. */
+const BOOST_TIERS = [
+  { id: 'boost_24h', hours: 24, price: 99 },
+  { id: 'boost_3d', hours: 72, price: 249 },
+  { id: 'boost_7d', hours: 168, price: 499 },
+];
+const BOOST_MAX_PRICE = 100000;
+
+function presentBoostPlans(raw = {}) {
+  const saved = raw.tiers || {};
+  return {
+    tiers: BOOST_TIERS.map((tier) => {
+      const row = saved[tier.id] || {};
+      const price = Number(row.price);
+      return {
+        ...tier,
+        price: Number.isInteger(price) && price >= 1 && price <= BOOST_MAX_PRICE ? price : tier.price,
+        active: row.active === undefined ? true : Boolean(row.active),
+      };
+    }),
+  };
+}
 
 function present(doc) {
   return {
@@ -19,6 +68,8 @@ function present(doc) {
     supportEmail: doc?.supportEmail || DEFAULTS.supportEmail,
     individualDailyListings: Number(doc?.individualDailyListings) || 0,
     shopDailyListings: Number(doc?.shopDailyListings) || 0,
+    referral: presentReferral(doc?.referral || {}),
+    boostPlans: presentBoostPlans(doc?.boostPlans || {}),
   };
 }
 
@@ -60,6 +111,41 @@ async function savePlatformSettings(input) {
     }
     update[key] = value;
   }
+  if (input.referral !== undefined) {
+    const raw = input.referral || {};
+    if (raw.milestone !== undefined && !REFERRAL_MILESTONES.includes(raw.milestone)) {
+      throw badRequest('Referral milestone must be listing, purchase, or either');
+    }
+    for (const [key, [min, max]] of Object.entries(REFERRAL_LIMITS)) {
+      if (raw[key] === undefined) continue;
+      const value = Number(raw[key]);
+      if (!Number.isInteger(value) || value < min || value > max) {
+        throw badRequest(`Referral ${key} must be a whole number from ${min} to ${max}`);
+      }
+    }
+    const current = await PlatformSettings.findOne({ key: 'platform' }).select('referral').lean();
+    update.referral = presentReferral({ ...presentReferral(current?.referral || {}), ...raw });
+  }
+  if (input.boostPlans !== undefined) {
+    const rows = Array.isArray(input.boostPlans?.tiers) ? input.boostPlans.tiers : [];
+    const current = presentBoostPlans(
+      (await PlatformSettings.findOne({ key: 'platform' }).select('boostPlans').lean())?.boostPlans || {}
+    );
+    const tiers = Object.fromEntries(current.tiers.map((tier) => [tier.id, { price: tier.price, active: tier.active }]));
+    for (const row of rows) {
+      if (!tiers[row?.id]) throw badRequest('Unknown boost tier');
+      if (row.price !== undefined) {
+        const price = Number(row.price);
+        if (!Number.isInteger(price) || price < 1 || price > BOOST_MAX_PRICE) {
+          throw badRequest(`Boost price must be a whole number from 1 to ${BOOST_MAX_PRICE}`);
+        }
+        tiers[row.id].price = price;
+      }
+      if (row.active !== undefined) tiers[row.id].active = Boolean(row.active);
+    }
+    if (!Object.values(tiers).some((tier) => tier.active)) throw badRequest('Keep at least one boost tier on');
+    update.boostPlans = { tiers };
+  }
   const doc = await PlatformSettings.findOneAndUpdate(
     { key: 'platform' },
     { $set: update },
@@ -68,4 +154,12 @@ async function savePlatformSettings(input) {
   return present(doc);
 }
 
-module.exports = { getPlatformSettings, savePlatformSettings, MAX_DAILY_LISTINGS };
+module.exports = {
+  getPlatformSettings,
+  savePlatformSettings,
+  presentReferral,
+  presentBoostPlans,
+  REFERRAL_DEFAULTS,
+  BOOST_TIERS,
+  MAX_DAILY_LISTINGS,
+};

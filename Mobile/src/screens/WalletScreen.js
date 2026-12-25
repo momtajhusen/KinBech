@@ -3,6 +3,8 @@ import Icon from '../components/Icon';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import i18n from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { useFocusEffect } from '@react-navigation/native';
 import ScreenLoader from '../components/ScreenLoader';
 import { api } from '../services/api';
@@ -15,24 +17,24 @@ import { usePullRefresh, refreshControl } from '../hooks/usePullRefresh';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const PERIODS = [
-  { key: '7', label: '7 days', days: 7 },
-  { key: '30', label: '30 days', days: 30 },
-  { key: '365', label: '1 year', days: 365 },
-  { key: 'all', label: 'All time', days: null },
+  { key: '7', labelKey: 'wallet.period.days7', days: 7 },
+  { key: '30', labelKey: 'wallet.period.days30', days: 30 },
+  { key: '365', labelKey: 'wallet.period.year', days: 365 },
+  { key: 'all', labelKey: 'wallet.period.all', days: null },
 ];
 
 const ACTIVITY_FILTERS = [
-  { key: 'all', label: 'All' },
-  { key: 'sale', label: 'Sales' },
-  { key: 'purchase', label: 'Purchases' },
+  { key: 'all', labelKey: 'wallet.filter.all' },
+  { key: 'sale', labelKey: 'wallet.filter.sales' },
+  { key: 'purchase', labelKey: 'wallet.filter.purchases' },
 ];
 
 const PROVIDERS = {
   esewa: { name: 'eSewa', icon: 'phone-portrait-outline', colors: ['#41A124', '#60BB46'] },
   khalti: { name: 'Khalti', icon: 'wallet-outline', colors: ['#4A1D7A', '#6A3BA8'] },
   ime: { name: 'IME Pay', icon: 'card-outline', colors: ['#B91C1C', '#E31E24'] },
-  bank: { name: 'Bank', icon: 'business-outline', colors: ['#1E3A8A', '#2563EB'] },
-  cash: { name: 'Cash', icon: 'cash-outline', colors: ['#065F46', '#059669'] },
+  bank: { name: 'Bank', nameKey: 'wallet.provider.bank', icon: 'business-outline', colors: ['#1E3A8A', '#2563EB'] },
+  cash: { name: 'Cash', nameKey: 'wallet.provider.cash', icon: 'cash-outline', colors: ['#065F46', '#059669'] },
 };
 
 function formatDate(value) {
@@ -63,6 +65,7 @@ function maskId(value) {
 }
 
 export default function WalletScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -152,30 +155,42 @@ export default function WalletScreen({ navigation }) {
 
   const credits = Number(wallet?.featuredCredits) || 0;
 
+  const providerName = (provider) => (provider.nameKey ? t(provider.nameKey) : provider.name);
+  /** Saved labels are the English provider names; show those in the app language, keep custom labels. */
+  const methodName = (method, provider) => {
+    const key = `paymentMethods.provider.${method.provider}.title`;
+    if (method.label && i18n.exists(key) && method.label === i18n.getFixedT('en')(key)) return t(key);
+    return method.label || providerName(provider);
+  };
+
   const QUICK_ACTIONS = [
     {
-      label: 'Sell item',
+      key: 'sell',
+      label: t('wallet.quick.sell'),
       icon: 'add-circle-outline',
       tint: colors.primary,
       bg: colors.pastelGreen,
       onPress: () => navigateToTab(navigation, TABS.POST),
     },
     {
-      label: 'My sales',
+      key: 'sales',
+      label: t('wallet.quick.mySales'),
       icon: 'trending-up-outline',
       tint: colors.info,
       bg: colors.pastelIndigo,
       onPress: () => navigation.navigate(ROUTES.MY_LISTINGS, { initialTab: 'sold' }),
     },
     {
-      label: 'Purchases',
+      key: 'purchases',
+      label: t('wallet.quick.purchases'),
       icon: 'bag-handle-outline',
       tint: colors.warning,
       bg: colors.pastelOrange,
       onPress: () => navigation.navigate(ROUTES.MY_PURCHASES),
     },
     {
-      label: 'Pay IDs',
+      key: 'payIds',
+      label: t('wallet.quick.payIds'),
       icon: 'card-outline',
       tint: colors.favorite,
       bg: colors.pastelRed,
@@ -191,14 +206,14 @@ export default function WalletScreen({ navigation }) {
           <Icon name="chevron-back" size={22} color={colors.text} />
         </Pressable>
         <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerTitle}>Wallet</Text>
-          <Text style={styles.headerSubtitle}>Your deals at a glance</Text>
+          <Text style={styles.headerTitle}>{t('wallet.title')}</Text>
+          <Text style={styles.headerSubtitle}>{t('wallet.subtitle')}</Text>
         </View>
         <Pressable
           onPress={() => setHidden((v) => !v)}
           hitSlop={10}
           style={styles.navBtn}
-          accessibilityLabel={hidden ? 'Show amounts' : 'Hide amounts'}
+          accessibilityLabel={hidden ? t('wallet.showAmounts') : t('wallet.hideAmounts')}
         >
           <Icon name={hidden ? 'eye-off-outline' : 'eye-outline'} size={19} color={colors.text} />
         </Pressable>
@@ -226,18 +241,19 @@ export default function WalletScreen({ navigation }) {
                   <View style={styles.heroBrandIcon}>
                     <Icon name="wallet" size={14} color={colors.gradientStart} />
                   </View>
-                  <Text style={styles.heroBrandText}>KinBech Wallet</Text>
+                  <Text style={styles.heroBrandText}>{t('wallet.brand')}</Text>
                 </View>
                 <View style={styles.heroChip}>
                   <Icon name="calendar-outline" size={11} color={colors.white} />
                   <Text style={styles.heroChipText}>
-                    This month {thisMonth.sales - thisMonth.purchases >= 0 ? '+' : '-'}
-                    {money(Math.abs(thisMonth.sales - thisMonth.purchases))}
+                    {t('wallet.thisMonth', {
+                      amount: `${thisMonth.sales - thisMonth.purchases >= 0 ? '+' : '-'}${money(Math.abs(thisMonth.sales - thisMonth.purchases))}`,
+                    })}
                   </Text>
                 </View>
               </View>
 
-              <Text style={styles.heroLabel}>Net from your deals</Text>
+              <Text style={styles.heroLabel}>{t('wallet.netFromDeals')}</Text>
               <Text style={styles.heroValue}>{money(wallet?.net)}</Text>
 
               <View style={styles.heroSplit}>
@@ -246,7 +262,7 @@ export default function WalletScreen({ navigation }) {
                     <Icon name="arrow-down" size={13} color="#86EFAC" />
                   </View>
                   <View>
-                    <Text style={styles.heroSplitLabel}>Earned · {wallet?.soldCount || 0} sold</Text>
+                    <Text style={styles.heroSplitLabel}>{t('wallet.earnedSold', { count: wallet?.soldCount || 0 })}</Text>
                     <Text style={styles.heroSplitValue}>{money(wallet?.salesTotal)}</Text>
                   </View>
                 </View>
@@ -256,17 +272,33 @@ export default function WalletScreen({ navigation }) {
                     <Icon name="arrow-up" size={13} color="#FDBA74" />
                   </View>
                   <View>
-                    <Text style={styles.heroSplitLabel}>Spent · {wallet?.purchaseCount || 0} bought</Text>
+                    <Text style={styles.heroSplitLabel}>{t('wallet.spentBought', { count: wallet?.purchaseCount || 0 })}</Text>
                     <Text style={styles.heroSplitValue}>{money(wallet?.purchaseTotal)}</Text>
                   </View>
                 </View>
               </View>
             </LinearGradient>
 
+            <Pressable
+              onPress={() => navigation.navigate(ROUTES.CHECK_IN, { initialTab: wallet?.inAppBalance > 0 ? 'history' : 'scan' })}
+              style={({ pressed }) => [styles.checkInStrip, pressed && styles.pressed]}
+            >
+              <View style={styles.checkInIcon}>
+                <Icon name="footsteps" size={16} color="#EA580C" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.checkInTitle}>
+                  {wallet?.inAppBalance > 0 ? t('checkIn.walletStrip', { amount: formatPrice(wallet.inAppBalance) }) : t('checkIn.walletStripEmpty')}
+                </Text>
+                <Text style={styles.checkInSub} numberOfLines={1}>{t('checkIn.walletStripSub')}</Text>
+              </View>
+              <Icon name="chevron-forward" size={16} color="#EA580C" />
+            </Pressable>
+
             <View style={styles.quickRow}>
               {QUICK_ACTIONS.map((action) => (
                 <Pressable
-                  key={action.label}
+                  key={action.key}
                   onPress={action.onPress}
                   style={({ pressed }) => [styles.quickItem, pressed && styles.pressed]}
                 >
@@ -280,14 +312,14 @@ export default function WalletScreen({ navigation }) {
 
             <View style={styles.card}>
               <View style={styles.cardHeader}>
-                <Text style={styles.cardTitle}>Insights</Text>
+                <Text style={styles.cardTitle}>{t('wallet.insights')}</Text>
               </View>
               <View style={styles.segment}>
                 {PERIODS.map((p) => {
                   const selected = period === p.key;
                   return (
                     <Pressable key={p.key} onPress={() => setPeriod(p.key)} style={[styles.segmentBtn, selected && styles.segmentBtnActive]}>
-                      <Text style={[styles.segmentText, selected && styles.segmentTextActive]}>{p.label}</Text>
+                      <Text style={[styles.segmentText, selected && styles.segmentTextActive]}>{t(p.labelKey)}</Text>
                     </Pressable>
                   );
                 })}
@@ -295,37 +327,37 @@ export default function WalletScreen({ navigation }) {
 
               <View style={styles.insightGrid}>
                 <View style={styles.insightTile}>
-                  <Text style={styles.insightLabel}>Earned</Text>
+                  <Text style={styles.insightLabel}>{t('wallet.earned')}</Text>
                   <Text style={[styles.insightValue, { color: colors.statusActive }]}>{money(periodStats.sales)}</Text>
-                  <Text style={styles.insightMeta}>{periodStats.salesCount} sales</Text>
+                  <Text style={styles.insightMeta}>{t('wallet.salesCount', { count: periodStats.salesCount })}</Text>
                 </View>
                 <View style={styles.insightTile}>
-                  <Text style={styles.insightLabel}>Spent</Text>
+                  <Text style={styles.insightLabel}>{t('wallet.spent')}</Text>
                   <Text style={[styles.insightValue, { color: colors.warning }]}>{money(periodStats.purchases)}</Text>
-                  <Text style={styles.insightMeta}>{periodStats.purchaseCount} purchases</Text>
+                  <Text style={styles.insightMeta}>{t('wallet.purchaseCount', { count: periodStats.purchaseCount })}</Text>
                 </View>
                 <View style={styles.insightTile}>
-                  <Text style={styles.insightLabel}>Net</Text>
+                  <Text style={styles.insightLabel}>{t('wallet.net')}</Text>
                   <Text style={styles.insightValue}>
                     {periodStats.net < 0 && !hidden ? '-' : ''}
                     {money(Math.abs(periodStats.net))}
                   </Text>
-                  <Text style={styles.insightMeta}>this period</Text>
+                  <Text style={styles.insightMeta}>{t('wallet.thisPeriod')}</Text>
                 </View>
                 <View style={styles.insightTile}>
-                  <Text style={styles.insightLabel}>Avg. sale</Text>
+                  <Text style={styles.insightLabel}>{t('wallet.avgSale')}</Text>
                   <Text style={styles.insightValue}>{money(periodStats.avgSale)}</Text>
-                  <Text style={styles.insightMeta}>per item</Text>
+                  <Text style={styles.insightMeta}>{t('wallet.perItem')}</Text>
                 </View>
               </View>
 
               <View style={styles.chartHeader}>
-                <Text style={styles.chartTitle}>Last 6 months</Text>
+                <Text style={styles.chartTitle}>{t('wallet.last6Months')}</Text>
                 <View style={styles.legend}>
                   <View style={[styles.legendDot, { backgroundColor: colors.statusActive }]} />
-                  <Text style={styles.legendText}>Earned</Text>
+                  <Text style={styles.legendText}>{t('wallet.earned')}</Text>
                   <View style={[styles.legendDot, { backgroundColor: colors.warning }]} />
-                  <Text style={styles.legendText}>Spent</Text>
+                  <Text style={styles.legendText}>{t('wallet.spent')}</Text>
                 </View>
               </View>
               <View style={styles.chart}>
@@ -366,13 +398,9 @@ export default function WalletScreen({ navigation }) {
                 <Icon name="flash" size={20} color="#F59E0B" />
               </View>
               <View style={styles.creditCopy}>
-                <Text style={styles.creditTitle}>
-                  {credits} boost {credits === 1 ? 'credit' : 'credits'}
-                </Text>
+                <Text style={styles.creditTitle}>{t('wallet.boostCredits', { count: credits })}</Text>
                 <Text style={styles.creditText}>
-                  {credits > 0
-                    ? 'Each credit features one listing for 24 hours. Tap Boost on a live listing.'
-                    : 'Each credit features one listing for 24 hours. Invite friends to earn one.'}
+                  {credits > 0 ? t('wallet.creditUseHint') : t('wallet.creditEarnHint')}
                 </Text>
               </View>
               <Pressable
@@ -381,15 +409,15 @@ export default function WalletScreen({ navigation }) {
                   ? navigation.navigate(ROUTES.MY_LISTINGS, { initialTab: 'active' })
                   : navigation.navigate(ROUTES.INVITE_FRIENDS))}
               >
-                <Text style={styles.creditBtnText}>{credits > 0 ? 'Use' : 'Invite'}</Text>
+                <Text style={styles.creditBtnText}>{credits > 0 ? t('wallet.use') : t('wallet.invite')}</Text>
               </Pressable>
             </LinearGradient>
 
             <View>
               <View style={styles.sectionRow}>
-                <Text style={styles.sectionTitle}>Payment IDs</Text>
+                <Text style={styles.sectionTitle}>{t('wallet.paymentIds')}</Text>
                 <Pressable onPress={() => navigation.navigate(ROUTES.PAYMENT_METHODS)} hitSlop={8}>
-                  <Text style={styles.sectionLink}>Manage</Text>
+                  <Text style={styles.sectionLink}>{t('wallet.manage')}</Text>
                 </Pressable>
               </View>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.payRow}>
@@ -402,14 +430,14 @@ export default function WalletScreen({ navigation }) {
                           <Icon name={provider.icon} size={18} color={colors.white} />
                           {method.isDefault ? (
                             <View style={styles.payDefault}>
-                              <Text style={styles.payDefaultText}>Default</Text>
+                              <Text style={styles.payDefaultText}>{t('wallet.default')}</Text>
                             </View>
                           ) : null}
                         </View>
                         <View>
-                          <Text style={styles.payName} numberOfLines={1}>{method.label || provider.name}</Text>
+                          <Text style={styles.payName} numberOfLines={1}>{methodName(method, provider)}</Text>
                           <Text style={styles.payId} numberOfLines={1}>
-                            {method.provider === 'cash' ? 'Pay at meetup' : maskId(method.identifier) || provider.name}
+                            {method.provider === 'cash' ? t('wallet.payAtMeetup') : maskId(method.identifier) || providerName(provider)}
                           </Text>
                         </View>
                       </LinearGradient>
@@ -421,22 +449,22 @@ export default function WalletScreen({ navigation }) {
                   onPress={() => navigation.navigate(ROUTES.PAYMENT_METHODS)}
                 >
                   <Icon name="add" size={22} color={colors.gradientStart} />
-                  <Text style={styles.payAddText}>Add ID</Text>
+                  <Text style={styles.payAddText}>{t('wallet.addId')}</Text>
                 </Pressable>
               </ScrollView>
             </View>
 
             <View>
               <View style={styles.sectionRow}>
-                <Text style={styles.sectionTitle}>Activity</Text>
-                <Text style={styles.sectionMeta}>{groupedActivity.total} deals</Text>
+                <Text style={styles.sectionTitle}>{t('wallet.activity')}</Text>
+                <Text style={styles.sectionMeta}>{t('wallet.dealsCount', { count: groupedActivity.total })}</Text>
               </View>
               <View style={styles.chipRow}>
                 {ACTIVITY_FILTERS.map((f) => {
                   const selected = activity === f.key;
                   return (
                     <Pressable key={f.key} onPress={() => setActivity(f.key)} style={[styles.chip, selected && styles.chipActive]}>
-                      <Text style={[styles.chipText, selected && styles.chipTextActive]}>{f.label}</Text>
+                      <Text style={[styles.chipText, selected && styles.chipTextActive]}>{t(f.labelKey)}</Text>
                     </Pressable>
                   );
                 })}
@@ -447,10 +475,8 @@ export default function WalletScreen({ navigation }) {
                   <View style={styles.emptyIcon}>
                     <Icon name="receipt-outline" size={26} color={colors.textMuted} />
                   </View>
-                  <Text style={styles.emptyTitle}>No deals yet</Text>
-                  <Text style={styles.emptyBody}>
-                    Sold items and confirmed meetups will show here as your history.
-                  </Text>
+                  <Text style={styles.emptyTitle}>{t('wallet.emptyTitle')}</Text>
+                  <Text style={styles.emptyBody}>{t('wallet.emptyBody')}</Text>
                 </View>
               ) : (
                 <View style={styles.activityCard}>
@@ -479,7 +505,7 @@ export default function WalletScreen({ navigation }) {
                             <View style={styles.txCopy}>
                               <Text style={styles.txTitle} numberOfLines={1}>{tx.title}</Text>
                               <Text style={styles.txMeta} numberOfLines={1}>
-                                {isSale ? 'Sold' : 'Bought'} · {formatDate(tx.date)}
+                                {isSale ? t('wallet.sold') : t('wallet.bought')} · {formatDate(tx.date)}
                                 {tx.category ? ` · ${tx.category}` : ''}
                               </Text>
                             </View>
@@ -494,7 +520,7 @@ export default function WalletScreen({ navigation }) {
                   {groupedActivity.total > 8 ? (
                     <Pressable style={styles.showMore} onPress={() => setShowAll((v) => !v)}>
                       <Text style={styles.showMoreText}>
-                        {showAll ? 'Show less' : `Show all ${groupedActivity.total}`}
+                        {showAll ? t('wallet.showLess') : t('wallet.showAll', { count: groupedActivity.total })}
                       </Text>
                       <Icon name={showAll ? 'chevron-up' : 'chevron-down'} size={14} color={colors.gradientStart} />
                     </Pressable>
@@ -505,14 +531,12 @@ export default function WalletScreen({ navigation }) {
 
             <View style={styles.note}>
               <Icon name="shield-checkmark-outline" size={16} color={colors.textMuted} />
-              <Text style={styles.noteText}>
-                KinBech does not hold money. This is a summary of your sales and purchases. Pay at meetup or with your saved payment IDs.
-              </Text>
+              <Text style={styles.noteText}>{t('wallet.note')}</Text>
             </View>
           </>
         )}
       </ScrollView>
-      {loading && !wallet ? <ScreenLoader overlay label="Loading wallet" /> : null}
+      {loading && !wallet ? <ScreenLoader overlay label={t('wallet.loading')} /> : null}
     </View>
   );
 }
@@ -608,6 +632,35 @@ const createStyles = (colors) => ({
   heroSplitLabel: { fontSize: 10.5, color: 'rgba(255,255,255,0.75)', fontWeight: '600' },
   heroSplitValue: { fontSize: 14.5, fontWeight: '800', color: colors.white },
   heroSplitDivider: { width: 1, height: 30, marginHorizontal: 8, backgroundColor: 'rgba(255,255,255,0.18)' },
+  checkInStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#EA580C40',
+    backgroundColor: '#EA580C10',
+  },
+  checkInIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#EA580C1F',
+  },
+  checkInTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  checkInSub: {
+    fontSize: 11.5,
+    color: colors.textSecondary,
+    marginTop: 1,
+  },
   quickRow: {
     flexDirection: 'row',
     paddingVertical: 12,

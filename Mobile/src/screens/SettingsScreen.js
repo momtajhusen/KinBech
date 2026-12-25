@@ -4,6 +4,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Constants from 'expo-constants';
 import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
+import { useLanguage } from '../context/LanguageContext';
+import { nativeLanguageName } from '../i18n';
 import { useAuth } from '../context/AuthContext';
 import { ROUTES } from '../navigation/helpers';
 import { api } from '../services/api';
@@ -12,30 +15,30 @@ import LogoutConfirmModal from '../components/LogoutConfirmModal';
 import { AlertModal, showErrorAlert } from '../components/AlertModal';
 
 const ACCOUNT_ROWS = [
-  { label: 'Edit Profile', subtitle: 'Update your personal information', icon: 'person-outline', screen: ROUTES.EDIT_PROFILE },
-  { label: 'Privacy & Security', subtitle: 'Manage your privacy settings', icon: 'lock-open-outline', screen: ROUTES.PRIVACY },
-  { label: 'Saved Addresses', subtitle: 'Manage your saved locations', icon: 'location-outline', screen: ROUTES.ADDRESSES },
-  { label: 'Payment Methods', subtitle: 'Manage your payment options', icon: 'card-outline', screen: ROUTES.PAYMENT_METHODS },
-  { label: 'Wallet', subtitle: 'Sales, purchases, and deal history', icon: 'wallet-outline', screen: ROUTES.WALLET },
-  { label: 'Plans & Post Limits', subtitle: 'Posts left today and seller plans', icon: 'rocket-outline', screen: ROUTES.SUBSCRIPTION },
-  { label: 'Plan Bills', subtitle: 'Payment history and receipts', icon: 'receipt-outline', screen: ROUTES.PAYMENT_HISTORY },
-  { label: 'My Listings', subtitle: 'View and manage your posted items', icon: 'list-outline', screen: ROUTES.MY_LISTINGS },
-  { label: 'Seller Preference', subtitle: 'Choose how you want to sell', icon: 'storefront-outline', screen: ROUTES.SELLER_TYPE_SELECTION, params: { fromSettings: true } },
-  { label: 'Invite Friends', subtitle: 'Earn a free 24-hour boost per friend', icon: 'gift-outline', screen: ROUTES.INVITE_FRIENDS },
-  { label: 'Business Verification', subtitle: 'PAN/VAT & documents for verified badge', icon: 'shield-checkmark-outline', screen: ROUTES.SHOP_VERIFICATION, shopOnly: true },
+  { key: 'editProfile', icon: 'person-outline', screen: ROUTES.EDIT_PROFILE },
+  { key: 'privacy', icon: 'lock-open-outline', screen: ROUTES.PRIVACY },
+  { key: 'addresses', icon: 'location-outline', screen: ROUTES.ADDRESSES },
+  { key: 'paymentMethods', icon: 'card-outline', screen: ROUTES.PAYMENT_METHODS },
+  { key: 'wallet', icon: 'wallet-outline', screen: ROUTES.WALLET },
+  { key: 'plans', icon: 'rocket-outline', screen: ROUTES.SUBSCRIPTION },
+  { key: 'planBills', icon: 'receipt-outline', screen: ROUTES.PAYMENT_HISTORY },
+  { key: 'myListings', icon: 'list-outline', screen: ROUTES.MY_LISTINGS },
+  { key: 'sellerPreference', icon: 'storefront-outline', screen: ROUTES.SELLER_TYPE_SELECTION, params: { fromSettings: true } },
+  { key: 'inviteFriends', icon: 'gift-outline', screen: ROUTES.INVITE_FRIENDS },
+  { key: 'businessVerification', icon: 'shield-checkmark-outline', screen: ROUTES.SHOP_VERIFICATION, shopOnly: true },
 ];
 
 const SUPPORT_ROWS = [
-  { label: 'Help Center', subtitle: 'Find answers to common questions', icon: 'help-circle-outline', screen: ROUTES.HELP },
-  { label: 'Contact Us', subtitle: 'Get in touch with our support team', icon: 'chatbubble-ellipses-outline', screen: ROUTES.CONTACT_US },
+  { key: 'helpCenter', icon: 'help-circle-outline', screen: ROUTES.HELP },
+  { key: 'contactUs', icon: 'chatbubble-ellipses-outline', screen: ROUTES.CONTACT_US },
 ];
 
 const LEGAL_ROWS = [
-  { label: 'Legal & Policies', subtitle: 'All Play Store required documents', icon: 'library-outline', screen: ROUTES.LEGAL_HUB },
-  { label: 'Privacy Policy', subtitle: 'Data collection & your rights', icon: 'document-text-outline', screen: ROUTES.PRIVACY_POLICY },
-  { label: 'Terms & Conditions', subtitle: 'Marketplace rules & liability', icon: 'shield-checkmark-outline', screen: ROUTES.TERMS },
-  { label: 'App Permissions', subtitle: 'What we access on your device', icon: 'phone-portrait-outline', screen: ROUTES.LEGAL_DOCUMENT, params: { doc: 'permissions' } },
-  { label: 'Account Deletion', subtitle: 'How to delete your data', icon: 'trash-outline', screen: ROUTES.LEGAL_DOCUMENT, params: { doc: 'accountDeletion' } },
+  { key: 'legalHub', icon: 'library-outline', screen: ROUTES.LEGAL_HUB },
+  { key: 'privacyPolicy', icon: 'document-text-outline', screen: ROUTES.PRIVACY_POLICY },
+  { key: 'terms', icon: 'shield-checkmark-outline', screen: ROUTES.TERMS },
+  { key: 'permissions', icon: 'phone-portrait-outline', screen: ROUTES.LEGAL_DOCUMENT, params: { doc: 'permissions' } },
+  { key: 'accountDeletion', icon: 'trash-outline', screen: ROUTES.LEGAL_DOCUMENT, params: { doc: 'accountDeletion' } },
 ];
 
 const createStyles = (colors) => ({
@@ -159,13 +162,13 @@ function Row({ icon, label, subtitle, showBorder, right, onPress }) {
   return (
     <Pressable style={[styles.row, showBorder && styles.rowBorder]} onPress={onPress}>
       <View style={styles.iconCircle}>
-        <Icon name={icon} size={20} color={colors.primary} />
+        <Icon name={icon} size={20} color={colors.icon} />
       </View>
       <View style={styles.rowText}>
         <Text style={styles.rowLabel}>{label}</Text>
         <Text style={styles.rowSubtitle}>{subtitle}</Text>
       </View>
-      {right ?? <Icon name="chevron-forward" size={20} color={colors.primary} />}
+      {right ?? <Icon name="chevron-forward" size={20} color={colors.icon} />}
     </Pressable>
   );
 }
@@ -175,9 +178,10 @@ export default function SettingsScreen({ navigation }) {
   const { colors, isDark, setTheme, THEME_OPTIONS } = useTheme();
   const { logout, user } = useAuth();
   const styles = useThemedStyles(createStyles);
+  const { t } = useTranslation();
+  const { language } = useLanguage();
   const [notifications, setNotifications] = useState(true);
   const [dailyDigest, setDailyDigest] = useState(true);
-  const [language, setLanguage] = useState('English');
   const [currency, setCurrency] = useState('NPR (₨)');
   const [loading, setLoading] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
@@ -193,15 +197,15 @@ export default function SettingsScreen({ navigation }) {
   const confirmLogoutAll = () => {
     setAlertConfig({
       type: 'warning',
-      title: 'Log out of all devices?',
-      message: 'You will be signed out on every phone, including this one. Log in again with your number to continue.',
+      title: t('settings.logOutAllConfirmTitle'),
+      message: t('settings.logOutAllConfirmBody'),
       primaryButton: {
-        text: 'Log out everywhere',
+        text: t('settings.logOutAllConfirmButton'),
         onPress: async () => {
           const { error } = await api.logoutAllDevices();
           if (error) {
             setAlertConfig(showErrorAlert({
-              title: 'Could not log out',
+              title: t('settings.logOutFailed'),
               message: error,
               onConfirm: () => setAlertConfig(null),
             }));
@@ -210,7 +214,7 @@ export default function SettingsScreen({ navigation }) {
           await signOutHere();
         },
       },
-      secondaryButton: { text: 'Cancel', onPress: () => setAlertConfig(null) },
+      secondaryButton: { text: t('settings.cancel'), onPress: () => setAlertConfig(null) },
     });
   };
 
@@ -218,7 +222,6 @@ export default function SettingsScreen({ navigation }) {
     if (user?.preferences) {
       setNotifications(user.preferences.notifications ?? true);
       setDailyDigest(user.preferences.dailyDigest ?? true);
-      setLanguage(user.preferences.language || 'English');
       setCurrency(user.preferences.currency || 'NPR (₨)');
     }
   }, [user]);
@@ -247,11 +250,6 @@ export default function SettingsScreen({ navigation }) {
     updatePreferences({ dailyDigest: value });
   };
 
-  const handleLanguageChange = (newLanguage) => {
-    setLanguage(newLanguage);
-    updatePreferences({ language: newLanguage });
-  };
-
   const handleCurrencyChange = (newCurrency) => {
     setCurrency(newCurrency);
     updatePreferences({ currency: newCurrency });
@@ -269,7 +267,7 @@ export default function SettingsScreen({ navigation }) {
         <Pressable onPress={() => navigation.goBack()} hitSlop={12} style={styles.back}>
           <Icon name="chevron-back" size={26} color={colors.onGradient} />
         </Pressable>
-        <Text style={styles.headerTitle}>Settings</Text>
+        <Text style={styles.headerTitle}>{t('settings.title')}</Text>
         <View style={styles.back} />
       </LinearGradient>
 
@@ -278,26 +276,26 @@ export default function SettingsScreen({ navigation }) {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 56 }]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.sectionTitle}>Account</Text>
+        <Text style={styles.sectionTitle}>{t('settings.sectionAccount')}</Text>
         <View style={styles.card}>
           {accountRows.map((item, index) => (
             <Row
-              key={item.label}
+              key={item.key}
               icon={item.icon}
-              label={item.label}
-              subtitle={item.subtitle}
+              label={t(`settings.rows.${item.key}.label`)}
+              subtitle={t(`settings.rows.${item.key}.subtitle`)}
               showBorder={index < accountRows.length - 1}
               onPress={() => navigation.navigate(item.screen, item.params)}
             />
           ))}
         </View>
 
-        <Text style={styles.sectionTitle}>Preferences</Text>
+        <Text style={styles.sectionTitle}>{t('settings.sectionPreferences')}</Text>
         <View style={styles.card}>
           <Row
             icon="notifications-outline"
-            label="Notifications"
-            subtitle="Manage your notification preferences"
+            label={t('settings.notifications')}
+            subtitle={t('settings.notificationsSubtitle')}
             showBorder
             right={
               <Switch
@@ -311,8 +309,8 @@ export default function SettingsScreen({ navigation }) {
           />
           <Row
             icon="sunny-outline"
-            label="Daily updates"
-            subtitle="Your day's summary, nearby finds and tips, up to 3 a day"
+            label={t('settings.dailyUpdates')}
+            subtitle={t('settings.dailyUpdatesSubtitle')}
             showBorder
             right={
               <Switch
@@ -326,21 +324,21 @@ export default function SettingsScreen({ navigation }) {
           />
           <Row
             icon="globe-outline"
-            label="Language"
-            subtitle="Choose your preferred language"
+            label={t('settings.language')}
+            subtitle={t('settings.languageSubtitle')}
             showBorder
             right={
               <View style={styles.valueRow}>
-                <Text style={styles.valueText}>{language}</Text>
-                <Icon name="chevron-forward" size={18} color={colors.primary} />
+                <Text style={styles.valueText}>{nativeLanguageName(language)}</Text>
+                <Icon name="chevron-forward" size={18} color={colors.icon} />
               </View>
             }
             onPress={() => navigation.navigate(ROUTES.LANGUAGE_SELECT)}
           />
           <Row
             icon="moon-outline"
-            label="Dark Mode"
-            subtitle="Switch between light and dark theme"
+            label={t('settings.darkMode')}
+            subtitle={t('settings.darkModeSubtitle')}
             showBorder
             right={
               <Switch
@@ -353,40 +351,40 @@ export default function SettingsScreen({ navigation }) {
           />
           <Row
             icon="cash-outline"
-            label="Currency"
-            subtitle="Select your preferred currency"
+            label={t('settings.currency')}
+            subtitle={t('settings.currencySubtitle')}
             right={
               <View style={styles.valueRow}>
                 <Text style={styles.valueText}>{currency}</Text>
-                <Icon name="chevron-forward" size={18} color={colors.primary} />
+                <Icon name="chevron-forward" size={18} color={colors.icon} />
               </View>
             }
             onPress={() => navigation.navigate(ROUTES.CURRENCY_SELECT)}
           />
         </View>
 
-        <Text style={styles.sectionTitle}>Support</Text>
+        <Text style={styles.sectionTitle}>{t('settings.sectionSupport')}</Text>
         <View style={styles.card}>
           {(SUPPORT_ROWS || []).map((item, index) => (
             <Row
-              key={item.label}
+              key={item.key}
               icon={item.icon}
-              label={item.label}
-              subtitle={item.subtitle}
+              label={t(`settings.rows.${item.key}.label`)}
+              subtitle={t(`settings.rows.${item.key}.subtitle`)}
               showBorder={index < SUPPORT_ROWS.length - 1}
               onPress={() => navigation.navigate(item.screen, item.params)}
             />
           ))}
         </View>
 
-        <Text style={styles.sectionTitle}>Legal & compliance</Text>
+        <Text style={styles.sectionTitle}>{t('settings.sectionLegal')}</Text>
         <View style={styles.card}>
           {(LEGAL_ROWS || []).map((item, index) => (
             <Row
-              key={item.label}
+              key={item.key}
               icon={item.icon}
-              label={item.label}
-              subtitle={item.subtitle}
+              label={t(`settings.rows.${item.key}.label`)}
+              subtitle={t(`settings.rows.${item.key}.subtitle`)}
               showBorder={index < LEGAL_ROWS.length - 1}
               onPress={() => navigation.navigate(item.screen, item.params)}
             />
@@ -401,8 +399,8 @@ export default function SettingsScreen({ navigation }) {
             <Icon name="log-out-outline" size={20} color={colors.danger} />
           </View>
           <View style={styles.rowText}>
-            <Text style={styles.logoutLabel}>Log Out</Text>
-            <Text style={styles.rowSubtitle}>Sign out from your account</Text>
+            <Text style={styles.logoutLabel}>{t('settings.logOut')}</Text>
+            <Text style={styles.rowSubtitle}>{t('settings.logOutSubtitle')}</Text>
           </View>
           <Icon name="chevron-forward" size={20} color={colors.danger} />
         </Pressable>
@@ -412,14 +410,14 @@ export default function SettingsScreen({ navigation }) {
             <Icon name="phone-portrait-outline" size={20} color={colors.danger} />
           </View>
           <View style={styles.rowText}>
-            <Text style={styles.logoutLabel}>Log out of all devices</Text>
-            <Text style={styles.rowSubtitle}>Use this if you lost a phone or shared your account</Text>
+            <Text style={styles.logoutLabel}>{t('settings.logOutAll')}</Text>
+            <Text style={styles.rowSubtitle}>{t('settings.logOutAllSubtitle')}</Text>
           </View>
           <Icon name="chevron-forward" size={20} color={colors.danger} />
         </Pressable>
 
         {Constants.expoConfig?.version ? (
-          <Text style={styles.versionText}>Version {Constants.expoConfig.version}</Text>
+          <Text style={styles.versionText}>{t('settings.version', { version: Constants.expoConfig.version })}</Text>
         ) : null}
       </ScrollView>
 

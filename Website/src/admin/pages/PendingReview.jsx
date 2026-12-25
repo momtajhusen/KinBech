@@ -21,6 +21,8 @@ import { adminPath } from '../routes';
 import { mediaUrl } from '../../config';
 import { LISTING_REJECT_REASONS as REJECT_REASONS, heldReason as holdReason } from '../utils/moderationReasons';
 
+const isVideoUrl = (url) => /\.(mp4|mov|m4v|webm|3gp)(\?|$)/i.test(String(url || '')) || String(url || '').includes('/video');
+
 const LIMIT = 12;
 
 const errorText = (error, fallback) => error?.response?.data?.message || fallback;
@@ -63,14 +65,25 @@ function ReviewPanel({ listing, onDone }) {
   return (
     <div className="sv-panel">
       <div className="sv-col">
-        <h4 className="sv-h">Photos</h4>
+        <h4 className="sv-h">Photos &amp; video</h4>
         {listing.photos?.length ? (
           <div className="pr-photos">
-            {listing.photos.map((photo) => (
-              <a key={photo} href={mediaUrl(photo)} target="_blank" rel="noreferrer">
-                <img src={mediaUrl(photo)} alt="" loading="lazy" />
-              </a>
-            ))}
+            {listing.photos.map((photo) =>
+              isVideoUrl(photo) ? (
+                <video
+                  key={photo}
+                  src={mediaUrl(photo)}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  style={{ width: '100%', maxHeight: 220, borderRadius: 8, background: '#000' }}
+                />
+              ) : (
+                <a key={photo} href={mediaUrl(photo)} target="_blank" rel="noreferrer">
+                  <img src={mediaUrl(photo)} alt="" loading="lazy" />
+                </a>
+              )
+            )}
           </div>
         ) : <div className="u360-empty">No photos</div>}
 
@@ -184,11 +197,14 @@ export default function PendingReview() {
               return (
                 <article key={listing.id} className={`card inbox-card sv-card sv-pending ${open ? 'is-open' : ''}`}>
                   <button type="button" className="inbox-card-head" onClick={() => setOpenId(open ? null : listing.id)}>
-                    {listing.photos?.[0] ? (
-                      <img className="u360-thumb" src={mediaUrl(listing.photos[0])} alt="" />
-                    ) : (
-                      <span className="u360-thumb pr-thumb-empty"><ImageIcon className="item-icon" aria-hidden /></span>
-                    )}
+                    {(() => {
+                      const cover = listing.photos?.find((p) => !isVideoUrl(p));
+                      if (cover) return <img className="u360-thumb" src={mediaUrl(cover)} alt="" />;
+                      if (listing.photos?.[0]) {
+                        return <video className="u360-thumb" src={mediaUrl(listing.photos[0])} muted playsInline preload="metadata" />;
+                      }
+                      return <span className="u360-thumb pr-thumb-empty"><ImageIcon className="item-icon" aria-hidden /></span>;
+                    })()}
                     <div className="inbox-card-main">
                       <div className="inbox-card-title">{listing.title}</div>
                       <div className="inbox-card-sub sv-sub">

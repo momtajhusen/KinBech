@@ -1,3 +1,4 @@
+import i18n from 'i18next';
 import { AppState, Platform } from 'react-native';
 import {
   callFromData,
@@ -65,16 +66,16 @@ function callOptions() {
   return {
     ios: { appName: 'KinBech' },
     android: {
-      alertTitle: 'Allow KinBech calls',
-      alertDescription: 'KinBech needs a phone account so incoming calls can ring when the app is closed or the phone is locked.',
-      cancelButton: 'Cancel',
-      okButton: 'Allow',
+      alertTitle: i18n.t('callKeep.alertTitle'),
+      alertDescription: i18n.t('callKeep.alertDescription'),
+      cancelButton: i18n.t('callKeep.cancel'),
+      okButton: i18n.t('callKeep.allow'),
       additionalPermissions: [],
       selfManaged: true,
       foregroundService: {
         channelId: 'com.codersalpha.kinbech.calls',
-        channelName: 'KinBech calls',
-        notificationTitle: 'KinBech voice call',
+        channelName: i18n.t('callKeep.channelName'),
+        notificationTitle: i18n.t('callKeep.notificationTitle'),
         notificationIcon: 'notification_icon',
       },
     },
@@ -110,7 +111,7 @@ function rememberCall(call, extra = {}) {
   presented.set(id, {
     ...previous,
     chatId: id,
-    callerName: call.callerName || previous.callerName || 'KinBech user',
+    callerName: call.callerName || previous.callerName || i18n.t('callNotify.defaultCaller'),
     callerImage: call.callerImage || previous.callerImage || '',
     at: previous.at || Date.now(),
     ...extra,
@@ -136,7 +137,7 @@ export function showIncomingCallBanner(call) {
   const same = bannerCall && String(bannerCall.chatId) === String(call.chatId);
   bannerCall = {
     chatId: String(call.chatId),
-    callerName: call.callerName || 'KinBech user',
+    callerName: call.callerName || i18n.t('callNotify.defaultCaller'),
     callerImage: call.callerImage || '',
   };
   rememberCall(bannerCall);
@@ -185,7 +186,7 @@ function onAnswer(data) {
   openInAppCall(
     {
       chatId,
-      callerName: data?.name || known?.callerName || 'KinBech user',
+      callerName: data?.name || known?.callerName || i18n.t('callNotify.defaultCaller'),
       callerImage: known?.callerImage || '',
     },
     { autoAnswer: true }
@@ -219,7 +220,7 @@ function onShowIncomingUi(data) {
   displayIncomingCall(
     {
       chatId,
-      callerName: data?.name || known?.callerName || 'KinBech user',
+      callerName: data?.name || known?.callerName || i18n.t('callNotify.defaultCaller'),
       callerImage: known?.callerImage || '',
     },
     { fullScreen: true }
@@ -258,7 +259,7 @@ async function showSystemIncomingCall(call) {
       RNCallKeep.displayIncomingCall(
         uuidForChat(call.chatId),
         String(call.chatId),
-        call.callerName || 'KinBech user',
+        call.callerName || i18n.t('callNotify.defaultCaller'),
         'generic',
         false
       );
@@ -346,7 +347,7 @@ export async function callKeepHeadlessTask(data) {
     await presentIncomingCall(
       {
         chatId,
-        callerName: data?.name || 'KinBech user',
+        callerName: data?.name || i18n.t('callNotify.defaultCaller'),
         callerImage: '',
       },
       { mode: 'killed' }

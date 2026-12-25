@@ -3,6 +3,7 @@ import * as Clipboard from 'expo-clipboard';
 import { File } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
+import i18n from 'i18next';
 import {
   SHARE_CARD_HEIGHT,
   SHARE_CARD_WIDTH,
@@ -12,7 +13,7 @@ import {
 
 export async function captureListingShareCard(cardRef) {
   if (!cardRef?.current) {
-    throw new Error('Share card is not ready yet');
+    throw new Error(i18n.t('listingShare.cardNotReady'));
   }
 
   const uri = await captureRef(cardRef, {
@@ -26,7 +27,7 @@ export async function captureListingShareCard(cardRef) {
   return uri;
 }
 
-export async function shareListingImage(cardRef, listing, dialogTitle = 'Share listing card') {
+export async function shareListingImage(cardRef, listing, dialogTitle = i18n.t('listingShare.shareCardTitle')) {
   const uri = await captureListingShareCard(cardRef);
   const message = buildShareMessage(listing);
 
@@ -42,7 +43,7 @@ export async function shareListingImage(cardRef, listing, dialogTitle = 'Share l
   await Share.share({
     message,
     url: Platform.OS === 'ios' ? uri : undefined,
-    title: listing?.title || 'KinBech listing',
+    title: listing?.title || i18n.t('listingShare.fallbackTitle'),
   });
   return uri;
 }
@@ -93,7 +94,8 @@ export async function shareListingLink(listing) {
   const message = buildShareMessage(listing);
   await Share.share({
     message,
-    title: listing?.title || 'KinBech listing',
+    url: Platform.OS === 'ios' ? buildListingShareUrl(listing?.id) : undefined,
+    title: listing?.title || i18n.t('listingShare.fallbackTitle'),
   });
 }
 
@@ -114,8 +116,8 @@ export async function shareListingToApp(platform, cardRef, listing) {
       `https://wa.me/?text=${text}`,
     ]);
     if (opened) return uri;
-    if (await shareImageFile(uri, 'Share to WhatsApp')) return uri;
-    Alert.alert('WhatsApp not available', 'Install WhatsApp, or use Share to pick another app.');
+    if (await shareImageFile(uri, i18n.t('listingShare.shareToWhatsApp'))) return uri;
+    Alert.alert(i18n.t('listingShare.appNotAvailable', { app: 'WhatsApp' }), i18n.t('listingShare.installApp', { app: 'WhatsApp' }));
     return uri;
   }
 
@@ -123,26 +125,26 @@ export async function shareListingToApp(platform, cardRef, listing) {
     const sharer = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(pageUrl)}&quote=${encodeURIComponent(message)}`;
     const opened = await openFirst([sharer]);
     if (opened) return uri;
-    if (await shareImageFile(uri, 'Share to Facebook')) return uri;
-    Alert.alert('Facebook not available', 'Install Facebook, or use Share to pick another app.');
+    if (await shareImageFile(uri, i18n.t('listingShare.shareToFacebook'))) return uri;
+    Alert.alert(i18n.t('listingShare.appNotAvailable', { app: 'Facebook' }), i18n.t('listingShare.installApp', { app: 'Facebook' }));
     return uri;
   }
 
   if (platform === 'instagram' || platform === 'tiktok') {
-    const title = platform === 'instagram' ? 'Post on Instagram' : 'Post on TikTok';
+    const title = i18n.t('listingShare.postOn', { app: platform === 'instagram' ? 'Instagram' : 'TikTok' });
     if (await shareImageFile(uri, title)) return uri;
     const opened = platform === 'instagram'
       ? await openFirst(['instagram://app', 'https://www.instagram.com/'])
       : await openFirst(['snssdk1233://', 'tiktok://', 'https://www.tiktok.com/']);
     if (opened) return uri;
     Alert.alert(
-      platform === 'instagram' ? 'Instagram not available' : 'TikTok not available',
-      'Install the app, or use Share to pick another app.',
+      i18n.t('listingShare.appNotAvailable', { app: platform === 'instagram' ? 'Instagram' : 'TikTok' }),
+      i18n.t('listingShare.installTheApp'),
     );
     return uri;
   }
 
-  await shareImageFile(uri, 'Share listing card');
+  await shareImageFile(uri, i18n.t('listingShare.shareCardTitle'));
   return uri;
 }
 
@@ -152,11 +154,11 @@ export async function saveListingShareCard(cardRef) {
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(uri, {
       mimeType: 'image/png',
-      dialogTitle: 'Save share card — choose Photos or Files',
+      dialogTitle: i18n.t('listingShare.saveCardTitle'),
       UTI: 'public.png',
     });
     return uri;
   }
 
-  throw new Error('Sharing is not available on this device');
+  throw new Error(i18n.t('listingShare.sharingUnavailable'));
 }

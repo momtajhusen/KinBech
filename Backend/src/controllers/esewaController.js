@@ -14,6 +14,7 @@ const {
   planFitsAccount,
 } = require('./subscriptionController');
 const { activeSubscription } = require('../utils/listingSpamGuard');
+const { buildBoostOrder } = require('../utils/paidBoost');
 
 /** eSewa ends a checkout session after 15 minutes; unanswered attempts older than this are closed. */
 const SESSION_MS = 20 * 60 * 1000;
@@ -185,13 +186,28 @@ async function startPayment(req, res, next) {
     if (!esewa.canUseEsewa(settings, req.user, { isStaff: isAdminRole(req.user.role) })) {
       return res.status(403).json({ message: 'eSewa payment is not available right now. Send the payment manually instead.' });
     }
-    const { planId } = req.body || {};
-    if (!mongoose.isValidObjectId(planId)) return res.status(400).json({ message: 'Choose a plan' });
-    const plan = await SubscriptionPlan.findOne({ _id: planId, active: true }).lean();
-    if (!plan) return res.status(404).json({ message: 'This plan is no longer available' });
-    if (!(plan.price > 0)) return res.status(400).json({ message: 'This plan has no price to pay' });
-    if (!planFitsAccount(plan, await sellerAccountType(req.user))) {
-      return res.status(400).json({ message: 'This is a store plan. Open a store first to buy it.' });
+    let order;
+    if (req.body?.boost) {
+      const built = await buildBoostOrder(req.user, req.body.boost);
+      if (!built.fields) return res.status(built.status).json({ message: built.message });
+      order = built.fields;
+    } else {
+      const { planId } = req.body || {};
+      if (!mongoose.isValidObjectId(planId)) return res.status(400).json({ message: 'Choose a plan' });
+      const plan = await SubscriptionPlan.findOne({ _id: planId, active: true }).lean();
+      if (!plan) return res.status(404).json({ message: 'This plan is no longer available' });
+      if (!(plan.price > 0)) return res.status(400).json({ message: 'This plan has no price to pay' });
+      if (!planFitsAccount(plan, await sellerAccountType(req.user))) {
+        return res.status(400).json({ message: 'This is a store plan. Open a store first to buy it.' });
+      }
+      order = {
+        plan: plan._id,
+        planName: plan.name,
+        price: plan.price,
+        durationDays: plan.durationDays,
+        individualDailyListings: plan.individualDailyListings ?? null,
+        shopDailyListings: plan.shopDailyListings ?? null,
+      };
     }
 
     const recent = await SubscriptionRequest.countDocuments({
@@ -209,12 +225,7 @@ async function startPayment(req, res, next) {
     }
     const row = await SubscriptionRequest.create({
       user: req.user._id,
-      plan: plan._id,
-      planName: plan.name,
-      price: plan.price,
-      durationDays: plan.durationDays,
-      individualDailyListings: plan.individualDailyListings ?? null,
-      shopDailyListings: plan.shopDailyListings ?? null,
+      ...order,
       method: 'esewa',
       reference: transactionUuid,
       status: 'initiated',
@@ -228,11 +239,11 @@ async function startPayment(req, res, next) {
     if (wantsIntent) {
       const booking = await esewa.bookIntent({
         creds: esewa.intentCredentialsFor(settings, settings.mode),
-        amount: plan.price,
+        amount: order.price,
         transactionUuid,
         callbackUrl: `${api}${INTENT_CALLBACK_PATH}/${row._id}`,
         redirectUrl: `${api}${INTENT_RETURN_PATH}/${row._id}`,
-        properties: { customer_id: String(req.user._id), remarks: `KinBech ${plan.name} plan` },
+        properties: { customer_id: String(req.user._id), remarks: order.kind === 'boost' ? 'KinBech listing boost' : `KinBech ${order.planName} plan` },
       });
       if (booking.ok) {
         await SubscriptionRequest.updateOne(
@@ -243,8 +254,8 @@ async function startPayment(req, res, next) {
           paymentId: String(row._id),
           flow: 'intent',
           mode: settings.mode,
-          amount: plan.price,
-          planName: plan.name,
+          amount: order.price,
+          planName: order.planName,
           deeplink: booking.deeplink,
         });
       }
@@ -259,7 +270,7 @@ async function startPayment(req, res, next) {
     const creds = esewa.credentialsFor(settings, settings.mode);
     const form = esewa.checkoutForm({
       creds,
-      amount: plan.price,
+      amount: order.price,
       transactionUuid,
       successUrl: `${base}/success`,
       failureUrl: `${base}/failure`,
@@ -268,8 +279,8 @@ async function startPayment(req, res, next) {
       paymentId: String(row._id),
       flow: 'form',
       mode: settings.mode,
-      amount: plan.price,
-      planName: plan.name,
+      amount: order.price,
+      planName: order.planName,
       formUrl: form.formUrl,
       fields: form.fields,
       returnUrl: base,

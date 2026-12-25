@@ -1,3 +1,5 @@
+import i18n from 'i18next';
+
 // Mirrors Backend/src/utils/shopSocial.js so the form can flag a bad link before saving.
 export const SOCIAL_MAX = 3;
 
@@ -61,12 +63,12 @@ export function socialLinkError(platform, value) {
   if (looksLikeUrl(text, platform.hosts)) {
     const url = parseUrl(text);
     if (!url || !platform.hosts.some((h) => url.host === h || url.host.endsWith(`.${h}`))) {
-      return `${platform.label} link must be on ${platform.hosts[0]}`;
+      return i18n.t('socialLinks.wrongHost', { platform: platform.label, host: platform.hosts[0] });
     }
-    if (!url.rest.replace(/\/+$/, '')) return `Add your ${platform.label} profile, not just ${platform.hosts[0]}`;
+    if (!url.rest.replace(/\/+$/, '')) return i18n.t('socialLinks.missingProfile', { platform: platform.label, host: platform.hosts[0] });
     return '';
   }
-  return HANDLE_RE.test(text.replace(/^@/, '')) ? '' : `Enter a valid ${platform.label} username or link`;
+  return HANDLE_RE.test(text.replace(/^@/, '')) ? '' : i18n.t('socialLinks.invalidHandle', { platform: platform.label });
 }
 
 /** Profile URL for a saved handle or link. */

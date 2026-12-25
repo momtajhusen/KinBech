@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
 import {
   Pressable,
@@ -13,12 +14,13 @@ import {
 } from '../utils/listingVariants';
 
 function OptionValueInput({ value, onChangeText, onAdd, colors, styles }) {
+  const { t } = useTranslation();
   return (
     <View style={styles.optionInputRow}>
       <TextInput
         value={value}
         onChangeText={onChangeText}
-        placeholder="Add value"
+        placeholder={t('variantEditor.addValue')}
         placeholderTextColor={colors.textTertiary}
         style={styles.optionInput}
         onSubmitEditing={onAdd}
@@ -44,6 +46,7 @@ export default function VariantEditor({
   colors,
   styles,
 }) {
+  const { t } = useTranslation();
   const preset = useMemo(() => getVariantPresetForCategory(category), [category]);
   const [draftValues, setDraftValues] = useState({});
 
@@ -102,9 +105,9 @@ export default function VariantEditor({
     <View style={styles.variantCard}>
       <View style={styles.variantToggleRow}>
         <View style={styles.variantToggleCopy}>
-          <Text style={styles.variantTitle}>Product variants</Text>
+          <Text style={styles.variantTitle}>{t('variantEditor.title')}</Text>
           <Text style={styles.variantHint}>
-            Same item in different colors, sizes, or storage options
+            {t('variantEditor.hint')}
           </Text>
         </View>
         <Switch
@@ -119,7 +122,9 @@ export default function VariantEditor({
         <>
           {variantOptions.map((option, optionIndex) => (
             <View key={`${option.name}-${optionIndex}`} style={styles.variantOptionBlock}>
-              <Text style={styles.fieldLabel}>{option.name}</Text>
+              <Text style={styles.fieldLabel}>
+                {t(`variantEditor.optionNames.${option.name}`, { defaultValue: option.name })}
+              </Text>
               <View style={styles.chipWrap}>
                 {option.values.map((value) => (
                   <Pressable
@@ -178,15 +183,15 @@ export default function VariantEditor({
           ))}
 
           <Pressable style={styles.generateBtn} onPress={regenerateVariants}>
-            <Icon name="git-branch-outline" size={16} color={colors.primary} />
-            <Text style={styles.generateBtnText}>Generate all combinations</Text>
+            <Icon name="git-branch-outline" size={16} color={colors.icon} />
+            <Text style={styles.generateBtnText}>{t('variantEditor.generate')}</Text>
           </Pressable>
 
           {variants.length ? (
             <View style={styles.variantRowsWrap}>
               <View style={styles.variantRowsHead}>
-                <Text style={styles.variantRowsTitle}>{variants.length} variants</Text>
-                <Text style={styles.variantRowsMeta}>Total stock: {totalStock}</Text>
+                <Text style={styles.variantRowsTitle}>{t('variantEditor.variantCount', { count: variants.length })}</Text>
+                <Text style={styles.variantRowsMeta}>{t('variantEditor.totalStock', { count: totalStock })}</Text>
               </View>
               {variants.map((variant, index) => (
                 <View key={variant.id || index} style={styles.variantRow}>
@@ -195,7 +200,7 @@ export default function VariantEditor({
                   </Text>
                   <View style={styles.variantRowFields}>
                     <View style={styles.variantFieldCol}>
-                      <Text style={styles.variantFieldLabel}>Stock</Text>
+                      <Text style={styles.variantFieldLabel}>{t('variantEditor.stock')}</Text>
                       <TextInput
                         value={String(variant.stock ?? '')}
                         onChangeText={(text) => updateVariantField(index, 'stock', text)}
@@ -206,12 +211,12 @@ export default function VariantEditor({
                       />
                     </View>
                     <View style={styles.variantFieldColWide}>
-                      <Text style={styles.variantFieldLabel}>Price (optional)</Text>
+                      <Text style={styles.variantFieldLabel}>{t('variantEditor.priceOptional')}</Text>
                       <TextInput
                         value={String(variant.price ?? '')}
                         onChangeText={(text) => updateVariantField(index, 'price', text)}
                         keyboardType="numeric"
-                        placeholder={basePrice ? String(basePrice) : 'Base price'}
+                        placeholder={basePrice ? String(basePrice) : t('variantEditor.basePrice')}
                         placeholderTextColor={colors.textTertiary}
                         style={styles.variantFieldInput}
                       />
@@ -222,7 +227,7 @@ export default function VariantEditor({
             </View>
           ) : (
             <Text style={styles.variantEmptyText}>
-              Add option values and tap generate to create variant rows.
+              {t('variantEditor.empty')}
             </Text>
           )}
         </>

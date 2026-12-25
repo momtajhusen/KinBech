@@ -14,12 +14,14 @@ const FeaturesPage = lazy(() => import('./pages/FeaturesPage'));
 const HowItWorksPage = lazy(() => import('./pages/HowItWorksPage'));
 const SellersPage = lazy(() => import('./pages/SellersPage'));
 const SafetyPage = lazy(() => import('./pages/SafetyPage'));
+const MeetupSpotPage = lazy(() => import('./pages/MeetupSpotPage'));
 const FaqPage = lazy(() => import('./pages/FaqPage'));
 const DownloadPage = lazy(() => import('./pages/DownloadPage'));
 const LegalHubPage = lazy(() => import('./pages/LegalHubPage'));
 const LegalDocumentPage = lazy(() => import('./pages/LegalDocumentPage'));
 const HumanCheckPage = lazy(() => import('./pages/HumanCheckPage'));
 const SecurityPolicyPage = lazy(() => import('./pages/SecurityPolicyPage'));
+const ReferralPage = lazy(() => import('./pages/ReferralPage'));
 
 // Back/forward (POP) keeps the browser's own scroll restore; query changes on one page do not jump.
 function ScrollToTop() {
@@ -65,17 +67,21 @@ function PublicSite() {
           <Route path="/map" element={<MapPage />} />
           <Route path="/listing/:id" element={<ListingDetailPage />} />
           <Route path="/seller/:id" element={<SellerProfilePage />} />
+          <Route path="/shop/:id" element={<SellerProfilePage />} />
+          <Route path="/checkin/:id" element={<SellerProfilePage />} />
           <Route path="/categories" element={<CategoriesPage />} />
           <Route path="/features" element={<FeaturesPage />} />
           <Route path="/how-it-works" element={<HowItWorksPage />} />
           <Route path="/sellers" element={<SellersPage />} />
           <Route path="/safety" element={<SafetyPage />} />
+          <Route path="/meet/:id" element={<MeetupSpotPage />} />
           <Route path="/faq" element={<FaqPage />} />
           <Route path="/download" element={<DownloadPage />} />
           <Route path="/legal" element={<LegalHubPage />} />
           <Route path="/legal/:docId" element={<LegalDocumentPage />} />
           <Route path="/human-check" element={<HumanCheckPage />} />
           <Route path="/security" element={<SecurityPolicyPage />} />
+          <Route path="/ref/:code" element={<ReferralPage />} />
         </Routes>
       </Suspense>
     </>

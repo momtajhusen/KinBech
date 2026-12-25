@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import Icon from '../components/Icon';
 import { useAuth } from '../context/AuthContext';
 import { ROUTES } from '../navigation/helpers';
@@ -11,42 +12,14 @@ import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 const TINT = '#7C3AED';
 
 const CHANGES = [
-  {
-    icon: 'eye-off-outline',
-    title: 'Your posts are hidden from the public',
-    sub: 'Your listings and shop show only to other testers. Real buyers on KinBech cannot see them.',
-  },
-  {
-    icon: 'storefront-outline',
-    title: 'You see the test marketplace',
-    sub: 'Home, search, shops and sellers show only test items posted by testers.',
-  },
-  {
-    icon: 'chatbubbles-outline',
-    title: 'Chats and calls with testers only',
-    sub: 'You can message and call other testers. Public users cannot reach you.',
-  },
-  {
-    icon: 'card-outline',
-    title: 'Plan payments are test payments',
-    sub: 'When the team runs eSewa in test mode, you pay with test eSewa accounts and no real money moves.',
-  },
-  {
-    icon: 'star-outline',
-    title: 'Reviews and reports stay in the test',
-    sub: 'Anything you rate or report here never touches real sellers.',
-  },
+  { key: 'hidden', icon: 'eye-off-outline' },
+  { key: 'market', icon: 'storefront-outline' },
+  { key: 'chats', icon: 'chatbubbles-outline' },
+  { key: 'payments', icon: 'card-outline' },
+  { key: 'reviews', icon: 'star-outline' },
 ];
 
-const FLOW = [
-  { title: 'The KinBech team turned it on', sub: 'Only the team can switch Tester mode on or off.' },
-  { title: 'Your earlier listings go quiet', sub: 'Posts from before testing are hidden from the public, not deleted.' },
-  { title: 'Test everything freely', sub: 'Post, chat, call, pay and review. Nothing reaches real users.' },
-  {
-    title: 'When testing ends',
-    sub: 'Your earlier listings come back. Everything made during testing (posts, shops, chats, reviews) is deleted.',
-  },
-];
+const FLOW = ['turnedOn', 'quiet', 'testFreely', 'ends'];
 
 const sinceLabel = (value) => {
   if (!value) return '';
@@ -58,6 +31,7 @@ const sinceLabel = (value) => {
 };
 
 export default function TesterModeScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -79,7 +53,7 @@ export default function TesterModeScreen({ navigation }) {
         <Pressable onPress={() => navigation.goBack()} hitSlop={10} style={styles.navBtn}>
           <Icon name="chevron-back" size={22} color={colors.text} />
         </Pressable>
-        <Text style={styles.headerTitle}>Tester mode</Text>
+        <Text style={styles.headerTitle}>{t('testerMode.title')}</Text>
       </View>
 
       <ScrollView
@@ -97,41 +71,43 @@ export default function TesterModeScreen({ navigation }) {
           <View style={styles.heroIcon}>
             <Icon name={on ? 'flask' : 'globe-outline'} size={26} color={on ? TINT : colors.gradientStart} />
           </View>
-          <Text style={styles.heroTitle}>{on ? 'Your account is in Tester mode' : 'Your account is public'}</Text>
+          <Text style={styles.heroTitle}>{on ? t('testerMode.heroOn') : t('testerMode.heroOff')}</Text>
           <Text style={styles.heroSub}>
             {on
-              ? `${user?.testerSince ? `On since ${sinceLabel(user.testerSince)}. ` : ''}You are using a private copy of KinBech made for testing.`
-              : 'Tester mode is off. Buyers can see your posts and reach you as usual.'}
+              ? user?.testerSince
+                ? t('testerMode.heroSubSince', { date: sinceLabel(user.testerSince) })
+                : t('testerMode.heroSub')
+              : t('testerMode.heroSubOff')}
           </Text>
           {on ? (
             <View style={styles.heroPill}>
               <View style={styles.heroDot} />
-              <Text style={styles.heroPillText}>Test sandbox active</Text>
+              <Text style={styles.heroPillText}>{t('testerMode.sandboxActive')}</Text>
             </View>
           ) : null}
         </LinearGradient>
 
         {on ? (
           <>
-            <Text style={styles.sectionTitle}>What changes for you</Text>
+            <Text style={styles.sectionTitle}>{t('testerMode.whatChanges')}</Text>
             <View style={styles.card}>
               {CHANGES.map((item, index) => (
-                <View key={item.title} style={[styles.change, index > 0 && styles.changeLine]}>
+                <View key={item.key} style={[styles.change, index > 0 && styles.changeLine]}>
                   <View style={styles.changeIcon}>
                     <Icon name={item.icon} size={18} color={TINT} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.changeTitle}>{item.title}</Text>
-                    <Text style={styles.changeSub}>{item.sub}</Text>
+                    <Text style={styles.changeTitle}>{t(`testerMode.changes.${item.key}.title`)}</Text>
+                    <Text style={styles.changeSub}>{t(`testerMode.changes.${item.key}.sub`)}</Text>
                   </View>
                 </View>
               ))}
             </View>
 
-            <Text style={styles.sectionTitle}>How it works</Text>
+            <Text style={styles.sectionTitle}>{t('testerMode.howItWorks')}</Text>
             <View style={styles.card}>
               {FLOW.map((step, index) => (
-                <View key={step.title} style={styles.step}>
+                <View key={step} style={styles.step}>
                   <View style={styles.stepRail}>
                     <View style={[styles.stepNum, index === FLOW.length - 1 && styles.stepNumLast]}>
                       <Text style={styles.stepNumText}>{index + 1}</Text>
@@ -139,8 +115,8 @@ export default function TesterModeScreen({ navigation }) {
                     {index < FLOW.length - 1 ? <View style={styles.stepLine} /> : null}
                   </View>
                   <View style={styles.stepBody}>
-                    <Text style={styles.changeTitle}>{step.title}</Text>
-                    <Text style={styles.changeSub}>{step.sub}</Text>
+                    <Text style={styles.changeTitle}>{t(`testerMode.flow.${step}.title`)}</Text>
+                    <Text style={styles.changeSub}>{t(`testerMode.flow.${step}.sub`)}</Text>
                   </View>
                 </View>
               ))}
@@ -148,33 +124,28 @@ export default function TesterModeScreen({ navigation }) {
 
             <View style={styles.warn}>
               <Icon name="warning-outline" size={18} color={colors.warning} />
-              <Text style={styles.warnText}>
-                Do not post real items to sell while testing. Real buyers cannot see them, and test posts are deleted
-                when Tester mode ends.
-              </Text>
+              <Text style={styles.warnText}>{t('testerMode.warn')}</Text>
             </View>
           </>
         ) : (
           <View style={styles.card}>
             <View style={styles.change}>
               <View style={[styles.changeIcon, { backgroundColor: colors.glow }]}>
-                <Icon name="checkmark-circle-outline" size={18} color={colors.primary} />
+                <Icon name="checkmark-circle-outline" size={18} color={colors.icon} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.changeTitle}>Nothing to do</Text>
-                <Text style={styles.changeSub}>
-                  If you were testing before, your earlier listings are public again and test posts and chats were removed.
-                </Text>
+                <Text style={styles.changeTitle}>{t('testerMode.nothingToDo')}</Text>
+                <Text style={styles.changeSub}>{t('testerMode.nothingToDoSub')}</Text>
               </View>
             </View>
           </View>
         )}
 
         <Pressable onPress={() => navigation.navigate(ROUTES.CONTACT_US)} style={({ pressed }) => [styles.help, pressed && { opacity: 0.8 }]}>
-          <Icon name="chatbubbles-outline" size={17} color={colors.primary} />
+          <Icon name="chatbubbles-outline" size={17} color={colors.icon} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.helpTitle}>{on ? 'Want to leave Tester mode?' : 'Questions?'}</Text>
-            <Text style={styles.changeSub}>Only the KinBech team can change it. Message support.</Text>
+            <Text style={styles.helpTitle}>{on ? t('testerMode.leaveTitle') : t('testerMode.questions')}</Text>
+            <Text style={styles.changeSub}>{t('testerMode.helpSub')}</Text>
           </View>
           <Icon name="chevron-forward" size={16} color={colors.textMuted} />
         </Pressable>

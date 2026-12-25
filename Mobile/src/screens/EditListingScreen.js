@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import ScreenLoader from '../components/ScreenLoader';
 import EmptyState from '../components/EmptyState';
 import { api } from '../services/api';
@@ -9,6 +10,7 @@ import ShopPostListingScreen from './ShopPostListingScreen';
 
 /** Loads the listing, then opens the same form used to post it, in edit mode. */
 export default function EditListingScreen({ navigation, route }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const listingId = route?.params?.listingId;
   const [listing, setListing] = useState(null);
@@ -38,16 +40,16 @@ export default function EditListingScreen({ navigation, route }) {
         <EmptyState
           compact
           icon="alert-circle-outline"
-          title="Listing not found"
-          body="This listing may have been removed or is no longer available."
-          buttonLabel="Go back"
+          title={t('editListing.notFoundTitle')}
+          body={t('editListing.notFoundBody')}
+          buttonLabel={t('common.goBack')}
           onButtonPress={() => navigation.goBack()}
         />
       </View>
     );
   }
 
-  if (!listing) return <ScreenLoader label="Loading listing" />;
+  if (!listing) return <ScreenLoader label={t('editListing.loading')} />;
 
   return listing.sellerType === 'shop' ? (
     <ShopPostListingScreen navigation={navigation} editListing={listing} />

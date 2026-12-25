@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Linking, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
+import i18n from 'i18next';
 import Icon from '../../components/Icon';
 import { Ping, PressableScale, Reanimated, SoftPop, Wiggle, enterCard, enterUp } from '../../components/Motion';
 import {
@@ -18,16 +20,13 @@ import { useAdminStyles as useThemedStyles, useAdminTheme as useTheme } from '..
 import { formatDateTime, formatNpr, timeAgo, titleCase } from '../../utils/admin';
 import { resolveMediaUrl } from '../../utils/listing';
 
-const SUSPEND_DAYS = [
-  { value: 1, label: '1 day' },
-  { value: 3, label: '3 days' },
-  { value: 7, label: '7 days' },
-  { value: 30, label: '30 days' },
-  { value: 0, label: 'Permanent' },
-];
-const CHAT_DAYS = SUSPEND_DAYS.filter((d) => d.value > 0);
+const SUSPEND_DAY_VALUES = [1, 3, 7, 30, 0];
+
+const dayChoices = (values) =>
+  values.map((value) => ({ value, label: value ? i18n.t('adminCommon.days', { count: value }) : i18n.t('adminCommon.permanent') }));
 
 export default function AdminUserDetailScreen({ navigation, route }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -45,9 +44,9 @@ export default function AdminUserDetailScreen({ navigation, route }) {
       setData(res.data);
       setError('');
     } else {
-      setError(res.error || 'Could not load this user.');
+      setError(res.error || t('adminUserDetail.loadError'));
     }
-  }, [userId]);
+  }, [userId, t]);
 
   useEffect(() => {
     load();
@@ -84,7 +83,12 @@ export default function AdminUserDetailScreen({ navigation, route }) {
   if (!data) {
     return (
       <View style={styles.container}>
-        <AdminHeader icon="person" title={initialName || 'User'} subtitle="User details" onBack={() => navigation.goBack()} />
+        <AdminHeader
+          icon="person"
+          title={initialName || t('adminUserDetail.userFallback')}
+          subtitle={t('adminUserDetail.subtitle')}
+          onBack={() => navigation.goBack()}
+        />
         {error ? (
           <View style={styles.errorBox}>
             <Wiggle angle={8} every={2600}>
@@ -93,7 +97,7 @@ export default function AdminUserDetailScreen({ navigation, route }) {
             <Text style={styles.errorText}>{error}</Text>
             <PressableScale onPress={load} contentStyle={styles.retryBtn}>
               <Icon name="refresh" size={15} color={colors.white} />
-              <Text style={styles.retryText}>Try again</Text>
+              <Text style={styles.retryText}>{t('adminUserDetail.tryAgain')}</Text>
             </PressableScale>
           </View>
         ) : (
@@ -107,7 +111,7 @@ export default function AdminUserDetailScreen({ navigation, route }) {
   const avatar = resolveMediaUrl(user.avatarUrl);
   const isAppUser = user.role === 'user';
   const deleted = Boolean(deletion?.deletedAt);
-  const who = user.name || user.phone || 'this user';
+  const who = user.name || user.phone || t('adminUserDetail.thisUser');
 
   const moderate = (payload, message) => async () => {
     const res = await api.adminModerateUser(user.id, payload);
@@ -116,14 +120,14 @@ export default function AdminUserDetailScreen({ navigation, route }) {
 
   const suspend = async () => {
     const answer = await ask({
-      title: `Suspend ${who}`,
-      message: 'They are signed out everywhere and cannot use KinBech until it ends.',
-      choices: SUSPEND_DAYS,
+      title: t('adminUserDetail.suspendTitle', { name: who }),
+      message: t('adminUserDetail.suspendMessage'),
+      choices: dayChoices(SUSPEND_DAY_VALUES),
       choiceInitial: 7,
-      placeholder: 'Reason (the user sees this)',
+      placeholder: t('adminCommon.reasonUserSees'),
       required: true,
       destructive: true,
-      confirmText: 'Suspend',
+      confirmText: t('adminCommon.suspend'),
       maxLength: 300,
     });
     if (!answer) return null;
@@ -132,14 +136,14 @@ export default function AdminUserDetailScreen({ navigation, route }) {
 
   const restrictChat = async () => {
     const answer = await ask({
-      title: `Restrict chat for ${who}`,
-      message: 'They can browse but cannot send messages until it ends.',
-      choices: CHAT_DAYS,
+      title: t('adminUserDetail.restrictTitle', { name: who }),
+      message: t('adminUserDetail.restrictMessage'),
+      choices: dayChoices(SUSPEND_DAY_VALUES.filter((d) => d > 0)),
       choiceInitial: 3,
-      placeholder: 'Reason (the user sees this)',
+      placeholder: t('adminCommon.reasonUserSees'),
       required: true,
       destructive: true,
-      confirmText: 'Restrict chat',
+      confirmText: t('adminCommon.restrictChat'),
       maxLength: 300,
     });
     if (!answer) return null;
@@ -148,28 +152,38 @@ export default function AdminUserDetailScreen({ navigation, route }) {
 
   const strike = async () => {
     const reason = await ask({
-      title: `Add a strike to ${who}`,
-      message: `They have ${restrictions.strikes.length} strike${restrictions.strikes.length === 1 ? '' : 's'}. More strikes suspend the account automatically.`,
-      placeholder: 'Reason for the strike',
+      title: t('adminUserDetail.strikeTitle', { name: who }),
+      message: t('adminUserDetail.strikeMessage', { count: restrictions.strikes.length }),
+      placeholder: t('adminCommon.strikeReasonPlaceholder'),
       required: true,
       destructive: true,
-      confirmText: 'Add strike',
+      confirmText: t('adminCommon.addStrike'),
       maxLength: 300,
     });
     if (reason === null) return null;
     const res = await api.adminStrikeUser(user.id, reason);
     if (res.error) return res;
-    return { message: `Strike ${res.data?.strikes || ''} added${res.data?.action && res.data.action !== 'none' ? ` (${titleCase(res.data.action)})` : ''}` };
+    const outcome = res.data?.action;
+    const strikeNo = res.data?.strikes || '';
+    return {
+      message:
+        outcome && outcome !== 'none'
+          ? t('adminUserDetail.strikeAddedWithAction', {
+              number: strikeNo,
+              action: t(`adminUserDetail.strikeAction.${outcome}`, { defaultValue: titleCase(outcome) }),
+            })
+          : t('adminUserDetail.strikeAdded', { number: strikeNo }),
+    };
   };
 
   const setCredits = async () => {
     const text = await ask({
-      title: 'Featured credits',
-      message: 'Each credit boosts one listing to Featured for 24 hours.',
+      title: t('adminUserDetail.creditsTitle'),
+      message: t('adminUserDetail.creditsMessage'),
       keyboardType: 'number-pad',
       initial: String(user.featuredCredits || 0),
       required: true,
-      confirmText: 'Save',
+      confirmText: t('adminCommon.save'),
       maxLength: 4,
     });
     if (text === null) return null;
@@ -180,21 +194,21 @@ export default function AdminUserDetailScreen({ navigation, route }) {
 
   const makeTester = confirmed(
     {
-      title: `Make ${who} a tester?`,
-      message: 'Their listings, shop and chats are hidden from the public. Only other testers see them.',
-      confirmText: 'Make tester',
+      title: t('adminUserDetail.makeTesterTitle', { name: who }),
+      message: t('adminUserDetail.makeTesterMessage'),
+      confirmText: t('adminCommon.makeTester'),
     },
     async () => {
       const res = await api.adminMakeTester(user.id);
-      return res.error ? res : { message: res.data?.message || 'Now a tester' };
+      return res.error ? res : { message: res.data?.message || t('adminUserDetail.nowTester') };
     }
   );
 
   const exitTester = confirmed(
     {
-      title: `Take ${who} out of Tester mode?`,
-      message: 'Listings and shops from before testing go public again. Everything created while testing (posts, chats, reviews) is deleted.',
-      confirmText: 'Make public',
+      title: t('adminUserDetail.exitTesterTitle', { name: who }),
+      message: t('adminUserDetail.exitTesterMessage'),
+      confirmText: t('adminUserDetail.makePublic'),
       destructive: true,
     },
     async () => {
@@ -202,37 +216,49 @@ export default function AdminUserDetailScreen({ navigation, route }) {
       if (res.error) return res;
       const r = res.data?.result || {};
       return {
-        message: `${res.data?.message || 'Public again'}: ${r.listingsBack || 0} listings back, ${r.listingsDeleted || 0} test listings deleted.`,
+        message: t('adminUserDetail.exitDone', {
+          message: res.data?.message || t('adminUserDetail.publicAgain'),
+          back: r.listingsBack || 0,
+          deleted: r.listingsDeleted || 0,
+        }),
       };
     }
   );
 
   const deleteTester = async () => {
     const ok = await confirmAction({
-      title: `Delete ${who} for good?`,
-      message: 'This deletes the account and all its listings, shops, chats, reviews, reports and photos. It cannot be undone.',
-      confirmText: 'Continue',
+      title: t('adminUserDetail.deleteTitle', { name: who }),
+      message: t('adminUserDetail.deleteMessage'),
+      confirmText: t('adminCommon.continue'),
       destructive: true,
     });
     if (!ok) return null;
     const typed = await ask({
-      title: 'Type DELETE to confirm',
-      message: `Everything from ${who} is removed permanently.`,
+      title: t('adminCommon.typeDeleteTitle'),
+      message: t('adminUserDetail.deleteTypeMessage', { name: who }),
       placeholder: 'DELETE',
       required: true,
       destructive: true,
-      confirmText: 'Delete forever',
+      confirmText: t('adminCommon.deleteForever'),
       maxLength: 10,
     });
     if (typed === null) return null;
     if (typed.toUpperCase() !== 'DELETE') {
-      Alert.alert('Not deleted', 'You need to type DELETE to confirm.');
+      Alert.alert(t('adminCommon.notDeleted'), t('adminCommon.typeDeleteBody'));
       return null;
     }
     const res = await api.adminDeleteTester(user.id);
     if (res.error) return res;
     const r = res.data?.removed || {};
-    Alert.alert('Deleted', `${res.data?.message || 'Deleted'} (${r.listings || 0} listings, ${r.shops || 0} shops, ${r.chats || 0} chats).`);
+    Alert.alert(
+      t('adminCommon.deleted'),
+      t('adminUserDetail.deletedBody', {
+        message: res.data?.message || t('adminCommon.deleted'),
+        listings: r.listings || 0,
+        shops: r.shops || 0,
+        chats: r.chats || 0,
+      })
+    );
     return { leave: true };
   };
 
@@ -240,34 +266,76 @@ export default function AdminUserDetailScreen({ navigation, route }) {
     ? []
     : [
         restrictions.suspended
-          ? { key: 'reinstate', label: 'Reinstate', icon: 'refresh', tone: 'success', run: confirmed({ title: `Reinstate ${who}?`, message: 'They can sign in and use KinBech again.', confirmText: 'Reinstate' }, moderate({ action: 'reinstate' }, 'Reinstated')) }
-          : { key: 'suspend', label: 'Suspend', icon: 'ban', tone: 'error', run: suspend },
+          ? {
+              key: 'reinstate',
+              label: t('adminCommon.reinstate'),
+              icon: 'refresh',
+              tone: 'success',
+              run: confirmed(
+                {
+                  title: t('adminUserDetail.reinstateTitle', { name: who }),
+                  message: t('adminUserDetail.reinstateMessage'),
+                  confirmText: t('adminCommon.reinstate'),
+                },
+                moderate({ action: 'reinstate' }, t('adminUserDetail.reinstated'))
+              ),
+            }
+          : { key: 'suspend', label: t('adminCommon.suspend'), icon: 'ban', tone: 'error', run: suspend },
         restrictions.chatRestricted
-          ? { key: 'lift_chat', label: 'Lift chat limit', icon: 'chatbubbles', tone: 'success', run: moderate({ action: 'lift_chat' }, 'Chat restriction lifted') }
-          : { key: 'restrict_chat', label: 'Restrict chat', icon: 'chatbubbles', tone: 'warning', run: restrictChat },
-        { key: 'strike', label: 'Add strike', icon: 'warning', tone: 'error', run: strike },
-        { key: 'force_logout', label: 'Sign out everywhere', icon: 'log-out', tone: 'info', run: confirmed({ title: 'Sign out everywhere?', message: `${who} has to sign in again on every device.`, confirmText: 'Sign out' }, moderate({ action: 'force_logout' }, 'Signed out')) },
-        { key: 'credits', label: `Credits (${user.featuredCredits || 0})`, icon: 'rocket', tone: 'info', run: setCredits },
+          ? { key: 'lift_chat', label: t('adminUserDetail.liftChat'), icon: 'chatbubbles', tone: 'success', run: moderate({ action: 'lift_chat' }, t('adminUserDetail.chatLifted')) }
+          : { key: 'restrict_chat', label: t('adminCommon.restrictChat'), icon: 'chatbubbles', tone: 'warning', run: restrictChat },
+        { key: 'strike', label: t('adminCommon.addStrike'), icon: 'warning', tone: 'error', run: strike },
+        {
+          key: 'force_logout',
+          label: t('adminUserDetail.signOutEverywhere'),
+          icon: 'log-out',
+          tone: 'info',
+          run: confirmed(
+            {
+              title: t('adminUserDetail.signOutTitle'),
+              message: t('adminUserDetail.signOutMessage', { name: who }),
+              confirmText: t('adminUserDetail.signOut'),
+            },
+            moderate({ action: 'force_logout' }, t('adminUserDetail.signedOut'))
+          ),
+        },
+        { key: 'credits', label: t('adminUserDetail.credits', { count: user.featuredCredits || 0 }), icon: 'rocket', tone: 'info', run: setCredits },
         user.isTester
-          ? { key: 'exit_tester', label: 'Exit tester', icon: 'flask', tone: 'warning', run: exitTester }
-          : { key: 'make_tester', label: 'Make tester', icon: 'flask', tone: 'info', run: makeTester },
-        user.isTester ? { key: 'delete_tester', label: 'Delete tester', icon: 'trash', tone: 'error', run: deleteTester } : null,
+          ? { key: 'exit_tester', label: t('adminCommon.exitTester'), icon: 'flask', tone: 'warning', run: exitTester }
+          : { key: 'make_tester', label: t('adminCommon.makeTester'), icon: 'flask', tone: 'info', run: makeTester },
+        user.isTester ? { key: 'delete_tester', label: t('adminUserDetail.deleteTester'), icon: 'trash', tone: 'error', run: deleteTester } : null,
         deletion?.scheduledFor
-          ? { key: 'cancel_deletion', label: 'Cancel deletion', icon: 'arrow-undo', tone: 'success', run: confirmed({ title: 'Cancel account deletion?', message: 'Their listings and shops come back. They sign in again to use the app.', confirmText: 'Cancel deletion' }, async () => { const res = await api.adminCancelDeletion(user.id); return res.error ? res : { message: 'Deletion cancelled' }; }) }
+          ? {
+              key: 'cancel_deletion',
+              label: t('adminUserDetail.cancelDeletion'),
+              icon: 'arrow-undo',
+              tone: 'success',
+              run: confirmed(
+                {
+                  title: t('adminUserDetail.cancelDeletionTitle'),
+                  message: t('adminUserDetail.cancelDeletionMessage'),
+                  confirmText: t('adminUserDetail.cancelDeletion'),
+                },
+                async () => {
+                  const res = await api.adminCancelDeletion(user.id);
+                  return res.error ? res : { message: t('adminUserDetail.deletionCancelled') };
+                }
+              ),
+            }
           : null,
       ].filter(Boolean);
 
   const statCards = [
-    { label: 'Active', icon: 'checkmark-circle', value: stats.listings.active },
-    { label: 'Pending', icon: 'time', value: stats.listings.pending },
-    { label: 'Sold', icon: 'bag-check', value: stats.listings.sold },
-    { label: 'Hidden', icon: 'eye-off', value: stats.listings.hidden },
-    { label: 'Reports', icon: 'flag', value: stats.reports.against, danger: stats.reports.pending > 0 },
-    { label: 'Filed', icon: 'document-text', value: stats.reports.filed },
-    { label: 'Rating', icon: 'star', value: stats.rating.avg ? `${stats.rating.avg}★` : '–' },
-    { label: 'Chats', icon: 'chatbubbles', value: stats.chats },
-    { label: 'Scam flags', icon: 'warning', value: stats.scamFlags30d, danger: stats.scamFlags30d > 0 },
-    { label: 'Deals', icon: 'cart', value: user.dealsCompleted },
+    { key: 'active', label: t('adminCommon.active'), icon: 'checkmark-circle', value: stats.listings.active },
+    { key: 'pending', label: t('adminCommon.pending'), icon: 'time', value: stats.listings.pending },
+    { key: 'sold', label: t('adminCommon.sold'), icon: 'bag-check', value: stats.listings.sold },
+    { key: 'hidden', label: t('adminUserDetail.stats.hidden'), icon: 'eye-off', value: stats.listings.hidden },
+    { key: 'reports', label: t('adminUserDetail.stats.reports'), icon: 'flag', value: stats.reports.against, danger: stats.reports.pending > 0 },
+    { key: 'filed', label: t('adminUserDetail.stats.filed'), icon: 'document-text', value: stats.reports.filed },
+    { key: 'rating', label: t('adminCommon.rating'), icon: 'star', value: stats.rating.avg ? `${stats.rating.avg}★` : '–' },
+    { key: 'chats', label: t('adminUserDetail.stats.chats'), icon: 'chatbubbles', value: stats.chats },
+    { key: 'scamFlags', label: t('adminUserDetail.stats.scamFlags'), icon: 'warning', value: stats.scamFlags30d, danger: stats.scamFlags30d > 0 },
+    { key: 'deals', label: t('adminUserDetail.stats.deals'), icon: 'cart', value: user.dealsCompleted },
   ];
 
   return (
@@ -276,7 +344,12 @@ export default function AdminUserDetailScreen({ navigation, route }) {
         contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} colors={[colors.primary]} />}
       >
-        <AdminHeader icon="person" title={user.name || 'No name'} subtitle={titleCase(user.role === 'user' ? 'App user' : user.role)} onBack={() => navigation.goBack()}>
+        <AdminHeader
+          icon="person"
+          title={user.name || t('adminCommon.noName')}
+          subtitle={t(`adminUserDetail.roles.${user.role}`, { defaultValue: titleCase(user.role) })}
+          onBack={() => navigation.goBack()}
+        >
           <Reanimated.View entering={enterCard(0)} style={styles.profile}>
             <SoftPop>
               {avatar ? (
@@ -294,8 +367,10 @@ export default function AdminUserDetailScreen({ navigation, route }) {
               {user.phone ? <InfoLine styles={styles} colors={colors} icon="call" text={user.phone} strong /> : null}
               {user.email ? <InfoLine styles={styles} colors={colors} icon="mail" text={user.email} strong /> : null}
               {user.location ? <InfoLine styles={styles} colors={colors} icon="location" text={user.location} /> : null}
-              <InfoLine styles={styles} colors={colors} icon="calendar" text={`Joined ${formatDateTime(user.joinedAt)}`} />
-              {user.lastActiveAt ? <InfoLine styles={styles} colors={colors} icon="time" text={`Active ${timeAgo(user.lastActiveAt)}`} /> : null}
+              <InfoLine styles={styles} colors={colors} icon="calendar" text={t('adminUserDetail.joined', { date: formatDateTime(user.joinedAt) })} />
+              {user.lastActiveAt ? (
+                <InfoLine styles={styles} colors={colors} icon="time" text={t('adminUserDetail.activeAgo', { time: timeAgo(user.lastActiveAt) })} />
+              ) : null}
             </View>
             {user.phone ? (
               <PressableScale
@@ -303,16 +378,31 @@ export default function AdminUserDetailScreen({ navigation, route }) {
                 scaleTo={0.88}
                 contentStyle={styles.callBtn}
               >
-                <Icon name="call" size={17} color={colors.primary} />
+                <Icon name="call" size={17} color={colors.icon} />
               </PressableScale>
             ) : null}
           </Reanimated.View>
           <View style={styles.badges}>
             <StatusPill status={user.status} />
-            {user.isTester ? <StatusPill status="reviewed" label="Tester" /> : null}
-            <MetaChip icon="shield-checkmark" tone="info" label={`Trust: ${titleCase(user.trustTier)}${user.trustScore != null ? ` ${user.trustScore}` : ''}`} />
-            {user.subscription ? <MetaChip icon="diamond" tone="success" label={`${user.subscription.name} · ${user.subscription.daysLeft}d left`} /> : null}
-            {user.featuredCredits ? <MetaChip icon="rocket" tone="warning" label={`${user.featuredCredits} credits`} /> : null}
+            {user.isTester ? <StatusPill status="reviewed" label={t('adminCommon.tester')} /> : null}
+            <MetaChip
+              icon="shield-checkmark"
+              tone="info"
+              label={(() => {
+                const tier = user.trustTier ? t(`adminCommon.trustTier.${user.trustTier}`, { defaultValue: titleCase(user.trustTier) }) : titleCase(user.trustTier);
+                return user.trustScore != null
+                  ? t('adminUserDetail.trustWithScore', { tier, score: user.trustScore })
+                  : t('adminUserDetail.trust', { tier });
+              })()}
+            />
+            {user.subscription ? (
+              <MetaChip
+                icon="diamond"
+                tone="success"
+                label={t('adminUserDetail.planLeft', { plan: user.subscription.name, days: user.subscription.daysLeft })}
+              />
+            ) : null}
+            {user.featuredCredits ? <MetaChip icon="rocket" tone="warning" label={t('adminUserDetail.creditCount', { count: user.featuredCredits })} /> : null}
           </View>
         </AdminHeader>
 
@@ -334,16 +424,24 @@ export default function AdminUserDetailScreen({ navigation, route }) {
             <View style={styles.alertBody}>
               {restrictions.suspended ? (
                 <Text style={styles.alertLine}>
-                  Suspended {restrictions.suspendedUntil ? `until ${formatDateTime(restrictions.suspendedUntil)}` : 'permanently'}
+                  {restrictions.suspendedUntil
+                    ? t('adminUserDetail.suspendedUntil', { date: formatDateTime(restrictions.suspendedUntil) })
+                    : t('adminUserDetail.suspendedPermanently')}
                 </Text>
               ) : null}
               {restrictions.chatRestricted ? (
-                <Text style={styles.alertLine}>Chat restricted until {formatDateTime(restrictions.chatRestrictedUntil)}</Text>
+                <Text style={styles.alertLine}>
+                  {t('adminUserDetail.chatRestrictedUntil', { date: formatDateTime(restrictions.chatRestrictedUntil) })}
+                </Text>
               ) : null}
-              {restrictions.restrictionReason ? <Text style={styles.alertReason}>Reason: {restrictions.restrictionReason}</Text> : null}
-              {deleted ? <Text style={styles.alertLine}>Account deleted {formatDateTime(deletion.deletedAt)}</Text> : null}
+              {restrictions.restrictionReason ? (
+                <Text style={styles.alertReason}>{t('adminUserDetail.reason', { reason: restrictions.restrictionReason })}</Text>
+              ) : null}
+              {deleted ? (
+                <Text style={styles.alertLine}>{t('adminUserDetail.accountDeleted', { date: formatDateTime(deletion.deletedAt) })}</Text>
+              ) : null}
               {!deleted && deletion?.scheduledFor ? (
-                <Text style={styles.alertLine}>User asked to delete; scheduled for {formatDateTime(deletion.scheduledFor)}</Text>
+                <Text style={styles.alertLine}>{t('adminUserDetail.deletionScheduled', { date: formatDateTime(deletion.scheduledFor) })}</Text>
               ) : null}
             </View>
           </Reanimated.View>
@@ -351,7 +449,7 @@ export default function AdminUserDetailScreen({ navigation, route }) {
 
         {actions.length ? (
           <>
-            <SectionTitle styles={styles} colors={colors} icon="flash" title="Actions" />
+            <SectionTitle styles={styles} colors={colors} icon="flash" title={t('adminUserDetail.actions')} />
             <View style={styles.actionGrid}>
               {actions.map((action, i) => {
                 const tone = toneColors(colors, action.tone);
@@ -378,13 +476,13 @@ export default function AdminUserDetailScreen({ navigation, route }) {
             </View>
           </>
         ) : !isAppUser ? (
-          <Text style={styles.muted}>Staff accounts are managed from the website admin panel.</Text>
+          <Text style={styles.muted}>{t('adminUserDetail.staffNote')}</Text>
         ) : null}
 
-        <SectionTitle styles={styles} colors={colors} icon="analytics" title="Numbers" />
+        <SectionTitle styles={styles} colors={colors} icon="analytics" title={t('adminUserDetail.numbers')} />
         <View style={styles.statGrid}>
           {statCards.map((s, i) => (
-            <Reanimated.View key={s.label} entering={enterUp(i, 30)} style={styles.stat}>
+            <Reanimated.View key={s.key} entering={enterUp(i, 30)} style={styles.stat}>
               <Icon name={`${s.icon}-outline`} size={13} color={s.danger ? colors.error : colors.textTertiary} />
               {typeof s.value === 'number' ? (
                 <CountUp value={s.value} style={[styles.statValue, s.danger && styles.danger]} />
@@ -397,7 +495,7 @@ export default function AdminUserDetailScreen({ navigation, route }) {
         </View>
 
         {restrictions.strikes.length ? (
-          <Section title={`Strikes (${restrictions.strikes.length})`} icon="warning" styles={styles} colors={colors}>
+          <Section title={t('adminUserDetail.strikesSection', { count: restrictions.strikes.length })} icon="warning" styles={styles} colors={colors}>
             {restrictions.strikes.map((s, i) => (
               <Row key={i} styles={styles} colors={colors} icon="warning" tone="error" title={s.reason} meta={[formatDateTime(s.at), s.by].filter(Boolean).join(' · ')} />
             ))}
@@ -405,7 +503,7 @@ export default function AdminUserDetailScreen({ navigation, route }) {
         ) : null}
 
         {data.listings.length ? (
-          <Section title={`Listings (${stats.listings.total})`} icon="pricetags" styles={styles} colors={colors}>
+          <Section title={t('adminUserDetail.listingsSection', { count: stats.listings.total })} icon="pricetags" styles={styles} colors={colors}>
             {data.listings.map((l) => {
               const photo = resolveMediaUrl(l.photo);
               return (
@@ -429,7 +527,7 @@ export default function AdminUserDetailScreen({ navigation, route }) {
         ) : null}
 
         {data.shops.length ? (
-          <Section title="Shops" icon="storefront" styles={styles} colors={colors}>
+          <Section title={t('adminUserDetail.shops')} icon="storefront" styles={styles} colors={colors}>
             {data.shops.map((s) => (
               <Row
                 key={s.id}
@@ -438,7 +536,7 @@ export default function AdminUserDetailScreen({ navigation, route }) {
                 icon={s.isVerified ? 'shield-checkmark' : 'storefront'}
                 tone={s.isVerified ? 'success' : 'info'}
                 title={s.name}
-                meta={`Opened ${formatDateTime(s.createdAt)}`}
+                meta={t('adminUserDetail.opened', { date: formatDateTime(s.createdAt) })}
                 right={<StatusPill status={s.status} />}
               />
             ))}
@@ -446,7 +544,7 @@ export default function AdminUserDetailScreen({ navigation, route }) {
         ) : null}
 
         {data.reports.length ? (
-          <Section title="Reports against this user" icon="flag" styles={styles} colors={colors}>
+          <Section title={t('adminUserDetail.reportsSection')} icon="flag" styles={styles} colors={colors}>
             {data.reports.map((r) => (
               <Row
                 key={r.id}
@@ -454,9 +552,9 @@ export default function AdminUserDetailScreen({ navigation, route }) {
                 colors={colors}
                 icon="flag"
                 tone="error"
-                title={titleCase(r.reason)}
+                title={r.reason ? t(`adminUserDetail.reportReason.${r.reason}`, { defaultValue: titleCase(r.reason) }) : titleCase(r.reason)}
                 body={r.details}
-                meta={`By ${r.reporter} · ${formatDateTime(r.createdAt)}`}
+                meta={t('adminUserDetail.reportBy', { name: r.reporter, date: formatDateTime(r.createdAt) })}
                 right={<StatusPill status={r.status} />}
               />
             ))}
@@ -464,25 +562,25 @@ export default function AdminUserDetailScreen({ navigation, route }) {
         ) : null}
 
         {data.tickets?.length ? (
-          <Section title="Support tickets" icon="headset" styles={styles} colors={colors}>
-            {data.tickets.map((t) => (
+          <Section title={t('adminUserDetail.supportTickets')} icon="headset" styles={styles} colors={colors}>
+            {data.tickets.map((ticket) => (
               <Row
-                key={t.id}
+                key={ticket.id}
                 styles={styles}
                 colors={colors}
                 icon="chatbubble-ellipses"
                 tone="info"
-                title={t.subject}
-                body={t.message}
-                meta={formatDateTime(t.createdAt)}
-                right={<StatusPill status={t.status} />}
+                title={ticket.subject}
+                body={ticket.message}
+                meta={formatDateTime(ticket.createdAt)}
+                right={<StatusPill status={ticket.status} />}
               />
             ))}
           </Section>
         ) : null}
 
         {data.payments?.rows?.length ? (
-          <Section title={`Plan payments · ${formatNpr(data.payments.paid)} paid`} icon="wallet" styles={styles} colors={colors}>
+          <Section title={t('adminUserDetail.planPayments', { amount: formatNpr(data.payments.paid) })} icon="wallet" styles={styles} colors={colors}>
             {data.payments.rows.map((p) => (
               <Row
                 key={p.id}
@@ -499,7 +597,7 @@ export default function AdminUserDetailScreen({ navigation, route }) {
         ) : null}
 
         {data.audit?.length ? (
-          <Section title="Admin history" icon="time" styles={styles} colors={colors}>
+          <Section title={t('adminUserDetail.adminHistory')} icon="time" styles={styles} colors={colors}>
             {data.audit.slice(0, 10).map((a) => (
               <Row
                 key={a.id}
@@ -523,7 +621,7 @@ function SectionTitle({ styles, colors, icon, title }) {
   return (
     <View style={styles.sectionRow}>
       <View style={styles.sectionIcon}>
-        <Icon name={icon} size={13} color={colors.primary} />
+        <Icon name={icon} size={13} color={colors.icon} />
       </View>
       <Text style={styles.sectionTitle} numberOfLines={1}>{title}</Text>
     </View>

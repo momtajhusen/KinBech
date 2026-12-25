@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTranslation } from 'react-i18next';
 import { FadeIn, withSpring, withTiming } from 'react-native-reanimated';
 import Icon from './Icon';
 import { PressableScale, Pulse, Reanimated, Shimmer } from './Motion';
@@ -23,6 +24,7 @@ function cardIn() {
 
 /** The seller's own listing this post repeats: open that one instead, or post anyway into review. */
 function RepeatWarning({ listing, onOpen }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const cover = listing.photos?.[0] ? resolveMediaUrl(listing.photos[0]) : null;
@@ -35,8 +37,8 @@ function RepeatWarning({ listing, onOpen }) {
           <Icon name="copy-outline" size={16} color={colors.warning} />
         </View>
         <View style={styles.cellCopy}>
-          <Text style={styles.repeatTitle}>You already posted this</Text>
-          <Text style={styles.repeatSub}>Same item twice crowds the market. Edit the one you posted instead.</Text>
+          <Text style={styles.repeatTitle}>{t('publishConfirm.repeatTitle')}</Text>
+          <Text style={styles.repeatSub}>{t('publishConfirm.repeatSub')}</Text>
         </View>
       </View>
       <Pressable style={styles.repeatItem} onPress={onOpen} disabled={!onOpen}>
@@ -51,12 +53,12 @@ function RepeatWarning({ listing, onOpen }) {
           <Text style={styles.cellValue} numberOfLines={1}>{listing.title}</Text>
           <Text style={styles.repeatPrice}>{formatNpr(Number(listing.price) || 0)}</Text>
           <Text style={styles.cellLabel} numberOfLines={1}>
-            {[inReview ? 'In review' : 'Live', posted].filter(Boolean).join(' · ')}
+            {[inReview ? t('publishConfirm.inReview') : t('publishConfirm.live'), posted].filter(Boolean).join(' · ')}
           </Text>
         </View>
         {onOpen ? (
           <View style={styles.repeatOpen}>
-            <Text style={styles.repeatOpenText}>Open</Text>
+            <Text style={styles.repeatOpenText}>{t('publishConfirm.open')}</Text>
             <Icon name="chevron-forward" size={14} color={colors.warning} />
           </View>
         ) : null}
@@ -65,66 +67,35 @@ function RepeatWarning({ listing, onOpen }) {
   );
 }
 
-const PHOTO_FLAG_COPY = {
-  person: {
-    icon: 'person-circle-outline',
-    title: 'Face detected in photo',
-    body: "A real person's face is in your photo, so our team checks it before it goes live.",
-    tip: 'A photo of just the item goes live right away.',
-  },
-  revealing: {
-    icon: 'eye-off-outline',
-    title: 'Revealing photo',
-    body: 'This photo puts private body areas on show, so our team checks it before it goes live.',
-    tip: 'Show the item on a hanger, laid flat or on a mannequin instead.',
-  },
-  qr_code: {
-    icon: 'qr-code-outline',
-    title: 'Only a QR code in the photo',
-    body: 'Buyers need to see the item, not a code, so our team checks it before it goes live.',
-    tip: 'Take a photo of the item itself. Share payment details in chat.',
-  },
-  blurry: {
-    icon: 'aperture-outline',
-    title: 'Photo is blurry',
-    body: 'The item is hard to make out, so our team checks it before it goes live.',
-    tip: 'Hold the phone steady and tap the item to focus.',
-  },
-  too_dark: {
-    icon: 'moon-outline',
-    title: 'Photo is too dark',
-    body: 'The item is hard to see, so our team checks it before it goes live.',
-    tip: 'Take the photo near a window or in good light.',
-  },
-  blank: {
-    icon: 'square-outline',
-    title: 'Photo looks empty',
-    body: 'There is no item to see in this photo, so our team checks it before it goes live.',
-    tip: 'Fill the frame with the item you are selling.',
-  },
-  unclear: {
-    icon: 'help-circle-outline',
-    title: 'Item is not clear',
-    body: 'It is hard to tell what is for sale here, so our team checks it before it goes live.',
-    tip: 'Take a clear photo of just the item on a plain background.',
-  },
-  off_topic: {
-    icon: 'help-circle-outline',
-    title: 'No item in focus',
-    body: 'This photo does not clearly show something for sale, so our team checks it before it goes live.',
-    tip: 'Take a clear photo of the item you are selling.',
-  },
+const PHOTO_FLAG_ICONS = {
+  person: 'person-circle-outline',
+  revealing: 'eye-off-outline',
+  qr_code: 'qr-code-outline',
+  blurry: 'aperture-outline',
+  too_dark: 'moon-outline',
+  blank: 'square-outline',
+  unclear: 'help-circle-outline',
+  off_topic: 'help-circle-outline',
 };
 
 /** The AI saw something in the cover (a real person, or content to check) that sends it to review. */
 function PhotoReviewNotice({ flag }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
-  const copy = PHOTO_FLAG_COPY[flag.issue] || {
-    icon: 'shield-outline',
-    title: 'Photo needs review',
-    body: 'Our team checks this photo before your listing goes live.',
-  };
+  const known = Boolean(PHOTO_FLAG_ICONS[flag.issue]);
+  const copy = known
+    ? {
+        icon: PHOTO_FLAG_ICONS[flag.issue],
+        title: t(`publishConfirm.flags.${flag.issue}.title`),
+        body: t(`publishConfirm.flags.${flag.issue}.body`),
+        tip: t(`publishConfirm.flags.${flag.issue}.tip`),
+      }
+    : {
+        icon: 'shield-outline',
+        title: t('publishConfirm.flagDefaultTitle'),
+        body: t('publishConfirm.flagDefaultBody'),
+      };
   return (
     <Reanimated.View entering={FadeIn.duration(220)} style={styles.repeat}>
       <View style={styles.repeatHead}>
@@ -134,12 +105,12 @@ function PhotoReviewNotice({ flag }) {
         <View style={styles.cellCopy}>
           <Text style={styles.repeatTitle}>{copy.title}</Text>
           <Text style={styles.repeatSub}>{copy.body}</Text>
-          {flag.reason ? <Text style={styles.flagNote} numberOfLines={2}>AI saw: {flag.reason}</Text> : null}
+          {flag.reason ? <Text style={styles.flagNote} numberOfLines={2}>{t('publishConfirm.aiSaw', { reason: flag.reason })}</Text> : null}
         </View>
       </View>
       <View style={styles.flagTip}>
         <Icon name="bulb-outline" size={14} color={colors.textMuted} />
-        <Text style={styles.flagTipText}>{copy.tip || 'A photo of just the item goes live right away.'}</Text>
+        <Text style={styles.flagTipText}>{copy.tip || t('publishConfirm.flagDefaultTip')}</Text>
       </View>
     </Reanimated.View>
   );
@@ -160,6 +131,7 @@ function ConfirmContent({
   onOpenDuplicate,
   photoFlag,
 }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { height } = useWindowDimensions();
@@ -190,7 +162,7 @@ function ConfirmContent({
           <View style={styles.coverTop}>
             <View style={styles.pill}>
               <Icon name="eye-outline" size={13} color="#FFFFFF" />
-              <Text style={styles.pillText}>Preview</Text>
+              <Text style={styles.pillText}>{t('publishConfirm.preview')}</Text>
             </View>
             <Pressable style={styles.close} onPress={onEdit} hitSlop={10}>
               <Icon name="close" size={18} color="#FFFFFF" />
@@ -216,7 +188,7 @@ function ConfirmContent({
               {rows.map((row) => (
                 <View key={row.label} style={styles.cell}>
                   <View style={styles.cellIcon}>
-                    <Icon name={row.icon} size={15} color={colors.primary} />
+                    <Icon name={row.icon} size={15} color={colors.icon} />
                   </View>
                   <View style={styles.cellCopy}>
                     <Text style={styles.cellLabel}>{row.label}</Text>
@@ -236,12 +208,12 @@ function ConfirmContent({
                 </Pulse>
                 <View style={styles.cellCopy}>
                   <View style={styles.similarTitleRow}>
-                    <Text style={styles.similarTitle}>Similar products</Text>
+                    <Text style={styles.similarTitle}>{t('publishConfirm.similarTitle')}</Text>
                     <View style={styles.aiBadge}>
                       <Text style={styles.aiBadgeText}>AI</Text>
                     </View>
                   </View>
-                  <Text style={styles.similarSub} numberOfLines={1}>See who sells this and for how much</Text>
+                  <Text style={styles.similarSub} numberOfLines={1}>{t('publishConfirm.similarSub')}</Text>
                 </View>
                 <View style={styles.similarGo}>
                   <Icon name="arrow-forward" size={15} color={colors.gradientStart || colors.primary} />
@@ -252,24 +224,24 @@ function ConfirmContent({
 
           {description ? (
             <View style={styles.description}>
-              <Text style={styles.cellLabel}>Description</Text>
+              <Text style={styles.cellLabel}>{t('publishConfirm.description')}</Text>
               <Text style={styles.descriptionText} numberOfLines={4}>{description}</Text>
             </View>
           ) : null}
 
           <Text style={styles.hint}>
             {duplicate
-              ? 'Posting anyway? If it really is a different piece, our team checks it before it goes live.'
+              ? t('publishConfirm.hintDuplicate')
               : photoFlag
-                ? 'Your listing goes to manual review and goes live once our team approves it.'
-                : 'Check the details. Your post goes live for nearby buyers once you publish.'}
+                ? t('publishConfirm.hintReview')
+                : t('publishConfirm.hintDefault')}
           </Text>
         </ScrollView>
 
         <View style={styles.actions}>
           <PressableScale style={styles.actionFlex} contentStyle={styles.secondary} onPress={onEdit}>
             <Icon name="create-outline" size={17} color={colors.text} />
-            <Text style={styles.secondaryText}>Edit</Text>
+            <Text style={styles.secondaryText}>{t('publishConfirm.edit')}</Text>
           </PressableScale>
           <PressableScale
             style={styles.actionWide}
@@ -287,7 +259,13 @@ function ConfirmContent({
               />
             )}
             <Text style={styles.primaryText}>
-              {checking ? 'Checking…' : duplicate ? 'Post anyway' : photoFlag ? 'Send for review' : 'Publish now'}
+              {checking
+                ? t('publishConfirm.checking')
+                : duplicate
+                  ? t('publishConfirm.postAnyway')
+                  : photoFlag
+                    ? t('publishConfirm.sendForReview')
+                    : t('publishConfirm.publishNow')}
             </Text>
           </PressableScale>
         </View>

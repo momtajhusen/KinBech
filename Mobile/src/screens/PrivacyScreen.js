@@ -12,6 +12,8 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
+import i18n from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { AlertModal, showErrorAlert, showSuccessAlert } from '../components/AlertModal';
@@ -37,38 +39,38 @@ const TINT = {
 };
 
 const STATUS_META = {
-  pending: { label: 'Pending', icon: 'time-outline', tint: '#F59E0B' },
-  reviewed: { label: 'In review', icon: 'eye-outline', tint: '#3B82F6' },
-  resolved: { label: 'Resolved', icon: 'checkmark-circle', tint: '#10B981' },
-  dismissed: { label: 'Dismissed', icon: 'close-circle-outline', tint: '#94A3B8' },
+  pending: { label: 'privacy.status.pending', icon: 'time-outline', tint: '#F59E0B' },
+  reviewed: { label: 'privacy.status.reviewed', icon: 'eye-outline', tint: '#3B82F6' },
+  resolved: { label: 'privacy.status.resolved', icon: 'checkmark-circle', tint: '#10B981' },
+  dismissed: { label: 'privacy.status.dismissed', icon: 'close-circle-outline', tint: '#94A3B8' },
 };
 
 const REASON_META = {
-  spam: { label: 'Spam', icon: 'mail-unread-outline' },
-  'fake-listing': { label: 'Fake listing', icon: 'pricetag-outline' },
-  inappropriate: { label: 'Inappropriate', icon: 'warning-outline' },
-  'not-available': { label: 'Not available', icon: 'cube-outline' },
-  scam: { label: 'Scam or fraud', icon: 'alert-circle-outline' },
-  'no-show': { label: 'No-show', icon: 'calendar-outline' },
-  other: { label: 'Other', icon: 'ellipsis-horizontal-circle-outline' },
+  spam: { label: 'privacy.reason.spam', icon: 'mail-unread-outline' },
+  'fake-listing': { label: 'privacy.reason.fakeListing', icon: 'pricetag-outline' },
+  inappropriate: { label: 'privacy.reason.inappropriate', icon: 'warning-outline' },
+  'not-available': { label: 'privacy.reason.notAvailable', icon: 'cube-outline' },
+  scam: { label: 'privacy.reason.scam', icon: 'alert-circle-outline' },
+  'no-show': { label: 'privacy.reason.noShow', icon: 'calendar-outline' },
+  other: { label: 'privacy.reason.other', icon: 'ellipsis-horizontal-circle-outline' },
 };
 
 const LEGAL_LINKS = [
-  { key: 'policy', label: 'Privacy Policy', hint: 'What we collect and why', icon: 'document-text-outline', tint: '#6366F1' },
-  { key: 'permissions', label: 'App permissions & data use', hint: 'Camera, location, notifications', icon: 'key-outline', tint: '#F59E0B' },
-  { key: 'hub', label: 'All legal & policy pages', hint: 'Terms, community rules and more', icon: 'library-outline', tint: '#14B8A6' },
+  { key: 'policy', label: 'privacy.legal.policy', hint: 'privacy.legal.policyHint', icon: 'document-text-outline', tint: '#6366F1' },
+  { key: 'permissions', label: 'privacy.legal.permissions', hint: 'privacy.legal.permissionsHint', icon: 'key-outline', tint: '#F59E0B' },
+  { key: 'hub', label: 'privacy.legal.hub', hint: 'privacy.legal.hubHint', icon: 'library-outline', tint: '#14B8A6' },
 ];
 
 function lastActiveLabel(date) {
   const ms = Date.now() - new Date(date || 0).getTime();
   if (!Number.isFinite(ms) || ms < 0) return '';
   const min = Math.floor(ms / 60000);
-  if (min < 10) return 'Active now';
-  if (min < 60) return `Active ${min} min ago`;
+  if (min < 10) return i18n.t('privacy.activeNow');
+  if (min < 60) return i18n.t('privacy.activeMin', { count: min });
   const hours = Math.floor(min / 60);
-  if (hours < 24) return `Active ${hours}h ago`;
+  if (hours < 24) return i18n.t('privacy.activeHours', { count: hours });
   const days = Math.floor(hours / 24);
-  return `Active ${days} day${days === 1 ? '' : 's'} ago`;
+  return i18n.t('privacy.activeDays', { count: days });
 }
 
 function deviceIcon(session) {
@@ -120,6 +122,7 @@ function EmptyNote({ styles, icon, tint, title, body }) {
 }
 
 export default function PrivacyScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -204,12 +207,12 @@ export default function PrivacyScreen({ navigation }) {
 
   const handleRevokeSession = (session) => {
     Alert.alert(
-      'Sign out this device?',
-      `${session.deviceName || 'This device'} will need to log in again with OTP.`,
+      t('privacy.revokeTitle'),
+      t('privacy.revokeMessage', { device: session.deviceName || t('privacy.thisDeviceLower') }),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('privacy.cancel'), style: 'cancel' },
         {
-          text: 'Sign out',
+          text: t('privacy.signOut'),
           style: 'destructive',
           onPress: async () => {
             setRevokingId(session.id);
@@ -218,7 +221,7 @@ export default function PrivacyScreen({ navigation }) {
             if (error) {
               setAlertConfig(
                 showErrorAlert({
-                  title: 'Could not sign out device',
+                  title: t('privacy.revokeFailed'),
                   message: error,
                   onConfirm: () => setAlertConfig(null),
                 })
@@ -239,8 +242,8 @@ export default function PrivacyScreen({ navigation }) {
       setExporting(false);
       setAlertConfig(
         showErrorAlert({
-          title: 'Could not download your data',
-          message: error || 'Please try again.',
+          title: t('privacy.exportFailed'),
+          message: error || t('privacy.tryAgain'),
           onConfirm: () => setAlertConfig(null),
         })
       );
@@ -254,17 +257,17 @@ export default function PrivacyScreen({ navigation }) {
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(file.uri, {
           mimeType: 'application/json',
-          dialogTitle: 'Save your KinBech data',
+          dialogTitle: t('privacy.exportDialog'),
           UTI: 'public.json',
         });
       } else {
-        Alert.alert('Saved', 'Your data file was saved to app storage.');
+        Alert.alert(t('privacy.savedTitle'), t('privacy.savedMessage'));
       }
     } catch {
       setAlertConfig(
         showErrorAlert({
-          title: 'Could not save the file',
-          message: 'Please check your storage and try again.',
+          title: t('privacy.saveFileFailed'),
+          message: t('privacy.saveFileFailedMessage'),
           onConfirm: () => setAlertConfig(null),
         })
       );
@@ -280,7 +283,7 @@ export default function PrivacyScreen({ navigation }) {
     if (error) {
       setAlertConfig(
         showErrorAlert({
-          title: 'Could not delete account',
+          title: t('privacy.deleteFailed'),
           message: error,
           onConfirm: () => setAlertConfig(null),
         })
@@ -288,11 +291,11 @@ export default function PrivacyScreen({ navigation }) {
       return;
     }
     Alert.alert(
-      'Account deletion scheduled',
-      data?.message || 'Your account will be deleted in 30 days. Sign in again before then to cancel.',
+      t('privacy.deleteScheduledTitle'),
+      data?.message || t('privacy.deleteScheduledMessage'),
       [
         {
-          text: 'OK',
+          text: t('privacy.ok'),
           onPress: async () => {
             await logout();
             navigation.reset({ index: 0, routes: [{ name: ROUTES.MAIN_TABS }] });
@@ -305,24 +308,23 @@ export default function PrivacyScreen({ navigation }) {
 
   const handleDeleteAccount = () => {
     Alert.alert(
-      'Delete your account?',
-      'You will be signed out on every device and your listings and shop will be hidden right away. ' +
-        'After 30 days your account is permanently deleted. Sign in again before then to cancel.',
+      t('privacy.deleteConfirmTitle'),
+      t('privacy.deleteConfirmMessage'),
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: confirmDeleteAccount },
+        { text: t('privacy.cancel'), style: 'cancel' },
+        { text: t('privacy.delete'), style: 'destructive', onPress: confirmDeleteAccount },
       ]
     );
   };
 
   const handleUnblock = (userId, userName) => {
     Alert.alert(
-      'Unblock User?',
-      `${userName || 'This user'} will be able to message and call you again.`,
+      t('privacy.unblockTitle'),
+      t('privacy.unblockMessage', { name: userName || t('privacy.thisUser') }),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('privacy.cancel'), style: 'cancel' },
         {
-          text: 'Unblock',
+          text: t('privacy.unblock'),
           style: 'destructive',
           onPress: async () => {
             setUnblockingId(userId);
@@ -331,7 +333,7 @@ export default function PrivacyScreen({ navigation }) {
               if (error) {
                 setAlertConfig(
                   showErrorAlert({
-                    title: 'Could not unblock',
+                    title: t('privacy.unblockFailed'),
                     message: error,
                     onConfirm: () => setAlertConfig(null),
                   })
@@ -340,8 +342,8 @@ export default function PrivacyScreen({ navigation }) {
                 setBlocked((prev) => prev.filter((u) => u.id !== userId));
                 setAlertConfig(
                   showSuccessAlert({
-                    title: 'User Unblocked',
-                    message: 'This user has been removed from your blocked list.',
+                    title: t('privacy.unblockedTitle'),
+                    message: t('privacy.unblockedMessage'),
                     onConfirm: () => setAlertConfig(null),
                   })
                 );
@@ -349,8 +351,8 @@ export default function PrivacyScreen({ navigation }) {
             } catch (_) {
               setAlertConfig(
                 showErrorAlert({
-                  title: 'Could not unblock',
-                  message: 'Something went wrong. Please try again.',
+                  title: t('privacy.unblockFailed'),
+                  message: t('privacy.somethingWrong'),
                   onConfirm: () => setAlertConfig(null),
                 })
               );
@@ -371,8 +373,8 @@ export default function PrivacyScreen({ navigation }) {
       rollback();
       setAlertConfig(
         showErrorAlert({
-          title: 'Could not update',
-          message: error || 'Please try again.',
+          title: t('privacy.updateFailed'),
+          message: error || t('privacy.tryAgain'),
           onConfirm: () => setAlertConfig(null),
         })
       );
@@ -394,43 +396,43 @@ export default function PrivacyScreen({ navigation }) {
     {
       key: 'phone',
       icon: showPhone ? 'call' : 'call-outline',
-      title: 'Phone number',
-      value: showPhone ? 'Visible to buyers' : 'Hidden, chat only',
+      title: t('privacy.checks.phone'),
+      value: showPhone ? t('privacy.checks.phoneVisible') : t('privacy.checks.phoneHidden'),
       ok: !showPhone,
     },
     {
       key: 'address',
       icon: 'home-outline',
-      title: 'Exact address',
-      value: 'Never shown on KinBech',
+      title: t('privacy.checks.address'),
+      value: t('privacy.checks.addressValue'),
       ok: true,
     },
     {
       key: 'devices',
       icon: 'phone-portrait-outline',
-      title: 'Signed-in devices',
-      value: otherDevices === 0 ? 'Only this device' : `${otherDevices} other device${otherDevices === 1 ? '' : 's'}, review below`,
+      title: t('privacy.checks.devices'),
+      value: otherDevices === 0 ? t('privacy.checks.onlyThisDevice') : t('privacy.checks.otherDevices', { count: otherDevices }),
       ok: otherDevices === 0,
     },
     {
       key: 'otp',
       icon: 'keypad-outline',
-      title: 'Login',
-      value: 'OTP needed on every new device',
+      title: t('privacy.checks.login'),
+      value: t('privacy.checks.loginValue'),
       ok: true,
     },
   ];
   const okCount = checks.filter((c) => c.ok).length;
   const level =
     okCount === checks.length
-      ? { label: 'Strong', tint: '#10B981' }
+      ? { label: t('privacy.level.strong'), tint: '#10B981' }
       : okCount >= checks.length - 1
-        ? { label: 'Good', tint: '#3B82F6' }
-        : { label: 'Needs a look', tint: '#F59E0B' };
+        ? { label: t('privacy.level.good'), tint: '#3B82F6' }
+        : { label: t('privacy.level.needsLook'), tint: '#F59E0B' };
 
   const previewLine = [
-    showLocation && user?.location ? user.location : 'Area hidden',
-    showPhone && user?.phone ? user.phone : 'Phone hidden',
+    showLocation && user?.location ? user.location : t('privacy.areaHidden'),
+    showPhone && user?.phone ? user.phone : t('privacy.phoneHidden'),
   ];
 
   const toggleRows = [
@@ -438,8 +440,8 @@ export default function PrivacyScreen({ navigation }) {
       key: 'phone',
       icon: 'call',
       tint: TINT.phone,
-      title: 'Show phone number',
-      body: 'Off by default. Covers your personal and store phone/WhatsApp. Turn on only if you want buyers to call you outside the app.',
+      title: t('privacy.showPhone'),
+      body: t('privacy.showPhoneBody'),
       value: showPhone,
       onChange: (value) => {
         setShowPhone(value);
@@ -450,8 +452,8 @@ export default function PrivacyScreen({ navigation }) {
       key: 'city',
       icon: 'location',
       tint: TINT.city,
-      title: 'Show city on listings',
-      body: 'Lets nearby buyers see your area. Your exact address stays private.',
+      title: t('privacy.showCity'),
+      body: t('privacy.showCityBody'),
       value: showLocation,
       onChange: (value) => {
         setShowLocation(value);
@@ -465,14 +467,14 @@ export default function PrivacyScreen({ navigation }) {
       <ThemeStatusBar variant="header" />
       <HeroHeader
         icon="shield-checkmark"
-        title="Privacy & Security"
-        subtitle="Choose what people see and keep your account safe"
+        title={t('privacy.title')}
+        subtitle={t('privacy.subtitle')}
         onBack={() => navigation.goBack()}
       >
         <View style={styles.statRow}>
-          <HeroStat icon="phone-portrait-outline" value={sessions.length} label="Devices" />
-          <HeroStat icon="ban-outline" value={blocked.length} label="Blocked" />
-          <HeroStat icon="flag-outline" value={reports.length} label="Reports" />
+          <HeroStat icon="phone-portrait-outline" value={sessions.length} label={t('privacy.statDevices')} />
+          <HeroStat icon="ban-outline" value={blocked.length} label={t('privacy.statBlocked')} />
+          <HeroStat icon="flag-outline" value={reports.length} label={t('privacy.statReports')} />
         </View>
       </HeroHeader>
 
@@ -488,8 +490,8 @@ export default function PrivacyScreen({ navigation }) {
           index={0}
           icon="shield-half-outline"
           tint={level.tint}
-          title="Account protection"
-          subtitle={`${okCount} of ${checks.length} checks look good`}
+          title={t('privacy.protection')}
+          subtitle={t('privacy.protectionSub', { ok: okCount, total: checks.length })}
         >
           <View style={styles.levelWrap}>
             <View style={styles.levelBar}>
@@ -529,11 +531,11 @@ export default function PrivacyScreen({ navigation }) {
           index={1}
           icon="eye-outline"
           tint={TINT.city}
-          title="Profile visibility"
-          subtitle="Control what other people can see"
+          title={t('privacy.visibility')}
+          subtitle={t('privacy.visibilitySub')}
         >
           <View style={styles.preview}>
-            <Text style={styles.previewLabel}>What buyers see</Text>
+            <Text style={styles.previewLabel}>{t('privacy.whatBuyersSee')}</Text>
             <View style={styles.previewRow}>
               <View style={styles.previewAvatar}>
                 {user?.avatarUrl ? (
@@ -543,7 +545,7 @@ export default function PrivacyScreen({ navigation }) {
                 )}
               </View>
               <View style={styles.flex1}>
-                <Text style={styles.previewName} numberOfLines={1}>{user?.name || 'You'}</Text>
+                <Text style={styles.previewName} numberOfLines={1}>{user?.name || t('privacy.you')}</Text>
                 <View style={styles.previewMeta}>
                   <Icon
                     name={showLocation ? 'location' : 'location-outline'}
@@ -588,8 +590,8 @@ export default function PrivacyScreen({ navigation }) {
           index={2}
           icon="phone-portrait-outline"
           tint={TINT.device}
-          title="Signed-in devices"
-          subtitle="Sign out any device you don't recognise"
+          title={t('privacy.devices')}
+          subtitle={t('privacy.devicesSub')}
           count={sessions.length}
         >
           {sessionsLoading && sessions.length === 0 ? (
@@ -601,8 +603,8 @@ export default function PrivacyScreen({ navigation }) {
               styles={styles}
               icon="phone-portrait-outline"
               tint={TINT.device}
-              title="No devices listed yet"
-              body="Device list appears after your next login on each phone."
+              title={t('privacy.noDevices')}
+              body={t('privacy.noDevicesBody')}
             />
           ) : (
             sessions.map((s) => (
@@ -613,17 +615,17 @@ export default function PrivacyScreen({ navigation }) {
                 <View style={styles.flex1}>
                   <View style={styles.nameRow}>
                     <Text style={[styles.itemName, styles.shrink]} numberOfLines={1}>
-                      {s.deviceName || 'Unknown device'}
+                      {s.deviceName || t('privacy.unknownDevice')}
                     </Text>
                     {s.current ? (
                       <View style={[styles.tag, { backgroundColor: `${TINT.protect}1F` }]}>
                         <View style={[styles.liveDot, { backgroundColor: TINT.protect }]} />
-                        <Text style={[styles.tagText, { color: TINT.protect }]}>This device</Text>
+                        <Text style={[styles.tagText, { color: TINT.protect }]}>{t('privacy.thisDevice')}</Text>
                       </View>
                     ) : null}
                   </View>
                   <Text style={styles.itemMeta} numberOfLines={1}>
-                    {[s.current ? 'Active now' : lastActiveLabel(s.lastSeenAt), s.appVersion ? `v${s.appVersion}` : '']
+                    {[s.current ? t('privacy.activeNow') : lastActiveLabel(s.lastSeenAt), s.appVersion ? `v${s.appVersion}` : '']
                       .filter(Boolean)
                       .join(' · ')}
                   </Text>
@@ -640,7 +642,7 @@ export default function PrivacyScreen({ navigation }) {
                     ) : (
                       <>
                         <Icon name="log-out-outline" size={14} color={colors.danger} />
-                        <Text style={[styles.chipBtnText, { color: colors.danger }]}>Sign out</Text>
+                        <Text style={[styles.chipBtnText, { color: colors.danger }]}>{t('privacy.signOut')}</Text>
                       </>
                     )}
                   </Pressable>
@@ -656,8 +658,8 @@ export default function PrivacyScreen({ navigation }) {
           index={3}
           icon="ban-outline"
           tint={TINT.blocked}
-          title="Blocked users"
-          subtitle="They can't reach you with what you blocked"
+          title={t('privacy.blockedUsers')}
+          subtitle={t('privacy.blockedSub')}
           count={blocked.length}
         >
           {blockedLoading ? (
@@ -669,8 +671,8 @@ export default function PrivacyScreen({ navigation }) {
               styles={styles}
               icon="shield-outline"
               tint={TINT.blocked}
-              title="No blocked users"
-              body="Open a chat, tap ⋮ and choose Block. You can block messages, calls, or both."
+              title={t('privacy.noBlocked')}
+              body={t('privacy.noBlockedBody')}
             />
           ) : (
             blocked.map((u) => (
@@ -686,8 +688,8 @@ export default function PrivacyScreen({ navigation }) {
                   </View>
                 </View>
                 <View style={styles.flex1}>
-                  <Text style={styles.itemName} numberOfLines={1}>{u.name || 'Unknown User'}</Text>
-                  <Text style={styles.itemMeta}>{blockSummary(u.block) || 'Messages & calls blocked'}</Text>
+                  <Text style={styles.itemName} numberOfLines={1}>{u.name || t('privacy.unknownUser')}</Text>
+                  <Text style={styles.itemMeta}>{blockSummary(u.block) || t('privacy.messagesCallsBlocked')}</Text>
                 </View>
                 <Pressable
                   onPress={() => handleUnblock(u.id, u.name)}
@@ -699,8 +701,8 @@ export default function PrivacyScreen({ navigation }) {
                     <ActivityIndicator size="small" color={colors.primary} />
                   ) : (
                     <>
-                      <Icon name="lock-open-outline" size={14} color={colors.primary} />
-                      <Text style={styles.chipBtnText}>Unblock</Text>
+                      <Icon name="lock-open-outline" size={14} color={colors.icon} />
+                      <Text style={styles.chipBtnText}>{t('privacy.unblock')}</Text>
                     </>
                   )}
                 </Pressable>
@@ -715,8 +717,8 @@ export default function PrivacyScreen({ navigation }) {
           index={4}
           icon="flag-outline"
           tint={TINT.report}
-          title="Your reports"
-          subtitle="Our team reviews every report"
+          title={t('privacy.yourReports')}
+          subtitle={t('privacy.reportsSub')}
           count={reports.length}
         >
           {reportsLoading ? (
@@ -728,14 +730,17 @@ export default function PrivacyScreen({ navigation }) {
               styles={styles}
               icon="flag"
               tint={TINT.report}
-              title="No reports submitted"
-              body="You can report listings, messages or people that break KinBech community rules."
+              title={t('privacy.noReports')}
+              body={t('privacy.noReportsBody')}
             />
           ) : (
             reports.map((r, idx) => {
               const status = STATUS_META[r.status] || STATUS_META.pending;
-              const reason = REASON_META[r.reason] || { label: r.reason || 'Report', icon: 'flag-outline' };
-              const target = r.reportedUser?.name || r.reportedListing?.title || 'Report';
+              const reasonMeta = REASON_META[r.reason];
+              const reason = reasonMeta
+                ? { ...reasonMeta, label: t(reasonMeta.label) }
+                : { label: r.reason || t('privacy.report'), icon: 'flag-outline' };
+              const target = r.reportedUser?.name || r.reportedListing?.title || t('privacy.report');
               return (
                 <View key={r._id || String(idx)} style={styles.reportRow}>
                   <View style={styles.reportTop}>
@@ -751,7 +756,7 @@ export default function PrivacyScreen({ navigation }) {
                     <View style={styles.flex1}>
                       <Text style={styles.itemName} numberOfLines={1}>{target}</Text>
                       <Text style={styles.itemMeta} numberOfLines={1}>
-                        {r.reportedUser && r.reportedListing?.title ? r.reportedListing.title : 'No listing attached'}
+                        {r.reportedUser && r.reportedListing?.title ? r.reportedListing.title : t('privacy.noListing')}
                       </Text>
                     </View>
                     {r.createdAt ? (
@@ -765,7 +770,7 @@ export default function PrivacyScreen({ navigation }) {
                     </View>
                     <View style={[styles.tag, { backgroundColor: `${status.tint}1F` }]}>
                       <Icon name={status.icon} size={12} color={status.tint} />
-                      <Text style={[styles.tagText, { color: status.tint }]}>{status.label}</Text>
+                      <Text style={[styles.tagText, { color: status.tint }]}>{t(status.label)}</Text>
                     </View>
                   </View>
                 </View>
@@ -780,8 +785,8 @@ export default function PrivacyScreen({ navigation }) {
           index={5}
           icon="document-text-outline"
           tint={TINT.legal}
-          title="Legal documents"
-          subtitle="Privacy, permissions and your rights"
+          title={t('privacy.legalDocs')}
+          subtitle={t('privacy.legalDocsSub')}
         >
           {LEGAL_LINKS.map((link) => (
             <PressableScale key={link.key} scaleTo={0.98} contentStyle={styles.linkRow} onPress={() => openLegal(link.key)}>
@@ -789,8 +794,8 @@ export default function PrivacyScreen({ navigation }) {
                 <Icon name={link.icon} size={18} color={link.tint} />
               </View>
               <View style={styles.flex1}>
-                <Text style={styles.rowTitle}>{link.label}</Text>
-                <Text style={styles.rowBody}>{link.hint}</Text>
+                <Text style={styles.rowTitle}>{t(link.label)}</Text>
+                <Text style={styles.rowBody}>{t(link.hint)}</Text>
               </View>
               <Icon name="chevron-forward" size={18} color={colors.textMuted} />
             </PressableScale>
@@ -803,16 +808,16 @@ export default function PrivacyScreen({ navigation }) {
           index={6}
           icon="server-outline"
           tint={TINT.data}
-          title="Your data"
-          subtitle="Get a copy or remove your account"
+          title={t('privacy.yourData')}
+          subtitle={t('privacy.yourDataSub')}
         >
           <PressableScale scaleTo={0.98} contentStyle={styles.linkRow} onPress={handleExportData} disabled={exporting}>
             <View style={[styles.rowIcon, { backgroundColor: `${TINT.data}1F` }]}>
               <Icon name="cloud-download-outline" size={18} color={TINT.data} />
             </View>
             <View style={styles.flex1}>
-              <Text style={styles.rowTitle}>Download my data</Text>
-              <Text style={styles.rowBody}>Profile, listings and chats as a JSON file</Text>
+              <Text style={styles.rowTitle}>{t('privacy.download')}</Text>
+              <Text style={styles.rowBody}>{t('privacy.downloadBody')}</Text>
             </View>
             {exporting ? (
               <ActivityIndicator size="small" color={TINT.data} />
@@ -829,8 +834,8 @@ export default function PrivacyScreen({ navigation }) {
               <Icon name="information-circle-outline" size={18} color={colors.textSecondary} />
             </View>
             <View style={styles.flex1}>
-              <Text style={styles.rowTitle}>Account deletion policy</Text>
-              <Text style={styles.rowBody}>What happens to your data and when</Text>
+              <Text style={styles.rowTitle}>{t('privacy.deletionPolicy')}</Text>
+              <Text style={styles.rowBody}>{t('privacy.deletionPolicyBody')}</Text>
             </View>
             <Icon name="chevron-forward" size={18} color={colors.textMuted} />
           </PressableScale>
@@ -838,11 +843,10 @@ export default function PrivacyScreen({ navigation }) {
           <View style={styles.dangerZone}>
             <View style={styles.dangerHead}>
               <Icon name="warning" size={16} color={colors.danger} />
-              <Text style={styles.dangerTitle}>Delete account</Text>
+              <Text style={styles.dangerTitle}>{t('privacy.deleteAccount')}</Text>
             </View>
             <Text style={styles.dangerBody}>
-              Your listings and shop are hidden right away. Sign in within 30 days to cancel, after that everything is
-              permanently deleted.
+              {t('privacy.deleteBody')}
             </Text>
             <PressableScale contentStyle={styles.dangerBtn} onPress={handleDeleteAccount} disabled={deleting}>
               {deleting ? (
@@ -850,7 +854,7 @@ export default function PrivacyScreen({ navigation }) {
               ) : (
                 <>
                   <Icon name="trash-outline" size={17} color={colors.danger} />
-                  <Text style={styles.dangerBtnText}>Delete my account</Text>
+                  <Text style={styles.dangerBtnText}>{t('privacy.deleteMyAccount')}</Text>
                 </>
               )}
             </PressableScale>

@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Image, Linking, Pressable, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import Icon from '../../components/Icon';
 import {
   AdminActions,
@@ -24,13 +25,14 @@ import { timeAgo, waitingFor } from '../../utils/admin';
 import { resolveMediaUrl } from '../../utils/listing';
 
 const FILTERS = [
-  { value: 'unverified', label: 'Not verified', icon: 'time', params: { isVerified: 'false', status: 'active' } },
-  { value: 'verified', label: 'Verified', icon: 'shield-checkmark', params: { isVerified: 'true' } },
-  { value: 'suspended', label: 'Suspended', icon: 'close-circle', params: { status: 'suspended' } },
-  { value: 'all', label: 'All', icon: 'apps', params: {} },
+  { value: 'unverified', labelKey: 'adminShops.filters.unverified', icon: 'time', params: { isVerified: 'false', status: 'active' } },
+  { value: 'verified', labelKey: 'adminShops.filters.verified', icon: 'shield-checkmark', params: { isVerified: 'true' } },
+  { value: 'suspended', labelKey: 'adminShops.filters.suspended', icon: 'close-circle', params: { status: 'suspended' } },
+  { value: 'all', labelKey: 'adminShops.filters.all', icon: 'apps', params: {} },
 ];
 
 export default function AdminShopsScreen({ navigation, route }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [filter, setFilter] = useState(route.params?.initial === 'pending' ? 'unverified' : 'all');
@@ -72,12 +74,12 @@ export default function AdminShopsScreen({ navigation, route }) {
 
   const reject = async (shop) => {
     const reason = await ask({
-      title: shop.isVerified ? 'Remove verified badge' : 'Reject verification',
-      message: 'Tell the shop owner what is missing.',
-      placeholder: 'e.g. PAN document is not readable',
+      title: shop.isVerified ? t('adminShops.removeBadgeTitle') : t('adminShops.rejectTitle'),
+      message: t('adminShops.rejectMessage'),
+      placeholder: t('adminShops.rejectPlaceholder'),
       required: true,
       destructive: true,
-      confirmText: shop.isVerified ? 'Remove badge' : 'Reject',
+      confirmText: shop.isVerified ? t('adminShops.removeBadge') : t('adminCommon.reject'),
       maxLength: 300,
     });
     if (reason === null) return;
@@ -91,9 +93,9 @@ export default function AdminShopsScreen({ navigation, route }) {
   const toggleSuspend = async (shop) => {
     const suspending = shop.status !== 'suspended';
     const ok = await confirmAction({
-      title: suspending ? 'Suspend this shop?' : 'Reactivate this shop?',
-      message: suspending ? 'The shop and its listings stop showing to buyers.' : 'The shop shows to buyers again.',
-      confirmText: suspending ? 'Suspend' : 'Reactivate',
+      title: suspending ? t('adminShops.suspendTitle') : t('adminShops.reactivateTitle'),
+      message: suspending ? t('adminShops.suspendMessage') : t('adminShops.reactivateMessage'),
+      confirmText: suspending ? t('adminCommon.suspend') : t('adminShops.reactivate'),
       destructive: suspending,
     });
     if (!ok) return;
@@ -113,7 +115,7 @@ export default function AdminShopsScreen({ navigation, route }) {
             <Image source={{ uri: logo }} style={styles.logo} />
           ) : (
             <View style={[styles.logo, styles.logoEmpty]}>
-              <Icon name="storefront" size={20} color={colors.primary} />
+              <Icon name="storefront" size={20} color={colors.icon} />
             </View>
           )}
           <View style={styles.flex1}>
@@ -127,12 +129,12 @@ export default function AdminShopsScreen({ navigation, route }) {
               onPress={() => navigation.navigate('AdminUserDetail', { userId: String(ownerId), name: item.owner?.name })}
             >
               <Text style={styles.owner} numberOfLines={1}>
-                {item.owner?.name || 'Unknown owner'}{item.owner?.phone ? ` · ${item.owner.phone}` : ''}
+                {item.owner?.name || t('adminShops.unknownOwner')}{item.owner?.phone ? ` · ${item.owner.phone}` : ''}
               </Text>
             </Pressable>
             <Text style={styles.meta} numberOfLines={1}>
-              Opened {timeAgo(item.createdAt)}
-              {awaiting && item.verificationSubmittedAt ? ` · waiting ${waitingFor(item.verificationSubmittedAt)}` : ''}
+              {t('adminShops.opened', { time: timeAgo(item.createdAt) })}
+              {awaiting && item.verificationSubmittedAt ? ` · ${t('adminCommon.waiting', { time: waitingFor(item.verificationSubmittedAt) })}` : ''}
             </Text>
           </View>
         </View>
@@ -140,19 +142,27 @@ export default function AdminShopsScreen({ navigation, route }) {
         <MetaRow>
           <MetaChip
             icon="shield-checkmark"
-            label={item.isVerified ? 'Verified' : awaiting ? 'Verification requested' : item.verificationStatus === 'rejected' ? 'Rejected' : 'Not verified'}
+            label={
+              item.isVerified
+                ? t('adminCommon.verified')
+                : awaiting
+                  ? t('adminShops.verificationRequested')
+                  : item.verificationStatus === 'rejected'
+                    ? t('adminShops.rejected')
+                    : t('adminCommon.notVerified')
+            }
             tone={item.isVerified ? 'success' : awaiting ? 'warning' : item.verificationStatus === 'rejected' ? 'error' : undefined}
           />
           <MetaChip icon="grid" label={item.category} />
           <MetaChip icon="location" label={item.location || item.address} />
           {item.phone ? <MetaChip icon="call" label={item.phone} /> : null}
-          {item.panMasked ? <MetaChip icon="document-text" label={`PAN ${item.panMasked}`} /> : null}
-          {item.vatMasked ? <MetaChip icon="document-text" label={`VAT ${item.vatMasked}`} /> : null}
+          {item.panMasked ? <MetaChip icon="document-text" label={t('adminShops.pan', { value: item.panMasked })} /> : null}
+          {item.vatMasked ? <MetaChip icon="document-text" label={t('adminShops.vat', { value: item.vatMasked })} /> : null}
           {docs.map((doc, i) => (
             <MetaChip
               key={`${doc.url}-${i}`}
               icon="open"
-              label={doc.label || `Document ${i + 1}`}
+              label={doc.label || t('adminShops.document', { number: i + 1 })}
               tone="info"
               onPress={doc.viewUrl ? () => Linking.openURL(resolveMediaUrl(doc.viewUrl)) : undefined}
             />
@@ -161,27 +171,29 @@ export default function AdminShopsScreen({ navigation, route }) {
 
         <MiniStats
           items={[
-            { label: 'Live items', value: item.listingsCount || 0, tone: item.listingsCount ? 'success' : undefined },
-            { label: 'Rating', value: item.reviewCount ? `${Number(item.ratingAverage || 0).toFixed(1)}★` : '–' },
-            { label: 'Reviews', value: item.reviewCount || 0 },
-            { label: 'Followers', value: item.followersCount || 0 },
-            { label: 'Docs', value: docs.length, tone: awaiting && !docs.length ? 'error' : undefined },
+            { label: t('adminShops.liveItems'), value: item.listingsCount || 0, tone: item.listingsCount ? 'success' : undefined },
+            { label: t('adminCommon.rating'), value: item.reviewCount ? `${Number(item.ratingAverage || 0).toFixed(1)}★` : '–' },
+            { label: t('adminCommon.reviews'), value: item.reviewCount || 0 },
+            { label: t('adminCommon.followers'), value: item.followersCount || 0 },
+            { label: t('adminShops.docs'), value: docs.length, tone: awaiting && !docs.length ? 'error' : undefined },
           ]}
         />
 
-        {item.verificationNotes ? <Text style={styles.notes} numberOfLines={2}>Note: {item.verificationNotes}</Text> : null}
+        {item.verificationNotes ? (
+          <Text style={styles.notes} numberOfLines={2}>{t('adminCommon.note', { note: item.verificationNotes })}</Text>
+        ) : null}
 
         <AdminActions
           actions={[
-            !item.isVerified && { label: 'Verify', icon: 'shield-checkmark', tone: 'success', solid: true, onPress: () => verify(item) },
+            !item.isVerified && { label: t('adminCommon.verify'), icon: 'shield-checkmark', tone: 'success', solid: true, onPress: () => verify(item) },
             (item.isVerified || item.verificationStatus === 'pending') && {
-              label: item.isVerified ? 'Remove badge' : 'Reject',
+              label: item.isVerified ? t('adminShops.removeBadge') : t('adminCommon.reject'),
               icon: 'close-circle',
               tone: 'warning',
               onPress: () => reject(item),
             },
             {
-              label: item.status === 'suspended' ? 'Reactivate' : 'Suspend',
+              label: item.status === 'suspended' ? t('adminShops.reactivate') : t('adminCommon.suspend'),
               icon: item.status === 'suspended' ? 'refresh' : 'ban',
               tone: item.status === 'suspended' ? 'success' : 'error',
               onPress: () => toggleSuspend(item),
@@ -198,18 +210,18 @@ export default function AdminShopsScreen({ navigation, route }) {
         list={list}
         renderItem={renderItem}
         emptyIcon="storefront"
-        emptyTitle="No shops here"
-        emptyBody="Try another filter or search by shop name."
+        emptyTitle={t('adminShops.emptyTitle')}
+        emptyBody={t('adminShops.emptyBody')}
         header={
           <>
             <AdminHeader
               icon="storefront"
-              title="Shops"
-              subtitle={`${list.total || 0} shop${list.total === 1 ? '' : 's'}`}
+              title={t('adminShops.title')}
+              subtitle={t('adminShops.subtitle', { count: list.total || 0 })}
               onBack={() => navigation.goBack()}
             />
-            <AdminSearch value={query} onChangeText={setQuery} placeholder="Search shop name" />
-            <AdminChips options={FILTERS} value={filter} onChange={setFilter} />
+            <AdminSearch value={query} onChangeText={setQuery} placeholder={t('adminShops.search')} />
+            <AdminChips options={FILTERS.map((f) => ({ ...f, label: t(f.labelKey) }))} value={filter} onChange={setFilter} />
           </>
         }
       />

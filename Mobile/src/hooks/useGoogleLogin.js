@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import i18n from 'i18next';
 import { chooseAccount } from '../components/AccountChoiceModal';
 import { announceSignIn } from '../components/SignedInModal';
 import { useAuth } from '../context/AuthContext';
@@ -34,7 +35,7 @@ export function useGoogleLogin() {
         ({ data, error: apiError } = await api.googleLogin({ idToken: account.idToken, account: picked }));
       }
       if (apiError || !data?.token) {
-        setError(apiError || 'Could not sign in. Please try again.');
+        setError(apiError || i18n.t('googleLogin.failed'));
         return { status: 'error' };
       }
 
@@ -45,7 +46,7 @@ export function useGoogleLogin() {
       announceSignIn({ user: data.user, google: account.user, isNew: needsProfile, deletionCancelled });
       return { status: 'ok', needsProfile, deletionCancelled };
     } catch (signInError) {
-      setError(signInError?.message || 'Could not sign in with Google. Please try again.');
+      setError(signInError?.message || i18n.t('googleLogin.googleFailed'));
       return { status: 'error' };
     } finally {
       busyRef.current = false;

@@ -1,5 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import i18n from 'i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from './Icon';
 import { useTheme, useThemedStyles } from '../theme';
@@ -23,7 +24,7 @@ export default function HeroHeader({ title, subtitle, icon, onBack, right, child
 
       <View style={styles.topRow}>
         {onBack ? (
-          <Pressable onPress={onBack} hitSlop={10} style={styles.navBtn} accessibilityLabel="Go back">
+          <Pressable onPress={onBack} hitSlop={10} style={styles.navBtn} accessibilityLabel={i18n.t('common.goBack')}>
             <Icon name="chevron-back" size={22} color={colors.white} />
           </Pressable>
         ) : null}

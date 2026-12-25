@@ -2,6 +2,7 @@ import Icon from '../components/Icon';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import GradientButton from '../components/GradientButton';
 import { navigateToTab } from '../navigation/helpers';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
@@ -97,12 +98,13 @@ const createStyles = (colors) => ({
 });
 
 export default function InfoScreen({ navigation, route }) {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const {
     title = 'KinBech',
-    body = 'More details will appear here.',
+    body = t('info.defaultBody'),
     points = [],
     buttonLabel,
     buttonRoute,
@@ -139,7 +141,7 @@ export default function InfoScreen({ navigation, route }) {
 
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.iconWrap}>
-          <Icon name="information-circle" size={42} color={colors.primary} />
+          <Icon name="information-circle" size={42} color={colors.icon} />
         </View>
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.body}>{body}</Text>

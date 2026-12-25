@@ -5,6 +5,7 @@ import * as Location from 'expo-location';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Alert, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import { navigateToTab, openItemDetail, TABS } from '../navigation/helpers';
 import { api } from '../services/api';
 import ProductCard, { compactCardLayout } from '../components/ProductCard';
@@ -18,6 +19,7 @@ const GRID_PADDING = 14;
 const GRID_GUTTER = 10;
 
 export default function RecentlyViewedScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -53,10 +55,10 @@ export default function RecentlyViewedScreen({ navigation }) {
   );
 
   const confirmClear = () => {
-    Alert.alert('Clear history?', 'This removes all recently viewed items from this phone.', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('recentlyViewedScreen.clearTitle'), t('recentlyViewedScreen.clearBody'), [
+      { text: t('recentlyViewedScreen.cancel'), style: 'cancel' },
       {
-        text: 'Clear',
+        text: t('recentlyViewedScreen.clear'),
         style: 'destructive',
         onPress: () => setItems([...clearRecentlyViewed()]),
       },
@@ -76,15 +78,15 @@ export default function RecentlyViewedScreen({ navigation }) {
           <Icon name="arrow-back" size={20} color={colors.onGradient} />
         </Pressable>
         <View style={styles.headerCopy}>
-          <Text style={styles.headerTitle}>Recently viewed</Text>
+          <Text style={styles.headerTitle}>{t('home.recentTitle')}</Text>
           <Text style={styles.headerSubtitle}>
-            {cards.length} item{cards.length === 1 ? '' : 's'} · Pick up where you left off
+            {t('home.itemCount', { count: cards.length })} · {t('home.recentSubtitle')}
           </Text>
         </View>
         {cards.length > 0 ? (
           <Pressable onPress={confirmClear} hitSlop={8} style={styles.clearBtn}>
             <Icon name="trash-outline" size={14} color={colors.onGradient} />
-            <Text style={styles.clearText}>Clear</Text>
+            <Text style={styles.clearText}>{t('recentlyViewedScreen.clear')}</Text>
           </Pressable>
         ) : null}
       </LinearGradient>
@@ -92,9 +94,9 @@ export default function RecentlyViewedScreen({ navigation }) {
       {cards.length === 0 ? (
         <EmptyState
           icon="time-outline"
-          title="Nothing viewed yet"
-          body="Items you open will show up here so you can find them again quickly."
-          buttonLabel="Start exploring"
+          title={t('recentlyViewedScreen.emptyTitle')}
+          body={t('recentlyViewedScreen.emptyBody')}
+          buttonLabel={t('recentlyViewedScreen.emptyButton')}
           onButtonPress={() => navigateToTab(navigation, TABS.EXPLORE)}
         />
       ) : (

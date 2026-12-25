@@ -6,6 +6,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as Location from 'expo-location';
 import { useKeyboardOverlap } from '../components/FormScroll';
 import { useFocusEffect } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import GradientButton from '../components/GradientButton';
 import HeroHeader, { HeroAction, HeroStat } from '../components/HeroHeader';
 import { EditField } from '../components/ProfileEditKit';
@@ -17,10 +18,10 @@ import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 import { usePullRefresh, refreshControl } from '../hooks/usePullRefresh';
 
 const LABELS = [
-  { key: 'Home', icon: 'home', tint: '#10B981', hint: 'Where you live' },
-  { key: 'Work', icon: 'briefcase', tint: '#3B82F6', hint: 'Office or shop' },
-  { key: 'Meetup', icon: 'people', tint: '#F59E0B', hint: 'Public meeting spot' },
-  { key: 'Other', icon: 'bookmark', tint: '#8B5CF6', hint: 'Anything else' },
+  { key: 'Home', icon: 'home', tint: '#10B981', name: 'savedAddresses.labels.home', hint: 'savedAddresses.hints.home' },
+  { key: 'Work', icon: 'briefcase', tint: '#3B82F6', name: 'savedAddresses.labels.work', hint: 'savedAddresses.hints.work' },
+  { key: 'Meetup', icon: 'people', tint: '#F59E0B', name: 'savedAddresses.labels.meetup', hint: 'savedAddresses.hints.meetup' },
+  { key: 'Other', icon: 'bookmark', tint: '#8B5CF6', name: 'savedAddresses.labels.other', hint: 'savedAddresses.hints.other' },
 ];
 
 function labelMeta(label) {
@@ -28,6 +29,11 @@ function labelMeta(label) {
 }
 
 export default function SavedAddressesScreen({ navigation }) {
+  const { t } = useTranslation();
+  const labelText = (value) => {
+    const known = LABELS.find((item) => item.key === value);
+    return known ? t(known.name) : value;
+  };
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -85,7 +91,7 @@ export default function SavedAddressesScreen({ navigation }) {
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        fail('Location permission', 'Allow location access to fill the address for you.');
+        fail(t('savedAddresses.locationPermissionTitle'), t('savedAddresses.locationPermission'));
         return;
       }
       const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
@@ -94,14 +100,14 @@ export default function SavedAddressesScreen({ navigation }) {
         longitude: loc.coords.longitude,
       });
       if (!place) {
-        fail('Address not found', 'We could not read an address here. Please type it.');
+        fail(t('savedAddresses.notFoundTitle'), t('savedAddresses.notFound'));
         return;
       }
       const street = [place.name, place.street].filter(Boolean).filter((v, i, arr) => arr.indexOf(v) === i);
       setLine1(street.join(', ') || place.district || '');
       setCity(formatCityDistrict(place));
     } catch {
-      fail('Location error', 'Could not get your location. Please type the address.');
+      fail(t('savedAddresses.locationErrorTitle'), t('savedAddresses.locationError'));
     } finally {
       setLocating(false);
     }
@@ -109,7 +115,7 @@ export default function SavedAddressesScreen({ navigation }) {
 
   const save = async () => {
     if (!line1.trim()) {
-      fail('Address required', 'Add a street, landmark, or area name.');
+      fail(t('savedAddresses.requiredTitle'), t('savedAddresses.required'));
       return;
     }
     setSaving(true);
@@ -119,15 +125,15 @@ export default function SavedAddressesScreen({ navigation }) {
       : await api.createAddress(payload);
     setSaving(false);
     if (error) {
-      fail('Could not save', error);
+      fail(t('savedAddresses.couldNotSave'), error);
       return;
     }
     setAddresses(data?.addresses || []);
     setSheetOpen(false);
     setAlertConfig(
       showSuccessAlert({
-        title: editingId ? 'Address updated' : 'Address saved',
-        message: 'This location is ready for meetups and listings.',
+        title: editingId ? t('savedAddresses.updated') : t('savedAddresses.saved'),
+        message: t('savedAddresses.savedMessage'),
         onConfirm: closeAlert,
       })
     );
@@ -136,7 +142,7 @@ export default function SavedAddressesScreen({ navigation }) {
   const makeDefault = async (item) => {
     const { data, error } = await api.updateAddress(item.id, { isDefault: true });
     if (error) {
-      fail('Could not update', error);
+      fail(t('savedAddresses.couldNotUpdate'), error);
       return;
     }
     if (data?.addresses) setAddresses(data.addresses);
@@ -145,28 +151,28 @@ export default function SavedAddressesScreen({ navigation }) {
   const openInMaps = (item) => {
     const query = encodeURIComponent([item.line1, item.city].filter(Boolean).join(', '));
     Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`).catch(() => {
-      fail('Could not open maps', 'No maps app was found on this phone.');
+      fail(t('savedAddresses.mapsFailedTitle'), t('savedAddresses.mapsFailed'));
     });
   };
 
   const remove = (item) => {
     setAlertConfig({
       type: 'warning',
-      title: 'Remove address?',
-      message: `${item.label} will be deleted from your saved locations.`,
+      title: t('savedAddresses.removeTitle'),
+      message: t('savedAddresses.removeMessage', { label: labelText(item.label) }),
       primaryButton: {
-        text: 'Remove',
+        text: t('savedAddresses.remove'),
         onPress: async () => {
           closeAlert();
           const { data, error } = await api.deleteAddress(item.id);
           if (error) {
-            fail('Could not delete', error);
+            fail(t('savedAddresses.couldNotDelete'), error);
             return;
           }
           setAddresses(data?.addresses || []);
         },
       },
-      secondaryButton: { text: 'Cancel', onPress: closeAlert },
+      secondaryButton: { text: t('savedAddresses.cancel'), onPress: closeAlert },
     });
   };
 
@@ -187,11 +193,11 @@ export default function SavedAddressesScreen({ navigation }) {
           </View>
           <View style={styles.flex1}>
             <View style={styles.titleRow}>
-              <Text style={styles.cardTitle}>{item.label}</Text>
+              <Text style={styles.cardTitle}>{labelText(item.label)}</Text>
               {item.isDefault ? (
                 <View style={styles.defaultBadge}>
                   <Icon name="star" size={10} color={colors.warning} />
-                  <Text style={styles.defaultBadgeText}>Default</Text>
+                  <Text style={styles.defaultBadgeText}>{t('savedAddresses.default')}</Text>
                 </View>
               ) : null}
             </View>
@@ -208,19 +214,19 @@ export default function SavedAddressesScreen({ navigation }) {
         <View style={styles.actions}>
           <Pressable style={styles.actionBtn} onPress={() => openInMaps(item)}>
             <Icon name="map-outline" size={15} color={colors.info} />
-            <Text style={styles.actionText}>Map</Text>
+            <Text style={styles.actionText}>{t('savedAddresses.map')}</Text>
           </Pressable>
           <Pressable style={styles.actionBtn} onPress={() => openEdit(item)}>
             <Icon name="create-outline" size={15} color={colors.textSecondary} />
-            <Text style={styles.actionText}>Edit</Text>
+            <Text style={styles.actionText}>{t('savedAddresses.edit')}</Text>
           </Pressable>
           {!item.isDefault ? (
             <Pressable style={styles.actionBtn} onPress={() => makeDefault(item)}>
               <Icon name="star-outline" size={15} color={colors.warning} />
-              <Text style={styles.actionText}>Default</Text>
+              <Text style={styles.actionText}>{t('savedAddresses.default')}</Text>
             </Pressable>
           ) : null}
-          <Pressable style={styles.deleteBtn} onPress={() => remove(item)} accessibilityLabel="Delete address">
+          <Pressable style={styles.deleteBtn} onPress={() => remove(item)} accessibilityLabel={t('savedAddresses.deleteA11y')}>
             <Icon name="trash-outline" size={16} color={colors.danger} />
           </Pressable>
         </View>
@@ -233,15 +239,15 @@ export default function SavedAddressesScreen({ navigation }) {
       <ThemeStatusBar variant="header" />
       <HeroHeader
         icon="location"
-        title="Saved Addresses"
-        subtitle="Places you reuse for meetups and listings"
+        title={t('savedAddresses.title')}
+        subtitle={t('savedAddresses.subtitle')}
         onBack={() => navigation.goBack()}
-        right={<HeroAction icon="add" label="Add address" onPress={() => openNew()} />}
+        right={<HeroAction icon="add" label={t('savedAddresses.addAddress')} onPress={() => openNew()} />}
       >
         <View style={styles.statRow}>
-          <HeroStat icon="bookmark-outline" value={addresses.length} label="Saved" />
-          <HeroStat icon="star-outline" value={defaultAddress?.label || '—'} label="Default" />
-          <HeroStat icon="business-outline" value={cityCount} label={cityCount === 1 ? 'City' : 'Cities'} />
+          <HeroStat icon="bookmark-outline" value={addresses.length} label={t('savedAddresses.statSaved')} />
+          <HeroStat icon="star-outline" value={defaultAddress ? labelText(defaultAddress.label) : '—'} label={t('savedAddresses.default')} />
+          <HeroStat icon="business-outline" value={cityCount} label={t('savedAddresses.statCity', { count: cityCount })} />
         </View>
       </HeroHeader>
 
@@ -255,12 +261,12 @@ export default function SavedAddressesScreen({ navigation }) {
           <View style={styles.emptyWrap}>
             <View style={styles.emptyRingOuter}>
               <View style={styles.emptyRingInner}>
-                <Icon name="location" size={34} color={colors.primary} />
+                <Icon name="location" size={34} color={colors.icon} />
               </View>
             </View>
-            <Text style={styles.emptyTitle}>No saved addresses yet</Text>
+            <Text style={styles.emptyTitle}>{t('savedAddresses.emptyTitle')}</Text>
             <Text style={styles.emptyBody}>
-              Save home, work, or a public meetup spot so you can reuse it when posting or confirming a deal.
+              {t('savedAddresses.emptyBody')}
             </Text>
             <View style={styles.quickRow}>
               {LABELS.slice(0, 3).map((item) => (
@@ -268,20 +274,20 @@ export default function SavedAddressesScreen({ navigation }) {
                   <View style={[styles.quickIcon, { backgroundColor: `${item.tint}1F` }]}>
                     <Icon name={item.icon} size={20} color={item.tint} />
                   </View>
-                  <Text style={styles.quickText}>{item.key}</Text>
+                  <Text style={styles.quickText}>{t(item.name)}</Text>
                 </PressableScale>
               ))}
             </View>
           </View>
         ) : (
           <>
-            <Text style={styles.sectionLabel}>Your places</Text>
+            <Text style={styles.sectionLabel}>{t('savedAddresses.yourPlaces')}</Text>
             {addresses.map(renderCard)}
             <PressableScale contentStyle={styles.addRow} onPress={() => openNew()}>
               <View style={styles.addRowIcon}>
-                <Icon name="add" size={18} color={colors.primary} />
+                <Icon name="add" size={18} color={colors.icon} />
               </View>
-              <Text style={styles.addRowText}>Add another address</Text>
+              <Text style={styles.addRowText}>{t('savedAddresses.addAnother')}</Text>
               <Icon name="chevron-forward" size={16} color={colors.textMuted} />
             </PressableScale>
           </>
@@ -292,14 +298,14 @@ export default function SavedAddressesScreen({ navigation }) {
             <Icon name="shield-checkmark" size={18} color={colors.success} />
           </View>
           <View style={styles.flex1}>
-            <Text style={styles.tipTitle}>Meet safely</Text>
+            <Text style={styles.tipTitle}>{t('savedAddresses.tipTitle')}</Text>
             <Text style={styles.tipText}>
-              Use busy public places for exchanges and keep your exact home address private until you trust the other person.
+              {t('savedAddresses.tipText')}
             </Text>
           </View>
         </View>
       </ScrollView>
-      {loading && addresses.length === 0 ? <ScreenLoader overlay label="Loading addresses" /> : null}
+      {loading && addresses.length === 0 ? <ScreenLoader overlay label={t('savedAddresses.loading')} /> : null}
 
       <Modal visible={sheetOpen} transparent animationType="slide" onRequestClose={() => setSheetOpen(false)}>
         <View style={styles.modalBackdrop}>
@@ -311,8 +317,8 @@ export default function SavedAddressesScreen({ navigation }) {
                 <Icon name={labelMeta(label).icon} size={20} color={labelMeta(label).tint} />
               </View>
               <View style={styles.flex1}>
-                <Text style={styles.sheetTitle}>{editingId ? 'Edit address' : 'New address'}</Text>
-                <Text style={styles.sheetSub}>{labelMeta(label).hint}</Text>
+                <Text style={styles.sheetTitle}>{editingId ? t('savedAddresses.editTitle') : t('savedAddresses.newTitle')}</Text>
+                <Text style={styles.sheetSub}>{t(labelMeta(label).hint)}</Text>
               </View>
               <Pressable onPress={() => setSheetOpen(false)} hitSlop={10} style={styles.sheetClose}>
                 <Icon name="close" size={18} color={colors.textSecondary} />
@@ -329,7 +335,7 @@ export default function SavedAddressesScreen({ navigation }) {
                     style={[styles.labelOption, active && { borderColor: item.tint, backgroundColor: `${item.tint}14` }]}
                   >
                     <Icon name={active ? item.icon : `${item.icon}-outline`} size={20} color={active ? item.tint : colors.textMuted} />
-                    <Text style={[styles.labelOptionText, active && { color: item.tint }]}>{item.key}</Text>
+                    <Text style={[styles.labelOptionText, active && { color: item.tint }]}>{t(item.name)}</Text>
                   </Pressable>
                 );
               })}
@@ -341,22 +347,22 @@ export default function SavedAddressesScreen({ navigation }) {
               ) : (
                 <Icon name="locate" size={17} color={colors.info} />
               )}
-              <Text style={styles.locateText}>{locating ? 'Finding your location…' : 'Use my current location'}</Text>
+              <Text style={styles.locateText}>{locating ? t('savedAddresses.locating') : t('savedAddresses.useCurrent')}</Text>
             </Pressable>
 
             <EditField
-              label="Address"
+              label={t('savedAddresses.address')}
               icon="navigate-outline"
               value={line1}
               onChangeText={setLine1}
-              placeholder="Street, landmark, or area"
+              placeholder={t('savedAddresses.addressPlaceholder')}
             />
             <EditField
-              label="City"
+              label={t('savedAddresses.city')}
               icon="business-outline"
               value={city}
               onChangeText={setCity}
-              placeholder="Kathmandu, Pokhara…"
+              placeholder={t('savedAddresses.cityPlaceholder')}
             />
 
             <View style={styles.defaultRow}>
@@ -364,8 +370,8 @@ export default function SavedAddressesScreen({ navigation }) {
                 <Icon name="star" size={15} color={colors.warning} />
               </View>
               <View style={styles.flex1}>
-                <Text style={styles.defaultLabel}>Use as default</Text>
-                <Text style={styles.defaultHint}>Picked first when you post or plan a meetup</Text>
+                <Text style={styles.defaultLabel}>{t('savedAddresses.useDefault')}</Text>
+                <Text style={styles.defaultHint}>{t('savedAddresses.useDefaultHint')}</Text>
               </View>
               <Switch
                 value={isDefault}
@@ -376,7 +382,7 @@ export default function SavedAddressesScreen({ navigation }) {
             </View>
 
             <GradientButton
-              title={saving ? 'Saving…' : editingId ? 'Save changes' : 'Save address'}
+              title={saving ? t('savedAddresses.saving') : editingId ? t('savedAddresses.saveChanges') : t('savedAddresses.saveAddress')}
               icon="checkmark"
               disabled={saving}
               onPress={save}

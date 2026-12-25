@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { useSharedValue, withTiming } from 'react-native-reanimated';
+import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
 import { api } from '../services/api';
 import { claimSpeech, ownsSpeech, releaseSpeech } from '../services/speechSession';
@@ -264,9 +265,10 @@ export function useVoiceSearch({ open, area = 'explore', places, onResult, onFai
 
 /** Small gradient voice button inside a search box; it opens voice search. */
 export function VoiceTalkButton({ colors, onPress, size = 32 }) {
+  const { t } = useTranslation();
   const gradient = colors.gradient || [colors.primary, colors.primary];
   return (
-    <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel="Search by voice">
+    <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('voiceAssistant.searchByVoice')}>
       <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
         <LinearGradient
           colors={gradient}

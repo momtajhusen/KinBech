@@ -1,4 +1,3 @@
-import { useMemo, useState } from 'react';
 import Icon from '../components/Icon';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
@@ -6,18 +5,16 @@ import {
   ScrollView,
   Text,
   View,
-  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AlertModal, showErrorAlert, showSuccessAlert } from '../components/AlertModal';
-import { useAuth } from '../context/AuthContext';
-import { api } from '../services/api';
+import { useTranslation } from 'react-i18next';
+import { useLanguage } from '../context/LanguageContext';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 
 const LANGUAGE_OPTIONS = [
-  { key: 'English', title: 'English', subtitle: 'Default language', flag: '🇬🇧' },
-  { key: 'Nepali', title: 'नेपाली (Nepali)', subtitle: 'मूल भाषा', flag: '🇳🇵' },
-  { key: 'Hindi', title: 'हिन्दी (Hindi)', subtitle: 'हिंदी में बातचीत', flag: '🇮🇳' },
+  { key: 'en', title: 'English', subtitleKey: 'language.englishSubtitle', flag: '🇬🇧' },
+  { key: 'ne', title: 'नेपाली (Nepali)', subtitleKey: 'language.nepaliSubtitle', flag: '🇳🇵' },
+  { key: 'hi', title: 'हिन्दी (Hindi)', subtitleKey: 'language.hindiSubtitle', flag: '🇮🇳' },
 ];
 
 const createStyles = (colors) => ({
@@ -122,56 +119,8 @@ export default function LanguageSelectScreen({ navigation }) {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
-  const { user, saveSession } = useAuth();
-  const initial = useMemo(
-    () => user?.preferences?.language || 'English',
-    [user?.preferences?.language]
-  );
-  const [selected, setSelected] = useState(initial);
-  const [saving, setSaving] = useState(false);
-  const [alertConfig, setAlertConfig] = useState(null);
-
-  const handleSelect = async (key) => {
-    setSelected(key);
-    setSaving(true);
-    try {
-      const { data, error } = await api.updatePreferences({ language: key });
-      if (error || !data?.user) {
-        setSaving(false);
-        setAlertConfig(
-          showErrorAlert({
-            title: 'Could not save language',
-            message: error || 'Please try again.',
-            onConfirm: () => setAlertConfig(null),
-          })
-        );
-        return;
-      }
-      if (data.token && data.user) {
-        await saveSession(data.token, data.user);
-      }
-      setSaving(false);
-      setAlertConfig(
-        showSuccessAlert({
-          title: 'Language Updated',
-          message: `App language set to ${key}.`,
-          onConfirm: () => {
-            setAlertConfig(null);
-            navigation.goBack();
-          },
-        })
-      );
-    } catch (_) {
-      setSaving(false);
-      setAlertConfig(
-        showErrorAlert({
-          title: 'Could not save language',
-          message: 'Something went wrong. Please check your connection and try again.',
-          onConfirm: () => setAlertConfig(null),
-        })
-      );
-    }
-  };
+  const { t } = useTranslation();
+  const { language, setLanguage } = useLanguage();
 
   return (
     <SafeAreaView style={styles.root} edges={['left', 'right']}>
@@ -185,7 +134,7 @@ export default function LanguageSelectScreen({ navigation }) {
         <Pressable onPress={() => navigation.goBack()} hitSlop={12}>
           <Icon name="arrow-back" size={24} color={colors.white} />
         </Pressable>
-        <Text style={styles.headerTitle}>Language</Text>
+        <Text style={styles.headerTitle}>{t('language.title')}</Text>
         <View style={{ width: 24 }} />
       </LinearGradient>
 
@@ -196,31 +145,21 @@ export default function LanguageSelectScreen({ navigation }) {
       >
         <View style={styles.card}>
           {LANGUAGE_OPTIONS.map((opt, idx) => {
-            const isSel = selected === opt.key;
+            const isSel = language === opt.key;
             return (
               <View key={opt.key}>
                 {idx > 0 ? <View style={styles.optionDivider} /> : null}
-                <Pressable
-                  onPress={() => !saving && handleSelect(opt.key)}
-                  style={styles.optionRow}
-                  disabled={saving}
-                >
+                <Pressable onPress={() => setLanguage(opt.key)} style={styles.optionRow}>
                   <View style={styles.flagCircle}>
                     <Text style={styles.flag}>{opt.flag}</Text>
                   </View>
                   <View style={styles.optionText}>
                     <Text style={styles.optionTitle}>{opt.title}</Text>
-                    <Text style={styles.optionSubtitle}>{opt.subtitle}</Text>
+                    <Text style={styles.optionSubtitle}>{t(opt.subtitleKey)}</Text>
                   </View>
-                  {saving && isSel ? (
-                    <ActivityIndicator size="small" color={colors.gradientStart} />
-                  ) : (
-                    <View
-                      style={[styles.radioOuter, isSel && styles.radioOuterSelected]}
-                    >
-                      {isSel && <View style={styles.radioInner} />}
-                    </View>
-                  )}
+                  <View style={[styles.radioOuter, isSel && styles.radioOuterSelected]}>
+                    {isSel && <View style={styles.radioInner} />}
+                  </View>
                 </Pressable>
               </View>
             );
@@ -230,16 +169,10 @@ export default function LanguageSelectScreen({ navigation }) {
         <View style={styles.hintCard}>
           <Icon name="information-circle-outline" size={20} color={colors.textTertiary} />
           <Text style={styles.hintText}>
-            Your preferred language is used for SMS notifications and support communications. Full in-app translations are coming soon.
+            {t('language.hint')}
           </Text>
         </View>
       </ScrollView>
-
-      <AlertModal
-        visible={!!alertConfig}
-        onClose={() => setAlertConfig(null)}
-        {...(alertConfig || {})}
-      />
     </SafeAreaView>
   );
 }

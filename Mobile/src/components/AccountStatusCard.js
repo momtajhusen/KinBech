@@ -1,5 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import i18n from 'i18next';
+import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
 import { useTheme, useThemedStyles } from '../theme';
 import { timeUntil } from '../hooks/usePostQuota';
@@ -14,16 +16,16 @@ const shortDate = (value) => {
 
 function quotaRows(status) {
   const rows = [];
-  if (status?.quota?.individual) rows.push({ key: 'individual', label: 'Individual', icon: 'person-outline', quota: status.quota.individual });
-  if (status?.hasShop && status?.quota?.shop) rows.push({ key: 'shop', label: 'Store', icon: 'storefront-outline', quota: status.quota.shop });
+  if (status?.quota?.individual) rows.push({ key: 'individual', label: i18n.t('accountStatus.individual'), icon: 'person-outline', quota: status.quota.individual });
+  if (status?.hasShop && status?.quota?.shop) rows.push({ key: 'shop', label: i18n.t('accountStatus.store'), icon: 'storefront-outline', quota: status.quota.shop });
   return rows;
 }
 
 const isOut = (quota) => Boolean(quota && !quota.unlimited && quota.remaining <= 0);
 
 function quotaShort(quota) {
-  if (quota.unlimited) return 'Unlimited';
-  return `${quota.remaining}/${quota.limit} left`;
+  if (quota.unlimited) return i18n.t('accountStatus.unlimited');
+  return i18n.t('accountStatus.left', { remaining: quota.remaining, limit: quota.limit });
 }
 
 /** Things that limit the account right now, worst first. */
@@ -31,34 +33,41 @@ function accountIssues(user, rows) {
   const issues = [];
   const chatUntil = user?.chatRestrictedUntil ? new Date(user.chatRestrictedUntil) : null;
   if (chatUntil && chatUntil.getTime() > Date.now()) {
-    issues.push({ tone: 'error', icon: 'chatbubble-ellipses-outline', text: `Chat is paused until ${shortDate(chatUntil)}${user.restrictionReason ? `: ${user.restrictionReason}` : ''}` });
+    issues.push({
+      tone: 'error',
+      icon: 'chatbubble-ellipses-outline',
+      text: user.restrictionReason
+        ? i18n.t('accountStatus.chatPausedReason', { date: shortDate(chatUntil), reason: user.restrictionReason })
+        : i18n.t('accountStatus.chatPaused', { date: shortDate(chatUntil) }),
+    });
   }
   if (user?.strikeCount) {
     issues.push({
       tone: 'error',
       icon: 'warning-outline',
-      text: `${user.strikeCount === 1 ? '1 warning' : `${user.strikeCount} warnings`} on your account. Another one can pause it.`,
+      text: i18n.t('accountStatus.warnings', { count: user.strikeCount }),
     });
   }
   if (rows.some((row) => row.quota.source === 'watch')) {
-    issues.push({ tone: 'warning', icon: 'eye-outline', text: 'Posting is limited while we review your account.' });
+    issues.push({ tone: 'warning', icon: 'eye-outline', text: i18n.t('accountStatus.watch') });
   }
   const fresh = rows.find((row) => row.quota.source === 'new_account');
   if (fresh) {
-    const hints = fresh.quota.hints?.length ? fresh.quota.hints.join(', ') : 'build some history';
-    issues.push({ tone: 'warning', icon: 'leaf-outline', text: `New account limit. To post more: ${hints}.` });
+    const hints = fresh.quota.hints?.length ? fresh.quota.hints.join(', ') : i18n.t('accountStatus.buildHistory');
+    issues.push({ tone: 'warning', icon: 'leaf-outline', text: i18n.t('accountStatus.newAccount', { hints }) });
   }
   return issues;
 }
 
 function standing(issues) {
-  if (issues.some((issue) => issue.tone === 'error')) return { label: 'Needs attention', tone: 'error', icon: 'alert-circle' };
-  if (issues.length) return { label: 'Limited', tone: 'warning', icon: 'time' };
-  return { label: 'Good standing', tone: 'success', icon: 'shield-checkmark' };
+  if (issues.some((issue) => issue.tone === 'error')) return { label: i18n.t('accountStatus.needsAttention'), tone: 'error', icon: 'alert-circle' };
+  if (issues.length) return { label: i18n.t('accountStatus.limited'), tone: 'warning', icon: 'time' };
+  return { label: i18n.t('accountStatus.goodStanding'), tone: 'success', icon: 'shield-checkmark' };
 }
 
 /** Tiny "Free · 2/3" pill for gradient headers. Shows the tightest daily limit. */
 export function PlanPill({ status, onPress, style }) {
+  const { t } = useTranslation();
   const styles = useThemedStyles(createStyles);
   if (!status) return null;
   const sub = status.subscription;
@@ -77,11 +86,11 @@ export function PlanPill({ status, onPress, style }) {
       hitSlop={6}
       style={({ pressed }) => [styles.pill, out && styles.pillOut, style, pressed && { opacity: 0.8 }]}
       accessibilityRole="button"
-      accessibilityLabel={`${sub ? sub.name : 'Free'} plan, ${left} posts left today`}
+      accessibilityLabel={t('accountStatus.pillA11y', { plan: sub ? sub.name : t('accountStatus.free'), left })}
     >
       <Icon name={out ? 'lock-closed' : sub ? 'rocket' : 'flash'} size={11} color="#FFFFFF" />
       <Text style={styles.pillText} numberOfLines={1}>
-        {sub ? sub.name : 'Free'} · {left}
+        {sub ? sub.name : t('accountStatus.free')} · {left}
       </Text>
       <Icon name="chevron-forward" size={10} color="rgba(255,255,255,0.85)" />
     </Pressable>
@@ -93,6 +102,7 @@ export function PlanPill({ status, onPress, style }) {
  * `compact` is the one-line strip for Home; the full card sits on Profile.
  */
 export default function AccountStatusCard({ status, user, compact, onOpenPlans }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   if (!status) return null;
@@ -106,13 +116,13 @@ export default function AccountStatusCard({ status, user, compact, onOpenPlans }
   const outRow = rows.find((row) => isOut(row.quota));
   const allOut = rows.length > 0 && rows.every((row) => isOut(row.quota));
   const staff = rows.some((row) => row.quota.source === 'staff');
-  const planTitle = sub ? `${sub.name} plan` : 'Free plan';
+  const planTitle = sub ? t('accountStatus.namedPlan', { plan: sub.name }) : t('accountStatus.freePlan');
   if (compact) {
     const tone = allOut ? colors.error : outRow ? colors.warning : colors.primary;
     const line = pending
-      ? `Payment for ${pending.planName} is under review`
+      ? t('accountStatus.pendingCompact', { plan: pending.planName })
       : allOut
-        ? `Daily limit reached · next post in ${timeUntil(outRow.quota.resetsAt) || '24h'}`
+        ? t('accountStatus.dailyLimitReached', { time: timeUntil(outRow.quota.resetsAt) || t('accountStatus.hours24') })
         : rows.map((row) => `${row.label} ${quotaShort(row.quota)}`).join(' · ');
     return (
       <Pressable onPress={onOpenPlans} style={({ pressed }) => [styles.strip, allOut && styles.stripOut, pressed && { opacity: 0.85 }]}>
@@ -121,7 +131,7 @@ export default function AccountStatusCard({ status, user, compact, onOpenPlans }
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <View style={styles.stripTitleRow}>
-            <Text style={styles.stripTitle} numberOfLines={1}>{sub ? sub.name : 'Free plan'}</Text>
+            <Text style={styles.stripTitle} numberOfLines={1}>{sub ? sub.name : t('accountStatus.freePlan')}</Text>
             <View style={[styles.dotPill, { backgroundColor: `${standColor}1A` }]}>
               <Icon name={stand.icon} size={10} color={standColor} />
               <Text style={[styles.dotPillText, { color: standColor }]}>{stand.label}</Text>
@@ -136,7 +146,7 @@ export default function AccountStatusCard({ status, user, compact, onOpenPlans }
             end={{ x: 1, y: 0 }}
             style={styles.stripCta}
           >
-            <Text style={styles.stripCtaText}>{sub ? 'Plans' : 'Upgrade'}</Text>
+            <Text style={styles.stripCtaText}>{sub ? t('accountStatus.plans') : t('accountStatus.upgrade')}</Text>
             <Icon name="chevron-forward" size={12} color="#FFFFFF" />
           </LinearGradient>
         )}
@@ -144,7 +154,7 @@ export default function AccountStatusCard({ status, user, compact, onOpenPlans }
     );
   }
 
-  const daysText = sub ? `${sub.daysLeft} day${sub.daysLeft === 1 ? '' : 's'} left` : null;
+  const daysText = sub ? t('accountStatus.daysLeft', { count: sub.daysLeft }) : null;
 
   return (
     <View style={styles.card}>
@@ -173,7 +183,7 @@ export default function AccountStatusCard({ status, user, compact, onOpenPlans }
               end={{ x: 1, y: 0 }}
               style={styles.headCta}
             >
-              <Text style={styles.headCtaText}>{sub ? 'Plans' : 'Upgrade'}</Text>
+              <Text style={styles.headCtaText}>{sub ? t('accountStatus.plans') : t('accountStatus.upgrade')}</Text>
               <Icon name="chevron-forward" size={12} color="#FFFFFF" />
             </LinearGradient>
           </Pressable>
@@ -190,10 +200,10 @@ export default function AccountStatusCard({ status, user, compact, onOpenPlans }
             const used = quota.unlimited ? 0 : Math.max(0, quota.limit - quota.remaining);
             const pct = quota.unlimited ? 0 : Math.min(100, (used / Math.max(1, quota.limit)) * 100);
             const value = quota.unlimited
-              ? 'Unlimited'
+              ? t('accountStatus.unlimited')
               : out
-                ? `Next in ${timeUntil(quota.resetsAt) || '24h'}`
-                : `${quota.remaining}/${quota.limit} left`;
+                ? t('accountStatus.nextIn', { time: timeUntil(quota.resetsAt) || t('accountStatus.hours24') })
+                : t('accountStatus.left', { remaining: quota.remaining, limit: quota.limit });
             return (
               <View key={row.key} style={styles.quotaRow}>
                 <Icon name={row.icon} size={13} color={colors.textMuted} />
@@ -211,7 +221,7 @@ export default function AccountStatusCard({ status, user, compact, onOpenPlans }
       {pending ? (
         <View style={[styles.issue, { backgroundColor: `${colors.warning}12` }]}>
           <Icon name="hourglass-outline" size={13} color={colors.warning} />
-          <Text style={styles.issueText} numberOfLines={1}>{pending.planName} payment under review</Text>
+          <Text style={styles.issueText} numberOfLines={1}>{t('accountStatus.pendingFull', { plan: pending.planName })}</Text>
         </View>
       ) : null}
 

@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import Icon from '../../components/Icon';
 import LogoutConfirmModal from '../../components/LogoutConfirmModal';
 import { Float, PressableScale, Pulse, Reanimated, SoftPop, enterCard, enterUp } from '../../components/Motion';
@@ -14,16 +15,17 @@ import { ROLE_LABELS } from '../../utils/admin';
 import { resolveMediaUrl } from '../../utils/listing';
 
 const LINKS = [
-  { route: 'AdminLive', label: 'Live now', body: 'Who is in the app right now and which screen', icon: 'pulse', tone: 'success' },
-  { route: 'AdminScam', label: 'Scam monitor', body: 'Flagged chat messages: warn, restrict or strike', icon: 'warning', tone: 'error', countKey: 'scam-monitor' },
-  { route: 'AdminTesters', label: 'Testers', body: 'Make tester, exit tester or delete test accounts', icon: 'flask', tone: 'info' },
-  { route: 'AdminShops', label: 'Shops', body: 'Verify shops, suspend or reactivate', icon: 'storefront', tone: 'info', countKey: 'shop-verification' },
-  { route: 'AdminPayments', label: 'Payments', body: 'Approve plan purchases', icon: 'wallet', tone: 'success', countKey: 'subscriptions' },
-  { route: 'AdminSupport', label: 'Support tickets', body: 'Reply to user help requests', icon: 'headset', tone: 'warning', countKey: 'support' },
-  { route: 'AdminReviews', label: 'Reviews', body: 'Approve or hide buyer reviews', icon: 'star', tone: 'warning' },
+  { route: 'AdminLive', labelKey: 'adminMore.links.live.label', bodyKey: 'adminMore.links.live.body', icon: 'pulse', tone: 'success' },
+  { route: 'AdminScam', labelKey: 'adminMore.links.scam.label', bodyKey: 'adminMore.links.scam.body', icon: 'warning', tone: 'error', countKey: 'scam-monitor' },
+  { route: 'AdminTesters', labelKey: 'adminMore.links.testers.label', bodyKey: 'adminMore.links.testers.body', icon: 'flask', tone: 'info' },
+  { route: 'AdminShops', labelKey: 'adminMore.links.shops.label', bodyKey: 'adminMore.links.shops.body', icon: 'storefront', tone: 'info', countKey: 'shop-verification' },
+  { route: 'AdminPayments', labelKey: 'adminMore.links.payments.label', bodyKey: 'adminMore.links.payments.body', icon: 'wallet', tone: 'success', countKey: 'subscriptions' },
+  { route: 'AdminSupport', labelKey: 'adminMore.links.support.label', bodyKey: 'adminMore.links.support.body', icon: 'headset', tone: 'warning', countKey: 'support' },
+  { route: 'AdminReviews', labelKey: 'adminMore.links.reviews.label', bodyKey: 'adminMore.links.reviews.body', icon: 'star', tone: 'warning' },
 ];
 
 export default function AdminMoreScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -44,7 +46,7 @@ export default function AdminMoreScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 110 }}>
-        <AdminHeader icon="apps" title="More" subtitle="Everything else on the platform">
+        <AdminHeader icon="apps" title={t('adminMore.title')} subtitle={t('adminMore.subtitle')}>
           <Reanimated.View entering={enterCard(0)} style={styles.profile}>
             <SoftPop>
               {avatar ? (
@@ -56,15 +58,15 @@ export default function AdminMoreScreen({ navigation }) {
               )}
             </SoftPop>
             <View style={styles.flex1}>
-              <Text style={styles.profileName} numberOfLines={1}>{user?.name || 'KinBech Admin'}</Text>
+              <Text style={styles.profileName} numberOfLines={1}>{user?.name || t('adminMore.nameFallback')}</Text>
               <View style={styles.emailRow}>
                 <Icon name="mail-outline" size={11} color={colors.textMuted} />
                 <Text style={styles.profileEmail} numberOfLines={1}>{user?.email || ''}</Text>
               </View>
             </View>
             <View style={styles.roleBadge}>
-              <Icon name="shield-checkmark" size={11} color={colors.primary} />
-              <Text style={styles.roleText}>{ROLE_LABELS[user?.role] || 'Admin'}</Text>
+              <Icon name="shield-checkmark" size={11} color={colors.icon} />
+              <Text style={styles.roleText}>{ROLE_LABELS[user?.role] ? t(`adminKit.roles.${user.role}`) : t('adminKit.roles.fallback')}</Text>
             </View>
           </Reanimated.View>
         </AdminHeader>
@@ -85,8 +87,8 @@ export default function AdminMoreScreen({ navigation }) {
                   <Icon name={link.icon} size={17} color={tone.fg} />
                 </View>
                 <View style={styles.flex1}>
-                  <Text style={styles.rowLabel}>{link.label}</Text>
-                  <Text style={styles.rowBody} numberOfLines={1}>{link.body}</Text>
+                  <Text style={styles.rowLabel}>{t(link.labelKey)}</Text>
+                  <Text style={styles.rowBody} numberOfLines={1}>{t(link.bodyKey)}</Text>
                 </View>
                 {n > 0 ? (
                   <Pulse style={[styles.count, { backgroundColor: tone.fg }]}>
@@ -104,7 +106,7 @@ export default function AdminMoreScreen({ navigation }) {
             <Icon name="information-circle" size={15} color={colors.textTertiary} />
           </Float>
           <Text style={styles.infoText}>
-            Every action here is saved in the admin audit log. Admin settings, staff and the full error log stay on the website admin panel.
+            {t('adminMore.auditInfo')}
           </Text>
         </View>
 
@@ -117,12 +119,12 @@ export default function AdminMoreScreen({ navigation }) {
             contentStyle={styles.switchCard}
           >
             <View style={[styles.rowIcon, { backgroundColor: colors.pastelGreen }]}>
-              <Icon name="swap-horizontal" size={17} color={colors.primary} />
+              <Icon name="swap-horizontal" size={17} color={colors.icon} />
             </View>
             <View style={styles.flex1}>
-              <Text style={styles.rowLabel}>Switch to seller account</Text>
+              <Text style={styles.rowLabel}>{t('adminMore.switchToSeller')}</Text>
               <Text style={styles.rowBody} numberOfLines={1}>
-                {linked.name ? `${linked.name} · ` : ''}No need to log out
+                {linked.name ? `${linked.name} · ` : ''}{t('adminMore.noNeedLogout')}
               </Text>
             </View>
             {switching ? (
@@ -136,7 +138,7 @@ export default function AdminMoreScreen({ navigation }) {
 
         <PressableScale onPress={() => setConfirmLogout(true)} entering={enterUp(LINKS.length + 2, 45)} contentStyle={styles.logout}>
           <Icon name="log-out" size={18} color={colors.error} />
-          <Text style={styles.logoutText}>Log out</Text>
+          <Text style={styles.logoutText}>{t('adminMore.logout')}</Text>
         </PressableScale>
       </ScrollView>
 

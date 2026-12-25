@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
+import i18n from 'i18next';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 
@@ -32,7 +33,7 @@ export function useAccountSwitch() {
     try {
       await switchAccount(linked.type);
     } catch (e) {
-      setError(e?.message || 'Could not switch account. Please try again.');
+      setError(e?.message || i18n.t('accountSwitch.failed'));
     } finally {
       setSwitching(false);
     }

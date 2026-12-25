@@ -1,0 +1,740 @@
+{
+  "accountStatus": {
+    "individual": "Individual",
+    "store": "Store",
+    "unlimited": "Unlimited",
+    "left": "{{remaining}}/{{limit}} left",
+    "chatPaused": "Chat is paused until {{date}}",
+    "chatPausedReason": "Chat is paused until {{date}}: {{reason}}",
+    "warnings_one": "{{count}} warning on your account. Another one can pause it.",
+    "warnings_other": "{{count}} warnings on your account. Another one can pause it.",
+    "watch": "Posting is limited while we review your account.",
+    "buildHistory": "build some history",
+    "newAccount": "New account limit. To post more: {{hints}}.",
+    "needsAttention": "Needs attention",
+    "limited": "Limited",
+    "goodStanding": "Good standing",
+    "free": "Free",
+    "pillA11y": "{{plan}} plan, {{left}} posts left today",
+    "namedPlan": "{{plan}} plan",
+    "freePlan": "Free plan",
+    "pendingCompact": "Payment for {{plan}} is under review",
+    "pendingFull": "{{plan}} payment under review",
+    "dailyLimitReached": "Daily limit reached · next post in {{time}}",
+    "hours24": "24h",
+    "plans": "Plans",
+    "upgrade": "Upgrade",
+    "daysLeft_one": "{{count}} day left",
+    "daysLeft_other": "{{count}} days left",
+    "nextIn": "Next in {{time}}"
+  },
+  "contactUs": {
+    "subject": {
+      "account": "Account help",
+      "listing": "Listing issue",
+      "payment": "Payment / meetup",
+      "bug": "Report a bug",
+      "other": "Other"
+    },
+    "alert": {
+      "noEmailTitle": "No email app",
+      "noEmailMsg": "Write to us at {{email}}, or send a ticket below.",
+      "moreTitle": "Tell us a bit more",
+      "moreMsg": "Describe the problem in a sentence or two so we can help.",
+      "sendError": "Could not send",
+      "sentTitle": "Request sent",
+      "sentMsg": "Support request sent. We will get back to you soon."
+    },
+    "title": "Contact Us",
+    "subtitle": "Tell us what went wrong and our team will look into it.",
+    "open": "Open",
+    "resolved": "Resolved",
+    "tickets": "Tickets",
+    "helpCenter": "Help Center",
+    "helpCenterSub": "Quick answers to common questions",
+    "emailUs": "Email us",
+    "sendTicket": "Send a ticket",
+    "sendTicketSub": "Pick a topic and describe the issue",
+    "messageLabel": "Message",
+    "messagePlaceholder": "What happened? Add the listing title or seller name if it helps.",
+    "messageHint": "We reply in your notifications or on your registered phone.",
+    "sending": "Sending…",
+    "send": "Send to support",
+    "safety": "Someone asking for advance payment or your OTP? Report them from the chat ⋮ menu so we can act fast.",
+    "yourRequests": "Your requests",
+    "supportLabel": "KinBech support"
+  },
+  "currencySelect": {
+    "npr": "नेपाली रुपैयाँ — Nepali Rupee",
+    "inr": "भारतीय रुपया — Indian Rupee",
+    "usd": "US Dollar",
+    "saveError": "Could not save currency",
+    "tryAgain": "Please try again.",
+    "updated": "Currency Updated",
+    "updatedNpr": "All prices will be shown in {{currency}}.",
+    "updatedOther": "Prices will be shown in {{currency}}. Sellers set prices in NPR, so these are approximate (≈).",
+    "networkError": "Something went wrong. Please check your connection and try again.",
+    "title": "Currency",
+    "recommended": "RECOMMENDED",
+    "hint": "Sellers always set prices in NPR, and deals are settled in NPR. Other currencies are shown as an approximate (≈) conversion for reference."
+  },
+  "esewa": {
+    "opening": "Opening eSewa…",
+    "title": "Pay with eSewa",
+    "testBadge": "TEST",
+    "testStrip": "Test mode: eSewa ID {{id}}, password {{password}}, code {{code}}. No real money.",
+    "footer": "You pay on eSewa's own page. KinBech never sees your eSewa password."
+  },
+  "help": {
+    "topic": {
+      "account": {
+        "title": "Account",
+        "subtitle": "Login, profile, seller type, deletion"
+      },
+      "selling": {
+        "title": "Selling",
+        "subtitle": "Posting, review, edits, featured"
+      },
+      "buying": {
+        "title": "Buying & payments",
+        "subtitle": "Chat, meetup, paying the seller"
+      },
+      "safety": {
+        "title": "Safety & reports",
+        "subtitle": "Stay safe, report or block"
+      }
+    },
+    "faq": {
+      "login": {
+        "q": "How do I sign up or log in?",
+        "a": "Tap Continue with Google and pick your Google account. New users then add their name and choose how they want to sell."
+      },
+      "free": {
+        "q": "Is KinBech free to use?",
+        "a": "Yes. Posting, browsing, chatting and calling are free, and KinBech takes no commission on your sales."
+      },
+      "post": {
+        "q": "How do I post an item?",
+        "a": "Tap Sell in the bottom bar, add clear photos and fill in the details, then post. AI fill can read your photo and suggest the title, category and price for you to check."
+      },
+      "pay": {
+        "q": "How do I pay for an item?",
+        "a": "KinBech does not take payments. You pay the seller directly when you meet: cash, eSewa, Khalti, IME Pay or bank transfer. Never pay before you have seen the item."
+      },
+      "contact": {
+        "q": "How do I contact a seller?",
+        "a": "Open the item and tap Chat. You can also call from inside the chat. Your phone number stays hidden unless you turn on \"Show phone number\" in Settings → Privacy & Security."
+      },
+      "safe": {
+        "q": "How do I stay safe while buying or selling?",
+        "a": "Meet in a busy public place, bring a friend for costly items, inspect the item before paying, and keep the conversation in KinBech chat. Never share an OTP or bank PIN with anyone."
+      },
+      "delivery": {
+        "q": "Does KinBech deliver items?",
+        "a": "No. KinBech is for local deals: chat with the seller, agree on a place and time, and meet in person."
+      },
+      "review": {
+        "q": "Why is my listing \"In review\"?",
+        "a": "Some items are checked by our team before they go live, for example certain categories or words. Profile → My Listings shows the reason, and you get a notification when it is approved."
+      },
+      "edit": {
+        "q": "How do I edit, mark sold or delete a listing?",
+        "a": "Go to Profile → My Listings and open the options on the item. You can edit it, mark it as sold, or delete it."
+      },
+      "featured": {
+        "q": "How do I get my listing Featured?",
+        "a": "Invite friends from Profile → Invite. Each friend who joins gives you one free boost. Open My Listings and tap Boost on a live listing (or tap it right after posting). It is marked Featured and shown higher to nearby buyers for 24 hours."
+      },
+      "afterDeal": {
+        "q": "What should I do after a deal?",
+        "a": "Mark the deal as done in the chat and leave a review. Honest reviews help other buyers and build the seller's trust level."
+      },
+      "report": {
+        "q": "How do I report or block someone?",
+        "a": "In a chat, tap the ⋮ menu. On a seller or shop page, tap the ••• button. Choose Report or Block. You can track your reports and unblock people in Settings → Privacy & Security."
+      },
+      "profile": {
+        "q": "How do I change my name, photo or area?",
+        "a": "Go to Profile → Edit Profile (store owners see Edit Store Profile). Saved meetup places are under Settings → Saved Addresses."
+      },
+      "sellerType": {
+        "q": "Can I sell as a shop and as an individual?",
+        "a": "You sell as one at a time. In Settings → Seller Preference choose Individual or Shop; you can switch once every 30 days. A shop gets its own store page, QR code and sales stats. Listings of the other mode are paused, not deleted."
+      },
+      "verified": {
+        "q": "How does my shop get a verified badge?",
+        "a": "Open Settings → Business Verification, add your PAN/VAT number and upload business documents. The badge appears after our team reviews them."
+      },
+      "delete": {
+        "q": "How do I delete my account?",
+        "a": "Go to Settings → Privacy & Security. You can download a copy of your data there first, then delete your account."
+      }
+    },
+    "article": {
+      "safeTips": {
+        "title": "Tips for Safe Buying & Selling",
+        "subtitle": "Learn how to have a safe experience"
+      }
+    },
+    "voiceLabel": "Help topics and questions about using KinBech",
+    "title": "Help Center",
+    "searchPlaceholder": "Search for help topics...",
+    "faqTitle": "Frequently Asked Questions",
+    "allTopics": "All topics",
+    "qBadge": "Q",
+    "noResults": "No results found",
+    "tryOther": "Try different keywords",
+    "showLess": "Show less",
+    "viewAllQuestions": "View all {{count}} questions",
+    "stillNeedHelp": "Still need help?",
+    "stillNeedHelpBody": "Send our team a ticket and track whether it is open or resolved.",
+    "contactSupport": "Contact Support",
+    "popularArticles": "Popular Articles",
+    "legalTitle": "Legal & Policies",
+    "allLegal": "All legal documents",
+    "allLegalSub": "Privacy, terms, permissions, account deletion",
+    "permissions": "App permissions & data use",
+    "permissionsSub": "What KinBech accesses on your device"
+  },
+  "info": {
+    "defaultBody": "More details will appear here."
+  },
+  "invite": {
+    "steps": {
+      "share": {
+        "title": "Share your link",
+        "body": "Send it on WhatsApp, Viber, Messenger or SMS."
+      },
+      "enter": {
+        "title": "Friend joins",
+        "body": "They tap your link and the code fills in, or they type it under Profile → Invite."
+      },
+      "reward": {
+        "title": "You both get a free boost",
+        "body": "After your friend's {{goal}}. Up to {{cap}} rewarded friends a month."
+      }
+    },
+    "faq": {
+      "boost": {
+        "q": "What does a boost do?",
+        "a": "A boosted listing is marked Featured and shown higher to nearby buyers for 24 hours."
+      },
+      "useCredit": {
+        "q": "How do I use my credit?",
+        "a": "Open My Listings and tap Boost on any live listing, or tap Boost on the \"Listing is live!\" screen right after posting. Each boost uses one credit."
+      },
+      "oneCode": {
+        "q": "Can my friend use more than one code?",
+        "a": "No. Each person can enter only one invite code, and you cannot use your own code."
+      },
+      "expire": {
+        "q": "Do credits expire?",
+        "a": "No. Your credits stay in your account until you use them."
+      },
+      "limit": {
+        "q": "Is there a limit?",
+        "a": "You earn rewards for up to {{cap}} friends a month. Your own code, or the same phone joining twice, does not count."
+      }
+    },
+    "alert": {
+      "loadError": "Could not load invite",
+      "enterCodeTitle": "Enter a code",
+      "enterCodeMsg": "Ask your friend for their KinBech invite code.",
+      "applyError": "Could not apply code",
+      "appliedTitle": "Code applied",
+      "appliedMsg": "Code applied. You and your friend each get a free boost after your {{goal}}."
+    },
+    "shareMessage": "Join KinBech with my code {{code}} and start buying & selling nearby. Tap to join: {{link}}",
+    "title": "Invite & earn",
+    "subtitle": "Free boosts for every friend",
+    "heroTitle": "Invite friends,\nget free boosts",
+    "heroText": "You both get a free boost after your friend's {{goal}}.",
+    "stat": {
+      "friends": "Friends joined",
+      "credits": "Boost credits",
+      "featuredTime": "Featured time"
+    },
+    "hoursShort": "{{count}}h",
+    "yourCode": "Your invite code",
+    "copied": "Copied",
+    "copy": "Copy",
+    "shareInvite": "Share invite",
+    "copyCode": "Copy code",
+    "more": "More",
+    "howItWorks": "How it works",
+    "stepNumber": "Step {{n}}",
+    "boost": {
+      "ready_one": "You have {{count}} boost credit ready",
+      "ready_other": "You have {{count}} boost credits ready",
+      "none": "No boost credits yet",
+      "readyHint": "Open My Listings and tap Boost on a live listing.",
+      "noneHint": "Share your link above. You get a credit after a friend's {{goal}}."
+    },
+    "use": "Use",
+    "apply": {
+      "title": "Got a friend’s code?",
+      "hint": "Enter it once. You and your friend each get a free boost after your {{goal}}.",
+      "placeholder": "e.g. {{example}}",
+      "applying": "Applying…",
+      "apply": "Apply"
+    },
+    "joined": "You joined with a friend’s invite code.",
+    "questions": "Questions",
+    "loading": "Loading invite",
+    "copyLink": "Copy link",
+    "goal": {
+      "listing": "first listing",
+      "purchase": "first purchase",
+      "either": "first listing or purchase"
+    },
+    "history": {
+      "title": "Your referrals",
+      "summary": "{{done}} completed · {{credits}} boosts",
+      "completedOn": "Completed {{date}}",
+      "joinedOn": "Joined {{date}}",
+      "completed": "Completed",
+      "pending": "Pending",
+      "credits_one": "+{{count}} boost",
+      "credits_other": "+{{count}} boosts",
+      "capped": "Monthly limit reached",
+      "waiting": "Waiting for their {{goal}}",
+      "empty": "No one has joined with your link yet. You both get a boost after your friend's {{goal}}."
+    }
+  },
+  "legalHub": {
+    "title": "Legal & Policies",
+    "introTitle": "Play Store & user transparency",
+    "introBody": "These documents explain how KinBech uses your data, which device permissions we request, community rules, and how to delete your account — as required for Google Play and your privacy rights.",
+    "links": {
+      "privacy": {
+        "label": "Privacy Policy",
+        "subtitle": "How we collect and use data"
+      },
+      "terms": {
+        "label": "Terms & Conditions",
+        "subtitle": "Rules for using KinBech"
+      },
+      "permissions": {
+        "label": "App Permissions & Data Use",
+        "subtitle": "What we access on your device"
+      },
+      "community": {
+        "label": "Community Guidelines",
+        "subtitle": "Safe & respectful marketplace"
+      },
+      "accountDeletion": {
+        "label": "Account Deletion Policy",
+        "subtitle": "How to delete your data"
+      },
+      "refund": {
+        "label": "Refund & Cancellation",
+        "subtitle": "Plans, boosts and peer-to-peer deals"
+      },
+      "childSafety": {
+        "label": "Child Safety Standards",
+        "subtitle": "Protection of minors"
+      }
+    },
+    "docs": {
+      "privacy": "Privacy Policy",
+      "terms": "Terms & Conditions",
+      "permissions": "App Permissions & Data Use",
+      "community": "Community Guidelines",
+      "accountDeletion": "Account Deletion Policy",
+      "refund": "Refund & Cancellation Policy",
+      "childSafety": "Child Safety Standards"
+    },
+    "lastUpdated": "Last updated: {{date}}",
+    "notFound": "Document not found.",
+    "englishOnly": "This document is available in English."
+  },
+  "paymentHistory": {
+    "loadError": "Could not load your bills",
+    "title": "Payment history",
+    "subtitle": "Your plan bills and receipts",
+    "totalPaid": "Total paid for plans",
+    "plansBought_one": "{{count}} plan bought",
+    "plansBought_other": "{{count}} plans bought",
+    "planTill": "{{plan}} till {{date}}",
+    "onFreePlan": "On the free plan",
+    "errorRetry": "{{error}}. Pull down to try again.",
+    "emptyTitle": "No bills yet",
+    "emptySub": "When you buy a plan, the bill and receipt show up here.",
+    "seePlans": "See plans",
+    "showOlder": "Show older bills",
+    "foot": "Tap a bill to see the receipt. Questions about a payment? Share the bill number with support.",
+    "loading": "Loading bills"
+  },
+  "paymentMethods": {
+    "provider": {
+      "cash": {
+        "title": "Cash on meetup",
+        "subtitle": "Pay in person after checking the item",
+        "short": "Cash"
+      },
+      "esewa": {
+        "title": "eSewa",
+        "subtitle": "Share your eSewa ID"
+      },
+      "khalti": {
+        "title": "Khalti",
+        "subtitle": "Share your Khalti ID"
+      },
+      "ime": {
+        "title": "IME Pay",
+        "subtitle": "Share your IME Pay number"
+      },
+      "bank": {
+        "title": "Bank transfer",
+        "subtitle": "Account number for deposits",
+        "short": "Bank"
+      }
+    },
+    "steps": {
+      "agree": "Agree on the price in chat",
+      "share": "Share your saved method",
+      "meetup": "Pay or get paid at meetup"
+    },
+    "alert": {
+      "idRequiredTitle": "ID required",
+      "idRequiredMsg": "Enter your wallet ID or account number so the other person knows how to pay you.",
+      "alreadySavedTitle": "Already saved",
+      "alreadySavedMsg": "This {{method}} method is already on your list.",
+      "couldNotSave": "Could not save",
+      "updated": "Method updated",
+      "added": "Method added",
+      "savedMsg": "Share it with the other person in chat or at the meetup. KinBech does not process the payment.",
+      "couldNotUpdate": "Could not update",
+      "removeTitle": "Remove method?",
+      "removeMsg": "{{method}} will be removed from your profile.",
+      "couldNotDelete": "Could not delete"
+    },
+    "remove": "Remove",
+    "cancel": "Cancel",
+    "preferred": "Preferred",
+    "copied": "Copied",
+    "copy": "Copy",
+    "edit": "Edit",
+    "removeMethod": "Remove method",
+    "editMethod": "Edit method",
+    "makePreferred": "Make preferred",
+    "title": "Payment Methods",
+    "subtitle": "How you like to pay or get paid at meetups",
+    "addMethod": "Add payment method",
+    "stat": {
+      "saved": "Saved",
+      "fee": "KinBech fee"
+    },
+    "emptyTitle": "No payment methods yet",
+    "emptyBody": "Add cash, eSewa, Khalti, IME Pay or a bank account so deals move faster after you agree in chat.",
+    "otherMethods": "Other methods",
+    "addAnother": "Add another method",
+    "howTitle": "How payment works on KinBech",
+    "note": "KinBech never holds your money or charges a fee. Never send money before you see the item.",
+    "editTitle": "Edit {{method}}",
+    "field": {
+      "accountNumber": "Account number",
+      "walletId": "Wallet ID / mobile number",
+      "bankPlaceholder": "Bank name and account number",
+      "hint": "Only people you share it with in chat will see this."
+    },
+    "cashNote": "Nothing to fill in. Buyers will know you accept cash at the meetup.",
+    "makeThisPreferred": "Make this preferred",
+    "preferredHint": "Shown first when you share how to pay",
+    "saving": "Saving…",
+    "saveChanges": "Save changes",
+    "saveMethod": "Save method",
+    "loading": "Loading payments"
+  },
+  "planBill": {
+    "status": {
+      "paid": "Paid",
+      "underReview": "Under review",
+      "notApproved": "Not approved",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    },
+    "paidOnline": "{{method}} online",
+    "paidOnlineTest": "{{method}} online (test)",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "receipt": {
+      "title": "KinBech plan receipt",
+      "billNo": "Bill no: {{value}}",
+      "date": "Date: {{value}}",
+      "plan": "Plan: {{plan}} ({{days}})",
+      "valid": "Valid: {{from}} to {{to}}",
+      "amount": "Amount: {{value}}",
+      "paidWith": "Paid with: {{value}}",
+      "esewaRef": "eSewa ref: {{value}}",
+      "transactionId": "Transaction ID: {{value}}",
+      "status": "Status: {{value}}"
+    },
+    "label": {
+      "billNo": "Bill no",
+      "date": "Date",
+      "plan": "Plan",
+      "valid": "Valid",
+      "paidWith": "Paid with",
+      "esewaRef": "eSewa ref",
+      "transactionId": "Transaction ID",
+      "checked": "Checked"
+    },
+    "explain": {
+      "pending": "We are checking this payment. You get a notification when the plan is on.",
+      "rejectedReason": "Reason: {{reason}}",
+      "rejected": "This payment was not approved.",
+      "failed": "The payment did not go through. No money was taken.",
+      "cancelled": "You cancelled this request."
+    },
+    "paymentSuccessful": "Payment successful",
+    "copied": "Copied",
+    "copyBillNo": "Copy bill no",
+    "shareReceipt": "Share receipt",
+    "close": "Close"
+  },
+  "subscription": {
+    "screen": {
+      "headerSubtitle": "Post more items every day",
+      "freePlanName": "Free plan",
+      "sectionTitle": "Choose a plan",
+      "sectionNote": "Pay one time. No auto cut from your eSewa.",
+      "stepsTitle": "How it works",
+      "helpText": "Need help? Talk to us"
+    },
+    "steps": {
+      "pick": {
+        "title": "Pick a plan",
+        "sub": "More posts every day."
+      },
+      "pay": {
+        "title": "Pay in eSewa",
+        "sub": "Type your eSewa MPIN."
+      },
+      "post": {
+        "title": "Post more",
+        "sub": "Starts right away."
+      }
+    },
+    "noLimit": "No limit",
+    "tile": {
+      "shopPerDay": "Shop posts / day",
+      "ownPerDay": "Own posts / day",
+      "postsPerDay": "Posts / day",
+      "days_one": "Day",
+      "days_other": "Days"
+    },
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "qty": {
+      "items_one": "up to {{count}} item",
+      "items_other": "up to {{count}} items",
+      "itemsUnlimited": "unlimited items",
+      "shopItems_one": "up to {{count}} shop item",
+      "shopItems_other": "up to {{count}} shop items",
+      "shopItemsUnlimited": "unlimited shop items",
+      "ownItems_one": "up to {{count}} own item",
+      "ownItems_other": "up to {{count}} own items",
+      "ownItemsUnlimited": "unlimited own items"
+    },
+    "summary": {
+      "single": "Post {{items}} every day, for {{days}}.",
+      "shopAndOwn": "Post {{shop}} and {{own}} every day, for {{days}}."
+    },
+    "mostPopular": "Most popular",
+    "yourPlan": "Your plan",
+    "perDay": "≈ {{price}}/day",
+    "payWithEsewa": "Pay {{price}} with eSewa",
+    "renewWithEsewa": "Renew {{price}} with eSewa",
+    "meter": {
+      "yourPosts": "Your posts today",
+      "shopPosts": "Shop posts today",
+      "left_one": "{{count}} left",
+      "left_other": "{{count}} left",
+      "unlimitedHint": "Post as much as you want",
+      "limitReached": "Limit reached · more in {{time}}",
+      "used": "{{used}} of {{limit}} used"
+    },
+    "hours24": "24h",
+    "contactSupport": "Contact support",
+    "ok": "OK",
+    "cancelRequest": "Cancel request",
+    "alert": {
+      "notOpenTitle": "Payment is not open yet",
+      "notOpenTesters": "eSewa is in test mode right now and open only to test accounts. Please try again later or message support.",
+      "notOpenOff": "eSewa payment for plans is not available right now. Please try again later or message support.",
+      "couldNotOpenEsewa": "Could not open eSewa",
+      "installEsewa": "Install the eSewa app and try again.",
+      "checkFailedTitle": "Could not check the payment",
+      "checkFailedMsg": "{{reason}}. Pull down on this screen in a minute to refresh.",
+      "notFinishedTitle": "Payment not finished",
+      "notFinishedMsg": "You have not paid for {{plan}} in eSewa yet.",
+      "openEsewaAgain": "Open eSewa again",
+      "cancelPayment": "Cancel payment",
+      "activeTitle": "{{plan}} is active",
+      "activeMsg": "Payment received. Your new daily post limit works right away.",
+      "activeMsgUntil": "Payment received. Your new daily post limit works right away until {{date}}.",
+      "startPosting": "Start posting",
+      "stayHere": "Stay here",
+      "checkingTitle": "Checking your payment",
+      "notCompletedTitle": "Payment not completed",
+      "notCompletedMsg": "{{reason}}. No money was taken. You can try again.",
+      "cancelTitle": "Cancel this request?",
+      "cancelMsg": "Only cancel if you have not paid yet. If you already paid, wait for our check.",
+      "couldNotCancel": "Could not cancel",
+      "keepIt": "Keep it"
+    },
+    "title": "Plans & limits",
+    "limitStrip": "You used today's free posts. Pick a plan to keep posting today.",
+    "currentPlan": "CURRENT PLAN",
+    "active": "Active",
+    "free": "Free",
+    "daysLeftEnds_one": "{{count}} day left · ends {{date}}",
+    "daysLeftEnds_other": "{{count}} days left · ends {{date}}",
+    "freePosts_one": "{{count}} free post every day",
+    "freePosts_other": "{{count}} free posts every day",
+    "freePostsFew": "A few free posts every day",
+    "pending": {
+      "title": "Payment under review",
+      "sent": "Sent {{date}}. We will notify you when it is on."
+    },
+    "rejected": {
+      "title": "Last request was not approved",
+      "sub": "Check the transaction ID and send it again, or message support."
+    },
+    "empty": {
+      "title": "Plans are coming soon",
+      "sub": "Your free posts reset 24 hours after each post."
+    },
+    "pendingHint": "You can choose another plan once the current request is reviewed.",
+    "recentBills": "Recent bills",
+    "seeAll": "See all",
+    "loadingPlans": "Loading plans",
+    "talkingToEsewa": "Talking to eSewa"
+  },
+  "testerMode": {
+    "changes": {
+      "hidden": {
+        "title": "Your posts are hidden from the public",
+        "sub": "Your listings and shop show only to other testers. Real buyers on KinBech cannot see them."
+      },
+      "market": {
+        "title": "You see the test marketplace",
+        "sub": "Home, search, shops and sellers show only test items posted by testers."
+      },
+      "chats": {
+        "title": "Chats and calls with testers only",
+        "sub": "You can message and call other testers. Public users cannot reach you."
+      },
+      "payments": {
+        "title": "Plan payments are test payments",
+        "sub": "When the team runs eSewa in test mode, you pay with test eSewa accounts and no real money moves."
+      },
+      "reviews": {
+        "title": "Reviews and reports stay in the test",
+        "sub": "Anything you rate or report here never touches real sellers."
+      }
+    },
+    "flow": {
+      "turnedOn": {
+        "title": "The KinBech team turned it on",
+        "sub": "Only the team can switch Tester mode on or off."
+      },
+      "quiet": {
+        "title": "Your earlier listings go quiet",
+        "sub": "Posts from before testing are hidden from the public, not deleted."
+      },
+      "testFreely": {
+        "title": "Test everything freely",
+        "sub": "Post, chat, call, pay and review. Nothing reaches real users."
+      },
+      "ends": {
+        "title": "When testing ends",
+        "sub": "Your earlier listings come back. Everything made during testing (posts, shops, chats, reviews) is deleted."
+      }
+    },
+    "title": "Tester mode",
+    "heroOn": "Your account is in Tester mode",
+    "heroOff": "Your account is public",
+    "heroSub": "You are using a private copy of KinBech made for testing.",
+    "heroSubSince": "On since {{date}}. You are using a private copy of KinBech made for testing.",
+    "heroSubOff": "Tester mode is off. Buyers can see your posts and reach you as usual.",
+    "sandboxActive": "Test sandbox active",
+    "whatChanges": "What changes for you",
+    "howItWorks": "How it works",
+    "warn": "Do not post real items to sell while testing. Real buyers cannot see them, and test posts are deleted when Tester mode ends.",
+    "nothingToDo": "Nothing to do",
+    "nothingToDoSub": "If you were testing before, your earlier listings are public again and test posts and chats were removed.",
+    "leaveTitle": "Want to leave Tester mode?",
+    "questions": "Questions?",
+    "helpSub": "Only the KinBech team can change it. Message support."
+  },
+  "wallet": {
+    "period": {
+      "days7": "7 days",
+      "days30": "30 days",
+      "year": "1 year",
+      "all": "All time"
+    },
+    "filter": {
+      "all": "All",
+      "sales": "Sales",
+      "purchases": "Purchases"
+    },
+    "provider": {
+      "bank": "Bank",
+      "cash": "Cash"
+    },
+    "quick": {
+      "sell": "Sell item",
+      "mySales": "My sales",
+      "purchases": "Purchases",
+      "payIds": "Pay IDs"
+    },
+    "title": "Wallet",
+    "subtitle": "Your deals at a glance",
+    "showAmounts": "Show amounts",
+    "hideAmounts": "Hide amounts",
+    "brand": "KinBech Wallet",
+    "thisMonth": "This month {{amount}}",
+    "netFromDeals": "Net from your deals",
+    "earnedSold_one": "Earned · {{count}} sold",
+    "earnedSold_other": "Earned · {{count}} sold",
+    "spentBought_one": "Spent · {{count}} bought",
+    "spentBought_other": "Spent · {{count}} bought",
+    "insights": "Insights",
+    "earned": "Earned",
+    "spent": "Spent",
+    "net": "Net",
+    "avgSale": "Avg. sale",
+    "salesCount_one": "{{count}} sale",
+    "salesCount_other": "{{count}} sales",
+    "purchaseCount_one": "{{count}} purchase",
+    "purchaseCount_other": "{{count}} purchases",
+    "thisPeriod": "this period",
+    "perItem": "per item",
+    "last6Months": "Last 6 months",
+    "boostCredits_one": "{{count}} boost credit",
+    "boostCredits_other": "{{count}} boost credits",
+    "creditUseHint": "Each credit features one listing for 24 hours. Tap Boost on a live listing.",
+    "creditEarnHint": "Each credit features one listing for 24 hours. Invite friends to earn one.",
+    "use": "Use",
+    "invite": "Invite",
+    "paymentIds": "Payment IDs",
+    "manage": "Manage",
+    "default": "Default",
+    "payAtMeetup": "Pay at meetup",
+    "addId": "Add ID",
+    "activity": "Activity",
+    "dealsCount_one": "{{count}} deal",
+    "dealsCount_other": "{{count}} deals",
+    "emptyTitle": "No deals yet",
+    "emptyBody": "Sold items and confirmed meetups will show here as your history.",
+    "sold": "Sold",
+    "bought": "Bought",
+    "showLess": "Show less",
+    "showAll": "Show all {{count}}",
+    "note": "KinBech does not hold money. This is a summary of your sales and purchases. Pay at meetup or with your saved payment IDs.",
+    "loading": "Loading wallet"
+  }
+}

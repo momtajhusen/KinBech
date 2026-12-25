@@ -24,7 +24,7 @@ async function prohibitedListingBody(listingLike) {
 }
 const { estimateForListing, priceReviewReason } = require('../utils/priceCheck');
 const { assertListingNotSpam } = require('../utils/listingSpamGuard');
-const { featureListingWithCredit } = require('../utils/referral');
+const { featureListingWithCredit, completeReferralSoon } = require('../utils/referral');
 const { coordsForPlaceName } = require('../utils/nepalLocations');
 const { getPlatformSettings } = require('../utils/platformSettings');
 const { resolveProductCategory } = require('../utils/productCategory');
@@ -36,6 +36,7 @@ const { listingActivityEvent } = require('../utils/activityEvents');
 const { notifyAdmins, whoLabel, clip } = require('../utils/adminNotify');
 const { isAdminRole } = require('../utils/adminScopes');
 const { onListingMarkedSold } = require('../utils/deals');
+const { recordSale } = require('../utils/leaderboard');
 const { confirmAvailable } = require('../utils/listingTrust');
 const { MODE_PAUSE_REASON, modeAllowsListing } = require('../utils/sellerMode');
 const { duplicatePhotoReason } = require('../utils/imageHash');
@@ -43,6 +44,9 @@ const { readUploadBuffer } = require('../utils/serveUploads');
 const { forgetAiPhotos, readAiPhoto } = require('../utils/aiPhotoCache');
 const { findOwnDuplicate, ownDuplicateAtPublish } = require('../utils/ownDuplicate');
 const { compareProductPhotos, SIMILAR_MIN_SCORE } = require('../utils/aiSuggest');
+const { queueListingAlerts } = require('../utils/interestAlerts');
+const { queuePriceDrop } = require('../utils/priceDropAlerts');
+const { parseScheduledAt, onScheduledPublish } = require('../utils/scheduledListings');
 const {
   interestScore,
   loadInterestProfile,
@@ -484,7 +488,12 @@ async function getListings(req, res, next) {
     const { page, limit, skip } = parsePagination(req);
 
     if (req.user && req.query.category && page === 1) {
-      recordInterestSoon(req.user._id, { kind: 'category', category: req.query.category });
+      recordInterestSoon(req.user._id, {
+        kind: 'category',
+        category: req.query.category,
+        coords: { lat: userLat, lng: userLng },
+        radiusKm,
+      });
     }
     if (req.user && (!sort || sortMode === 'recommended')) {
       const profile = await loadInterestProfile(req.user._id);
@@ -655,7 +664,13 @@ async function searchListings(req, res, next) {
     const { page, limit } = parsePagination(req);
 
     if (req.user && queryText && page === 1) {
-      recordInterestSoon(req.user._id, { kind: 'search', query: queryText, category: req.query.category });
+      recordInterestSoon(req.user._id, {
+        kind: 'search',
+        query: queryText,
+        category: req.query.category,
+        coords: { lat: userLat, lng: userLng },
+        radiusKm,
+      });
     }
     const wantsProfile = (queryText && sortMode === 'relevance') || sortMode === 'recommended';
     const profile = req.user && wantsProfile ? await loadInterestProfile(req.user._id) : null;
@@ -1000,7 +1015,7 @@ async function getListing(req, res, next) {
     }
 
     if (req.user && String(doc.seller?._id || doc.seller) !== String(req.user._id)) {
-      recordInterestSoon(req.user._id, { kind: 'view', listing: doc });
+      recordInterestSoon(req.user._id, { kind: 'view', listing: doc, coords: { lat: userLat, lng: userLng } });
     }
 
     try {
@@ -1078,6 +1093,10 @@ async function createListing(req, res, next) {
     const parsedPrice = parsePrice(price);
     if (!title || Number.isNaN(parsedPrice) || !category) {
       return res.status(400).json({ message: 'Title, price, and category are required' });
+    }
+    const schedule = parseScheduledAt(req.body.scheduledAt);
+    if (!schedule.ok) {
+      return res.status(400).json({ message: schedule.message, code: 'BAD_SCHEDULE' });
     }
     const priceError = await minPriceError(parsedPrice);
     if (priceError) {
@@ -1260,6 +1279,14 @@ async function createListing(req, res, next) {
     listingData.statusChange = moderation.status === 'active'
       ? statusChange('active', 'seller', 'posted')
       : statusChange(moderation.status, 'auto', moderation.status === 'pending' ? 'review' : 'blocked');
+    if (schedule.date) {
+      // A held listing keeps its time; approval then schedules it instead of publishing.
+      listingData.scheduledAt = schedule.date;
+      if (moderation.status === 'active') {
+        listingData.status = 'scheduled';
+        listingData.statusChange = statusChange('scheduled', 'seller', 'scheduled');
+      }
+    }
     listingData.moderationReason = moderation.reason || '';
     listingData.matchedKeywords = moderation.matchedKeywords || [];
     listingData.heldAt = moderation.status === 'pending' ? new Date() : null;
@@ -1267,6 +1294,11 @@ async function createListing(req, res, next) {
     const listing = await Listing.create(listingData);
     emitActivity(listingActivityEvent(listing));
     if (listing.status === 'pending') notifyListingHeld(listing, req.user);
+    if (listing.status === 'active') {
+      queueListingAlerts(listing);
+      completeReferralSoon(listing.seller, 'listing');
+      require('./showroomController').notifyShowroomFollowers(listing);
+    }
 
     await listing.populate('seller', 'name phone avatarUrl soldCount boughtCount location bio preferences');
     if (listing.shopId) {
@@ -1303,10 +1335,19 @@ async function updateListing(req, res, next) {
     }
 
     const previousStatus = listing.status;
+    const previousPrice = Number(listing.price);
     const wasSold = listing.status === 'sold';
     const wasRejected = listing.status === 'removed';
     const wasPending = listing.status === 'pending';
+    const wasScheduled = listing.status === 'scheduled';
     const previousReason = listing.moderationReason || '';
+    let schedule = { ok: true, date: listing.scheduledAt || null };
+    if ((wasScheduled || wasPending) && (req.body.scheduledAt !== undefined || req.body.publishNow)) {
+      schedule = req.body.publishNow ? { ok: true, date: null } : parseScheduledAt(req.body.scheduledAt);
+      if (!schedule.ok) {
+        return res.status(400).json({ message: schedule.message, code: 'BAD_SCHEDULE' });
+      }
+    }
 
     // For shop listings, ensure user still owns the shop
     if (listing.sellerType === 'shop' && listing.shopId) {
@@ -1449,7 +1490,7 @@ async function updateListing(req, res, next) {
           variantOptions: listing.variantOptions,
           variants: listing.variants,
         },
-        { currentStatus: listing.status }
+        { currentStatus: wasScheduled ? 'active' : listing.status }
       );
       if (!moderation.ok) {
         return res.status(moderation.httpStatus || 400).json(publicProhibitedBody(moderation));
@@ -1479,6 +1520,11 @@ async function updateListing(req, res, next) {
       listing.heldAt = moderation.status === 'pending' ? listing.heldAt || new Date() : null;
     }
 
+    if (wasScheduled || wasPending) {
+      listing.scheduledAt = listing.status === 'sold' ? null : schedule.date;
+      if (listing.status === 'active' && schedule.date) listing.status = 'scheduled';
+    }
+
     if (previousStatus === 'hidden' && listing.autoHidden?.reason === MODE_PAUSE_REASON && listing.status === 'active') {
       // Editing never brings back a listing paused by a seller-mode switch; switching back does.
       listing.status = 'hidden';
@@ -1487,16 +1533,23 @@ async function updateListing(req, res, next) {
       listing.soldAt = new Date();
     }
     if (listing.status !== previousStatus) {
+      const sellerReason = { sold: 'marked_sold', scheduled: 'scheduled' }[listing.status]
+        || (wasScheduled ? 'published' : 'edited');
       listing.statusChange = listing.status === 'pending'
         ? statusChange('pending', 'auto', 'review')
-        : statusChange(listing.status, 'seller', listing.status === 'sold' ? 'marked_sold' : 'edited');
+        : statusChange(listing.status, 'seller', sellerReason);
     }
 
     await listing.save();
+    if (wasScheduled && listing.status === 'active') await onScheduledPublish(listing);
     if (listing.status === 'pending' && previousStatus !== 'pending') notifyListingHeld(listing, req.user);
+    if (listing.status === 'active' && Number(listing.price) < previousPrice) {
+      queuePriceDrop(listing._id, previousPrice);
+    }
     if (!wasSold && listing.status === 'sold') {
       onListingMarkedSold(listing);
       await User.findByIdAndUpdate(listing.seller, { $inc: { soldCount: 1 } });
+      recordSale({ sellerId: listing.seller, listing, amount: listing.price }).catch(() => {});
       if (listing.sellerType === 'shop' && listing.shopId) {
         recordShopSale(listing.shopId, listing.price).catch(() => {});
       }
@@ -1639,13 +1692,16 @@ async function getAllListingsAdmin(req, res, next) {
 }
 
 async function notifyReviewResult(listing) {
-  const approved = listing.status === 'active';
+  const scheduled = listing.status === 'scheduled';
+  const approved = listing.status === 'active' || scheduled;
   const note = await Notification.create({
     user: listing.seller,
     type: 'listing',
     title: approved ? 'Listing approved' : 'Listing rejected',
     body: approved
-      ? `"${listing.title}" passed review and is now live.`
+      ? scheduled
+        ? `"${listing.title}" passed review and will go live at the time you scheduled.`
+        : `"${listing.title}" passed review and is now live.`
       : `"${listing.title}" was not approved. Reason: ${listing.moderationReason || 'Did not meet KinBech rules.'}`,
     icon: approved ? 'checkmark-circle-outline' : 'close-circle-outline',
     route: 'MyListings',
@@ -1690,6 +1746,12 @@ async function updateListingStatusAdmin(req, res, next) {
       listing.statusChange = statusChange(nextStatus, 'admin', reasons[nextStatus]);
     }
     listing.status = nextStatus;
+    const approvedForLater = wasPending && nextStatus === 'active'
+      && listing.scheduledAt && new Date(listing.scheduledAt) > new Date();
+    if (approvedForLater) {
+      listing.status = 'scheduled';
+      listing.statusChange = statusChange('scheduled', 'seller', 'scheduled');
+    }
     if (nextStatus === 'active') {
       listing.moderationReason = '';
       listing.matchedKeywords = [];
@@ -1716,6 +1778,15 @@ async function updateListingStatusAdmin(req, res, next) {
 
     if (wasPending && (nextStatus === 'active' || nextStatus === 'removed')) {
       notifyReviewResult(listing).catch(() => {});
+    }
+    // A held listing goes live for buyers only now, so this is its "new listing" moment.
+    if (wasPending && nextStatus === 'active' && !approvedForLater) {
+      if (listing.scheduledAt) {
+        listing.scheduledAt = null;
+        await Listing.updateOne({ _id: listing._id }, { $set: { scheduledAt: null } });
+      }
+      queueListingAlerts(listing);
+      completeReferralSoon(listing.seller, 'listing');
     }
 
     res.json({ 
@@ -1958,7 +2029,74 @@ async function checkOwnDuplicate(req, res, next) {
   }
 }
 
+const IMAGE_TIER_FETCH = 250;
+
+/**
+ * Listings for an image search, in three tiers: the same product (title words), everything else
+ * in the matched category, then similar product types. Each listing appears once, in its best tier.
+ */
+async function imageMatchListings({ terms = [], similar = [], category = null, lat = null, lng = null, limit = 60 }) {
+  const userLat = lat != null && lat !== '' && Number.isFinite(Number(lat)) ? Number(lat) : null;
+  const userLng = lng != null && lng !== '' && Number.isFinite(Number(lng)) ? Number(lng) : null;
+  const textQuery = (words) => (words.length ? { q: words[0], alt: words.slice(1).join(',') } : null);
+  const fetchTier = async (query) => {
+    if (!query) return [];
+    const req = { query: { ...query, status: 'active' } };
+    const filter = await withPlatformWindow(buildBaseFilter(req), req);
+    return Listing.find(filter)
+      .populate('seller', SELLER_POPULATE)
+      .populate('shopId', SHOP_POPULATE)
+      .sort({ createdAt: -1 })
+      .limit(IMAGE_TIER_FETCH)
+      .lean();
+  };
+  const [exactDocs, categoryDocs, similarDocs] = await Promise.all([
+    fetchTier(textQuery(terms)),
+    fetchTier(category ? { category } : null),
+    fetchTier(textQuery(similar)),
+  ]);
+
+  const phrases = terms.map((phrase) => [phrase, searchTokens(phrase)]);
+  const rank = (docs, scored) => docs.map((doc) => {
+    const point = listingPoint(doc);
+    const distance = point && userLat != null && userLng != null ? haversineDistanceKm(userLat, userLng, point.lat, point.lng) : null;
+    const relevance = scored ? Math.max(0, ...phrases.map(([phrase, words]) => scoreListing(doc, phrase, words))) : 0;
+    return { doc, distance, relevance, trust: listingTrustBoost(doc) };
+  }).sort((a, b) => {
+    if (scored && b.relevance !== a.relevance) return b.relevance - a.relevance;
+    const da = a.distance == null ? Infinity : a.distance;
+    const db = b.distance == null ? Infinity : b.distance;
+    if (Math.abs(da - db) > 5) return da - db;
+    return b.trust - a.trust;
+  });
+
+  const seen = new Set();
+  const tiers = [
+    ['exact', rank(exactDocs, true)],
+    ['category', rank(categoryDocs, false)],
+    ['similar', rank(similarDocs, false)],
+  ];
+  const counts = { exact: 0, category: 0, similar: 0 };
+  const rows = [];
+  for (const [tier, ranked] of tiers) {
+    for (const row of ranked) {
+      const key = String(row.doc._id);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      counts[tier] += 1;
+      rows.push({ ...row, tier });
+    }
+  }
+  const payload = presentListings(
+    { listings: rows.slice(0, limit).map(({ doc, distance, tier }) => ({ ...listingPayload(doc, distance), imageMatch: tier })) },
+    userLat,
+    userLng
+  );
+  return { listings: payload.listings, counts, total: rows.length };
+}
+
 module.exports = {
+  imageMatchListings,
   checkOwnDuplicate,
   getSimilarProducts,
   getListings,

@@ -1,6 +1,7 @@
 import Icon from './Icon';
 import { forwardRef } from 'react';
 import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useTheme, useThemedStyles } from '../theme';
 import { VoiceSearchToggle } from './VoiceHost';
 
@@ -57,7 +58,7 @@ const createStyles = (colors) => ({
 const SearchBar = forwardRef(function SearchBar({
   value,
   onChangeText,
-  placeholder = 'Search for things you love...',
+  placeholder: placeholderProp,
   onSubmitEditing,
   onFilterPress,
   onPress,
@@ -68,6 +69,8 @@ const SearchBar = forwardRef(function SearchBar({
   loading = false,
   focused = false,
 }, ref) {
+  const { t } = useTranslation();
+  const placeholder = placeholderProp ?? t('searchBar.placeholder');
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
 

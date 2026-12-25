@@ -5,6 +5,8 @@ import * as Location from 'expo-location';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
+import i18n from 'i18next';
 import GradientButton from '../components/GradientButton';
 import { FormScroll } from '../components/FormScroll';
 import { EditField, EditSection, FieldRow } from '../components/ProfileEditKit';
@@ -19,6 +21,7 @@ import { useCategories } from '../utils/categories';
 import { coordsForPlaceName, formatCityDistrict } from '../utils/locations';
 
 const HOUR_PRESETS = ['9:00 AM - 8:00 PM', '10:00 AM - 7:00 PM', '7:00 AM - 9:00 PM', 'Open 24 hours'];
+const HOUR_PRESET_KEYS = { 'Open 24 hours': 'createShop.open24Hours' };
 
 /** Street-level part of a reverse geocode, e.g. "Bhanu Chowk, Main Road". */
 function streetFromGeocode(addr) {
@@ -29,6 +32,7 @@ function streetFromGeocode(addr) {
 }
 
 export default function CreateShopScreen({ navigation, route }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -65,8 +69,8 @@ export default function CreateShopScreen({ navigation, route }) {
       if (status !== 'granted') {
         if (!silent) {
           setAlertConfig(showErrorAlert({
-            title: 'Location permission',
-            message: 'Allow location access to fill your shop location automatically.',
+            title: i18n.t('createShop.locationPermissionTitle'),
+            message: i18n.t('createShop.locationPermissionMsg'),
             onConfirm: () => setAlertConfig(null),
           }));
         }
@@ -86,8 +90,8 @@ export default function CreateShopScreen({ navigation, route }) {
     } catch {
       if (!silent) {
         setAlertConfig(showErrorAlert({
-          title: 'Location error',
-          message: 'Could not fetch your location. Type your city or area instead.',
+          title: i18n.t('createShop.locationErrorTitle'),
+          message: i18n.t('createShop.locationErrorMsg'),
           onConfirm: () => setAlertConfig(null),
         }));
       }
@@ -138,9 +142,9 @@ export default function CreateShopScreen({ navigation, route }) {
         ? await ImagePicker.requestCameraPermissionsAsync()
         : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        showError('Permission required', fromCamera
-          ? 'Allow camera access to take a logo photo.'
-          : 'Allow photo access to upload your shop logo.');
+        showError(t('createShop.permissionRequired'), fromCamera
+          ? t('createShop.cameraPermissionMsg')
+          : t('createShop.photoPermissionMsg'));
         return;
       }
       const options = { mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 };
@@ -149,7 +153,7 @@ export default function CreateShopScreen({ navigation, route }) {
         : await ImagePicker.launchImageLibraryAsync(options);
       if (!result.canceled && result.assets[0]) setLogoUri(result.assets[0].uri);
     } catch {
-      showError('Error', 'Could not pick the image. Please try again.');
+      showError(t('createShop.errorTitle'), t('createShop.pickImageError'));
     }
   };
 
@@ -162,31 +166,31 @@ export default function CreateShopScreen({ navigation, route }) {
   }, [navigation, alertConfig]);
 
   const steps = [
-    { label: 'Logo', done: Boolean(logoUri) },
-    { label: 'Name', done: Boolean(name.trim()) },
-    { label: 'Category', done: Boolean(category) },
-    { label: 'Location', done: Boolean(location.trim()) },
+    { id: 'logo', label: t('createShop.stepLogo'), done: Boolean(logoUri) },
+    { id: 'name', label: t('createShop.stepName'), done: Boolean(name.trim()) },
+    { id: 'category', label: t('createShop.stepCategory'), done: Boolean(category) },
+    { id: 'location', label: t('createShop.stepLocation'), done: Boolean(location.trim()) },
   ];
   const doneCount = steps.filter((step) => step.done).length;
   const pct = Math.round((doneCount / steps.length) * 100);
   const isEdit = Boolean(existingShop);
 
-  const nameError = submitted && !name.trim() ? 'Please enter your shop name' : '';
+  const nameError = submitted && !name.trim() ? t('createShop.nameError') : '';
   const categoryError = submitted && !category;
-  const locationError = submitted && !location.trim() ? 'Please add your city or area' : '';
+  const locationError = submitted && !location.trim() ? t('createShop.locationError') : '';
 
   const handleSubmit = async () => {
     setSubmitted(true);
     if (!name.trim()) {
-      showError('Shop name required', 'Enter your shop name.');
+      showError(t('createShop.nameRequiredTitle'), t('createShop.nameRequiredMsg'));
       return;
     }
     if (!category) {
-      showError('Category required', 'Choose what your shop sells.');
+      showError(t('createShop.categoryRequiredTitle'), t('createShop.categoryRequiredMsg'));
       return;
     }
     if (!location.trim()) {
-      showError('Location required', 'Add your shop location so nearby buyers can find you.');
+      showError(t('createShop.locationRequiredTitle'), t('createShop.locationRequiredMsg'));
       return;
     }
 
@@ -200,7 +204,7 @@ export default function CreateShopScreen({ navigation, route }) {
         setAlertConfig(
           uploaded.isSafetyBlock || uploaded.errorCode
             ? showImageSafetyAlert({ code: uploaded.errorCode, message: uploaded.error, issues: uploaded.issues, onConfirm: closeAlert })
-            : showErrorAlert({ title: 'Logo upload failed', message: uploaded.error, onConfirm: closeAlert })
+            : showErrorAlert({ title: t('createShop.logoUploadFailed'), message: uploaded.error, onConfirm: closeAlert })
         );
         return;
       }
@@ -229,7 +233,7 @@ export default function CreateShopScreen({ navigation, route }) {
 
     if (error) {
       setSubmitting(false);
-      showError(shopId ? 'Could not update shop' : 'Could not create shop', error);
+      showError(shopId ? t('createShop.updateFailed') : t('createShop.createFailed'), error);
       return;
     }
 
@@ -240,17 +244,17 @@ export default function CreateShopScreen({ navigation, route }) {
       if (modeRes.data?.token) await saveSession(modeRes.data.token, modeRes.data.user);
       if (modeRes.error) {
         setSubmitting(false);
-        showError('Store created', `Your store is saved, but the seller mode could not change: ${modeRes.error}`);
+        showError(t('createShop.storeCreated'), t('createShop.modeChangeFailed', { error: modeRes.error }));
         return;
       }
     }
     setSubmitting(false);
 
     setAlertConfig(showSuccessAlert({
-      title: shopId ? 'Shop Updated!' : 'Shop Created!',
+      title: shopId ? t('createShop.shopUpdated') : t('createShop.shopCreated'),
       message: shopId
-        ? 'Your shop details have been saved.'
-        : 'Your shop has been created. Add PAN/VAT documents anytime for a verified badge.',
+        ? t('createShop.shopUpdatedMsg')
+        : t('createShop.shopCreatedMsg'),
       onConfirm: () => {
         setAlertConfig(null);
         if (shopId) navigation.navigate(ROUTES.SHOP_VERIFICATION);
@@ -276,21 +280,21 @@ export default function CreateShopScreen({ navigation, route }) {
               ) : null}
               <View style={styles.headerBadge}>
                 <Icon name="storefront" size={12} color={colors.onGradient} />
-                <Text style={styles.headerBadgeText}>{isEdit ? 'YOUR STORE' : 'NEW STORE'}</Text>
+                <Text style={styles.headerBadgeText}>{isEdit ? t('createShop.badgeYourStore') : t('createShop.badgeNewStore')}</Text>
               </View>
             </View>
-            <Text style={styles.headerPct}>{pct}% done</Text>
+            <Text style={styles.headerPct}>{t('createShop.pctDone', { pct })}</Text>
           </View>
-          <Text style={styles.title}>{isEdit ? 'Edit your shop' : 'Create your shop'}</Text>
-          <Text style={styles.subtitle}>A clear logo, name and location help nearby buyers trust and find your store.</Text>
+          <Text style={styles.title}>{isEdit ? t('createShop.titleEdit') : t('createShop.titleCreate')}</Text>
+          <Text style={styles.subtitle}>{t('createShop.subtitle')}</Text>
           <View style={styles.progressTrack}>
             {steps.map((step) => (
-              <View key={step.label} style={[styles.progressSeg, step.done && styles.progressSegDone]} />
+              <View key={step.id} style={[styles.progressSeg, step.done && styles.progressSegDone]} />
             ))}
           </View>
           <View style={styles.stepRow}>
             {steps.map((step) => (
-              <View key={step.label} style={styles.step}>
+              <View key={step.id} style={styles.step}>
                 <Icon
                   name={step.done ? 'checkmark-circle' : 'ellipse-outline'}
                   size={12}
@@ -319,48 +323,48 @@ export default function CreateShopScreen({ navigation, route }) {
               </View>
             </Pressable>
             <View style={styles.flex1}>
-              <Text style={styles.previewEyebrow}>Your store preview</Text>
+              <Text style={styles.previewEyebrow}>{t('createShop.previewEyebrow')}</Text>
               <Text style={[styles.previewName, !name.trim() && styles.previewPlaceholder]} numberOfLines={1}>
-                {name.trim() || 'Your shop name'}
+                {name.trim() || t('createShop.previewNamePlaceholder')}
               </Text>
               <View style={styles.previewMeta}>
                 <Icon name={category ? 'pricetag-outline' : 'location-outline'} size={12} color={colors.textMuted} />
                 <Text style={styles.previewMetaText} numberOfLines={1}>
-                  {category ? `${category}${location ? ` · ${location}` : ''}` : location || 'Add your location'}
+                  {category ? `${category}${location ? ` · ${location}` : ''}` : location || t('createShop.addLocation')}
                 </Text>
               </View>
               <View style={styles.previewPills}>
                 <View style={[styles.pill, { backgroundColor: `${colors.primary}1A` }]}>
-                  <Icon name="time-outline" size={10} color={colors.primary} />
-                  <Text style={[styles.pillText, { color: colors.primary }]} numberOfLines={1}>{openingHours || 'Hours'}</Text>
+                  <Icon name="time-outline" size={10} color={colors.icon} />
+                  <Text style={[styles.pillText, { color: colors.primary }]} numberOfLines={1}>{openingHours || t('createShop.hours')}</Text>
                 </View>
               </View>
             </View>
           </View>
           <View style={styles.photoActions}>
             <Pressable style={styles.photoBtn} onPress={() => pickLogo('library')}>
-              <Icon name="images-outline" size={16} color={colors.primary} />
-              <Text style={styles.photoBtnText}>{logoSrc ? 'Change logo' : 'Upload logo'}</Text>
+              <Icon name="images-outline" size={16} color={colors.icon} />
+              <Text style={styles.photoBtnText}>{logoSrc ? t('createShop.changeLogo') : t('createShop.uploadLogo')}</Text>
             </Pressable>
             <Pressable style={styles.photoBtn} onPress={() => pickLogo('camera')}>
-              <Icon name="camera-outline" size={16} color={colors.primary} />
-              <Text style={styles.photoBtnText}>Camera</Text>
+              <Icon name="camera-outline" size={16} color={colors.icon} />
+              <Text style={styles.photoBtnText}>{t('createShop.camera')}</Text>
             </Pressable>
             {logoSrc ? (
-              <Pressable style={[styles.photoBtn, styles.photoBtnIconOnly]} onPress={() => setLogoUri('')} hitSlop={4}>
+              <Pressable style={[styles.photoBtn, styles.photoBtnIconOnly]} onPress={() => setLogoUri('')} hitSlop={4} accessibilityLabel={t('createShop.removeLogo')}>
                 <Icon name="trash-outline" size={16} color={colors.danger} />
               </Pressable>
             ) : null}
           </View>
         </View>
 
-        <EditSection icon="storefront-outline" title="Store details" subtitle="What buyers see on your store page">
+        <EditSection icon="storefront-outline" title={t('createShop.storeDetails')} subtitle={t('createShop.storeDetailsSub')}>
           <EditField
-            label="Shop name"
+            label={t('createShop.shopName')}
             icon="storefront-outline"
             value={name}
             onChangeText={setName}
-            placeholder="e.g. Mobile Hub"
+            placeholder={t('createShop.shopNamePlaceholder')}
             autoCapitalize="words"
             maxLength={60}
             error={nameError}
@@ -369,8 +373,8 @@ export default function CreateShopScreen({ navigation, route }) {
 
           <View>
             <View style={styles.labelRow}>
-              <Text style={styles.label}>What does your shop sell?</Text>
-              {categoryError ? <Text style={styles.labelError}>Pick a category</Text> : null}
+              <Text style={styles.label}>{t('createShop.whatSell')}</Text>
+              {categoryError ? <Text style={styles.labelError}>{t('createShop.pickCategory')}</Text> : null}
             </View>
             <View style={styles.catGrid}>
               {shopCategories.map((cat) => {
@@ -401,63 +405,63 @@ export default function CreateShopScreen({ navigation, route }) {
           </View>
 
           <EditField
-            label="About your shop"
+            label={t('createShop.aboutShop')}
             icon="document-text-outline"
             value={description}
             onChangeText={setDescription}
-            placeholder="What you sell, brands you carry, warranty or delivery info…"
+            placeholder={t('createShop.aboutPlaceholder')}
             multiline
             maxLength={500}
           />
         </EditSection>
 
-        <EditSection icon="location-outline" title="Location & contact" subtitle="Filled from your GPS. Edit anything that looks off.">
+        <EditSection icon="location-outline" title={t('createShop.locationContact')} subtitle={t('createShop.locationContactSub')}>
           <EditField
-            label="City or area"
+            label={t('createShop.cityArea')}
             icon="location-outline"
             value={location}
             onChangeText={(text) => {
               setLocation(text);
               setCoords(null);
             }}
-            placeholder="e.g. Barahathawa, Sarlahi"
+            placeholder={t('createShop.cityPlaceholder')}
             autoCapitalize="words"
             error={locationError}
-            hint={coords ? 'Detected from your GPS. Nearby buyers will see your shop.' : 'Type your city or tap Detect'}
+            hint={coords ? t('createShop.gpsDetectedHint') : t('createShop.typeCityHint')}
             right={
               <Pressable onPress={() => detectLocation()} style={styles.gpsBtn} disabled={locating}>
                 {locating ? (
                   <ActivityIndicator size="small" color={colors.primary} />
                 ) : (
-                  <Icon name={coords ? 'locate' : 'navigate'} size={13} color={colors.primary} />
+                  <Icon name={coords ? 'locate' : 'navigate'} size={13} color={colors.icon} />
                 )}
-                <Text style={styles.gpsBtnText}>{coords ? 'GPS' : 'Detect'}</Text>
+                <Text style={styles.gpsBtnText}>{coords ? 'GPS' : t('createShop.detect')}</Text>
               </Pressable>
             }
           />
           <EditField
-            label="Street address"
+            label={t('createShop.streetAddress')}
             icon="map-outline"
             value={address}
             onChangeText={(text) => {
               addressTouched.current = true;
               setAddress(text);
             }}
-            placeholder={location ? `Street, ${location}` : 'Street, landmark'}
-            hint="Leave empty to use your city or area"
+            placeholder={location ? t('createShop.streetPlaceholderWithCity', { location }) : t('createShop.streetPlaceholder')}
+            hint={t('createShop.streetHint')}
           />
           <EditField
-            label="Shop phone"
+            label={t('createShop.shopPhone')}
             icon="call-outline"
             value={phone}
             onChangeText={(value) => setPhone(value.replace(/[^\d+]/g, '').slice(0, 14))}
             placeholder="98XXXXXXXX"
             keyboardType="phone-pad"
-            hint="Hidden from buyers until you turn on Show phone number in Privacy"
+            hint={t('createShop.phoneHint')}
           />
           <View>
             <EditField
-              label="Opening hours"
+              label={t('createShop.openingHours')}
               icon="time-outline"
               value={openingHours}
               onChangeText={setOpeningHours}
@@ -468,7 +472,7 @@ export default function CreateShopScreen({ navigation, route }) {
                 const active = openingHours === preset;
                 return (
                   <Pressable key={preset} onPress={() => setOpeningHours(preset)} style={[styles.preset, active && styles.presetActive]}>
-                    <Text style={[styles.presetText, active && styles.presetTextActive]}>{preset}</Text>
+                    <Text style={[styles.presetText, active && styles.presetTextActive]}>{HOUR_PRESET_KEYS[preset] ? t(HOUR_PRESET_KEYS[preset]) : preset}</Text>
                   </Pressable>
                 );
               })}
@@ -479,12 +483,12 @@ export default function CreateShopScreen({ navigation, route }) {
         <EditSection
           icon="ribbon-outline"
           tint={colors.warning}
-          title="Tax details (optional)"
-          subtitle="Add PAN or VAT now or later for a verified store badge"
+          title={t('createShop.taxDetails')}
+          subtitle={t('createShop.taxDetailsSub')}
         >
           <FieldRow>
             <EditField
-              label="PAN number"
+              label={t('createShop.panNumber')}
               icon="card-outline"
               value={panNumber}
               onChangeText={setPanNumber}
@@ -493,19 +497,19 @@ export default function CreateShopScreen({ navigation, route }) {
               autoCapitalize="characters"
             />
             <EditField
-              label="VAT number"
+              label={t('createShop.vatNumber')}
               icon="receipt-outline"
               value={vatNumber}
               onChangeText={setVatNumber}
-              placeholder="Optional"
+              placeholder={t('createShop.optional')}
               autoCapitalize="characters"
             />
           </FieldRow>
           {isEdit ? (
             <Pressable style={styles.verifyLink} onPress={() => navigation.navigate(ROUTES.SHOP_VERIFICATION)}>
-              <Icon name="shield-checkmark-outline" size={18} color={colors.primary} />
-              <Text style={styles.verifyLinkText}>Upload documents & request verification</Text>
-              <Icon name="chevron-forward" size={16} color={colors.primary} />
+              <Icon name="shield-checkmark-outline" size={18} color={colors.icon} />
+              <Text style={styles.verifyLinkText}>{t('createShop.uploadDocsVerify')}</Text>
+              <Icon name="chevron-forward" size={16} color={colors.icon} />
             </Pressable>
           ) : null}
         </EditSection>
@@ -513,21 +517,21 @@ export default function CreateShopScreen({ navigation, route }) {
         <View style={styles.noteCard}>
           <Icon name="information-circle" size={20} color={colors.info} />
           <Text style={styles.noteText}>
-            You can change these details, add a banner and submit documents later from your store dashboard.
+            {t('createShop.laterNote')}
           </Text>
         </View>
 
         <View>
           <GradientButton
-            title={submitting ? 'Saving…' : isEdit ? 'Save shop' : 'Create my shop'}
+            title={submitting ? t('createShop.saving') : isEdit ? t('createShop.saveShop') : t('createShop.createMyShop')}
             icon={submitting ? undefined : 'arrow-forward'}
             disabled={submitting}
             onPress={handleSubmit}
           />
           <Text style={styles.submitHint}>
             {doneCount === steps.length
-              ? 'All set. Your shop is ready to go live!'
-              : `${steps.length - doneCount} step${steps.length - doneCount === 1 ? '' : 's'} left${logoUri ? '' : ' · logo is optional'}`}
+              ? t('createShop.allSet')
+              : `${t('createShop.stepsLeft', { count: steps.length - doneCount })}${logoUri ? '' : ` · ${t('createShop.logoOptional')}`}`}
           </Text>
         </View>
       </FormScroll>

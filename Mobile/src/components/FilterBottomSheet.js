@@ -11,9 +11,12 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import i18n from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { useTheme, useThemedStyles } from '../theme';
 import { useCategories } from '../utils/categories';
 import { formatMoney } from '../utils/currency';
+import { conditionLabel } from '../utils/listing';
 
 const PRICE_MIN = 5000;
 const PRICE_MAX = 100000;
@@ -25,6 +28,7 @@ const DISTANCE_MIN = 1;
 const DISTANCE_MAX = 50;
 const DISTANCE_PRESETS = [1, 5, 10, 25];
 
+// `label` doubles as the selected-sort value screens pass back in, so it stays English; screens show sortLabel().
 const SORT_OPTIONS = [
   { label: 'Nearest First', key: 'distance' },
   { label: 'Most Relevant', key: 'relevance' },
@@ -34,6 +38,22 @@ const SORT_OPTIONS = [
   { label: 'Price: Low to High', key: 'price-low' },
   { label: 'Price: High to Low', key: 'price-high' },
 ];
+
+const SORT_LABEL_KEYS = {
+  distance: 'filterBottomSheet.sort.distance',
+  relevance: 'filterBottomSheet.sort.relevance',
+  recommended: 'filterBottomSheet.sort.recommended',
+  newest: 'filterBottomSheet.sort.newest',
+  trending: 'filterBottomSheet.sort.trending',
+  'price-low': 'filterBottomSheet.sort.priceLow',
+  'price-high': 'filterBottomSheet.sort.priceHigh',
+  match: 'filterBottomSheet.sort.match',
+};
+
+/** Display text for a sort option key; `fallback` for keys this sheet does not know. */
+export function sortLabel(key, fallback = '') {
+  return SORT_LABEL_KEYS[key] ? i18n.t(SORT_LABEL_KEYS[key]) : fallback;
+}
 
 function formatPrice(value) {
   return formatMoney(Math.round(value));
@@ -488,6 +508,7 @@ export default function FilterBottomSheet({
   sortOptions = SORT_OPTIONS,
   showCondition = true,
 }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -506,7 +527,7 @@ export default function FilterBottomSheet({
   const [radiusKm, setRadiusKm] = useState(initial?.radiusKm ?? null);
   const [sortBy, setSortBy] = useState(initial?.sortBy ?? defaultSort);
   const distanceValue = radiusKm == null ? DISTANCE_MAX : radiusKm;
-  const distanceLabel = radiusKm == null ? 'Any distance' : `Within ${radiusKm} km`;
+  const distanceLabel = radiusKm == null ? t('filterBottomSheet.anyDistance') : t('filterBottomSheet.withinKm', { km: radiusKm });
 
   useEffect(() => {
     if (!visible) return;
@@ -551,7 +572,7 @@ export default function FilterBottomSheet({
           <View style={styles.handle} />
 
           <View style={styles.headerRow}>
-            <Text style={styles.title}>Filters</Text>
+            <Text style={styles.title}>{t('filterBottomSheet.title')}</Text>
             <Pressable onPress={onClose} hitSlop={10} style={styles.closeBtn}>
               <Icon name="close" size={22} color={colors.text} />
             </Pressable>
@@ -565,7 +586,7 @@ export default function FilterBottomSheet({
             keyboardShouldPersistTaps="handled"
           >
             <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>Price Range</Text>
+              <Text style={styles.sectionTitle}>{t('filterBottomSheet.priceRange')}</Text>
               <Text style={styles.priceRangeText}>
                 {formatPrice(priceMin)} - {formatPrice(priceMax)}
               </Text>
@@ -586,7 +607,7 @@ export default function FilterBottomSheet({
               <Text style={styles.priceLabel}>{formatPrice(PRICE_HI)}</Text>
             </View>
 
-            <Text style={[styles.sectionTitle, styles.sectionSpacing]}>Category</Text>
+            <Text style={[styles.sectionTitle, styles.sectionSpacing]}>{t('filterBottomSheet.category')}</Text>
             <View style={styles.categoryGrid}>
               {(categoryOptions || []).map((item) => {
                 const active = category === item.label;
@@ -609,14 +630,14 @@ export default function FilterBottomSheet({
                       style={[styles.categoryLabel, active && styles.categoryLabelActive]}
                       numberOfLines={1}
                     >
-                      {item.label}
+                      {item.label === 'All' && !item.imageUrl ? t('filterBottomSheet.all') : item.label}
                     </Text>
                   </Pressable>
                 );
               })}
             </View>
 
-            {showCondition ? <Text style={[styles.sectionTitle, styles.sectionSpacing]}>Condition</Text> : null}
+            {showCondition ? <Text style={[styles.sectionTitle, styles.sectionSpacing]}>{t('filterBottomSheet.condition')}</Text> : null}
             {showCondition ? (
             <View style={styles.conditionRow}>
               {(CONDITIONS || []).map((item) => {
@@ -630,7 +651,7 @@ export default function FilterBottomSheet({
                     <Text
                       style={[styles.conditionText, active && styles.conditionTextActive]}
                     >
-                      {item}
+                      {item === 'All' ? t('filterBottomSheet.all') : conditionLabel(item)}
                     </Text>
                   </Pressable>
                 );
@@ -639,7 +660,7 @@ export default function FilterBottomSheet({
             ) : null}
 
             <View style={[styles.sectionHeaderRow, styles.sectionSpacing]}>
-              <Text style={styles.sectionTitle}>Distance</Text>
+              <Text style={styles.sectionTitle}>{t('filterBottomSheet.distance')}</Text>
               <Text style={styles.priceRangeText}>{distanceLabel}</Text>
             </View>
             <SingleSlider
@@ -651,7 +672,7 @@ export default function FilterBottomSheet({
             />
             <View style={styles.priceLabelsRow}>
               <Text style={styles.priceLabel}>{DISTANCE_MIN} km</Text>
-              <Text style={styles.priceLabel}>Any</Text>
+              <Text style={styles.priceLabel}>{t('filterBottomSheet.any')}</Text>
             </View>
             <View style={styles.presetRow}>
               <Pressable
@@ -659,7 +680,7 @@ export default function FilterBottomSheet({
                 onPress={() => setRadiusKm(null)}
               >
                 <Text style={[styles.conditionText, radiusKm == null && styles.conditionTextActive]}>
-                  Any
+                  {t('filterBottomSheet.any')}
                 </Text>
               </Pressable>
               {DISTANCE_PRESETS.map((km) => {
@@ -678,7 +699,7 @@ export default function FilterBottomSheet({
               })}
             </View>
 
-            <Text style={[styles.sectionTitle, styles.sectionSpacing]}>Sort By</Text>
+            <Text style={[styles.sectionTitle, styles.sectionSpacing]}>{t('filterBottomSheet.sortBy')}</Text>
             <View style={styles.categoryGrid}>
               {sortOptions.map((item) => {
                 const active = sortBy === item.label;
@@ -689,7 +710,7 @@ export default function FilterBottomSheet({
                     onPress={() => setSortBy(item.label)}
                   >
                     <Text style={[styles.conditionText, active && styles.conditionTextActive]}>
-                      {item.label}
+                      {sortLabel(item.key, item.label)}
                     </Text>
                   </Pressable>
                 );
@@ -699,7 +720,7 @@ export default function FilterBottomSheet({
 
           <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) + 8 }]}>
             <Pressable style={styles.resetBtn} onPress={reset}>
-              <Text style={styles.resetText}>Reset</Text>
+              <Text style={styles.resetText}>{t('filterBottomSheet.reset')}</Text>
             </Pressable>
             <Pressable style={styles.applyBtnWrap} onPress={apply}>
               <LinearGradient
@@ -708,7 +729,7 @@ export default function FilterBottomSheet({
                 end={{ x: 1, y: 0 }}
                 style={styles.applyBtn}
               >
-                <Text style={styles.applyText}>Apply Filters</Text>
+                <Text style={styles.applyText}>{t('filterBottomSheet.apply')}</Text>
               </LinearGradient>
             </Pressable>
           </View>

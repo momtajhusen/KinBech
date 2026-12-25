@@ -21,16 +21,20 @@ export const PAGE_SCOPES = {
   'error-log': 'errors',
   reviews: 'reviews',
   notifications: 'notifications',
+  'push-notifications': 'push',
   'ai-models': 'ai',
   'voice-calls': 'settings',
   subscriptions: 'settings',
+  'check-in-rewards': 'settings',
+  leaderboard: 'settings',
+  'meetup-spots': 'moderation',
   settings: 'settings',
   activity: 'audit',
 };
 
 /** Mirror of ROLE_SCOPES in Backend/src/utils/adminScopes.js — keep both in sync. */
 export const ROLE_SCOPES = {
-  super_admin: ['dashboard', 'users', 'listings', 'shops', 'reports', 'reviews', 'categories', 'moderation', 'notifications', 'errors', 'ai', 'settings', 'audit', 'admins'],
+  super_admin: ['dashboard', 'users', 'listings', 'shops', 'reports', 'reviews', 'categories', 'moderation', 'notifications', 'errors', 'ai', 'settings', 'audit', 'admins', 'push'],
   admin: ['dashboard', 'users', 'listings', 'shops', 'reports', 'reviews', 'categories', 'moderation', 'notifications', 'errors', 'ai', 'settings', 'audit'],
   moderator: ['dashboard', 'listings', 'shops', 'reports', 'reviews', 'moderation'],
   support: ['dashboard', 'users', 'reports', 'errors'],

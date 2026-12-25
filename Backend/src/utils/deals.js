@@ -8,6 +8,8 @@ const listingQueryCache = require('./listingQueryCache');
 const { detectChatIntent } = require('./chatIntent');
 const { scheduleJob } = require('./jobLock');
 const { statusChange } = require('./listing');
+const { completeReferralSoon } = require('./referral');
+const { recordSale, recordPurchase } = require('./leaderboard');
 
 /**
  * Deal lifecycle on a chat, detected from behaviour instead of buttons:
@@ -74,9 +76,12 @@ function reviewParams(listing) {
   };
 }
 
-/** Applies the sale to the listing. `alreadySold` = seller marked it sold (counters done there). */
+/**
+ * Applies the sale to the listing. `alreadySold` = seller marked it sold (counters done there).
+ * Returns true when the seller's soldCount went up.
+ */
 async function applySale(listing, { alreadySold = false, source = '' } = {}) {
-  if (alreadySold) return;
+  if (alreadySold) return false;
   const kind = kindOf(listing);
   if (kind === 'always') {
     await User.updateOne({ _id: listing.seller }, { $inc: { soldCount: 1 } });
@@ -107,7 +112,7 @@ async function applySale(listing, { alreadySold = false, source = '' } = {}) {
         },
       }
     );
-    if (!updated.modifiedCount) return;
+    if (!updated.modifiedCount) return false;
     await User.updateOne({ _id: listing.seller }, { $inc: { soldCount: 1 } });
     if (!bySeller) {
       const why = {
@@ -124,10 +129,11 @@ async function applySale(listing, { alreadySold = false, source = '' } = {}) {
       });
     }
   } else {
-    return;
+    return false;
   }
   if (listing.sellerType === 'shop' && listing.shopId) recordShopSale(listing.shopId, listing.price).catch(() => {});
   listingQueryCache.invalidateAll();
+  return true;
 }
 
 /** Idempotent: only the first call per chat counts. */
@@ -135,7 +141,8 @@ async function completeDeal(chatOrId, source, { alreadySold = false } = {}) {
   // ObjectIds also expose `_id`, so check for a loaded chat by its fields.
   const chat = chatOrId?.participants ? chatOrId : await Chat.findById(chatOrId);
   if (!chat?.listing) return false;
-  if (Date.now() - new Date(chat.createdAt).getTime() < MIN_CHAT_AGE_MS) return false;
+  const agreed = chat.offer?.status === 'accepted';
+  if (!agreed && Date.now() - new Date(chat.createdAt).getTime() < MIN_CHAT_AGE_MS) return false;
   const listing = await Listing.findById(chat.listing);
   if (!listing) return false;
   const buyerId = buyerIdOf(chat, listing);
@@ -149,8 +156,12 @@ async function completeDeal(chatOrId, source, { alreadySold = false } = {}) {
   );
   if (!won) return false;
 
-  await applySale(listing, { alreadySold, source });
+  const counted = await applySale(listing, { alreadySold, source });
   await User.updateOne({ _id: buyerId }, { $inc: { boughtCount: 1 } });
+  const amount = agreed && Number(chat.offer?.amount) > 0 ? Number(chat.offer.amount) : listing.price;
+  if (counted) recordSale({ sellerId: listing.seller, listing, chatId: chat._id, amount, at: now }).catch(() => {});
+  recordPurchase({ buyerId, listing, chatId: chat._id, amount, at: now }).catch(() => {});
+  completeReferralSoon(buyerId, 'purchase');
   await notify(buyerId, {
     title: 'How was your deal?',
     body: `Rate your experience buying "${listing.title}". It helps other buyers.`,

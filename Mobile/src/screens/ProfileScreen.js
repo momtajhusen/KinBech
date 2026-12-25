@@ -2,10 +2,12 @@ import { useCallback, useRef, useState } from 'react';
 import Icon from '../components/Icon';
 import { useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTranslation } from 'react-i18next';
 import Constants from 'expo-constants';
 import { ActivityIndicator, Image, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
+import BadgeRow from '../components/BadgeRow';
 import { INFO_COPY, ROUTES } from '../navigation/helpers';
 import { api } from '../services/api';
 import GradientButton from '../components/GradientButton';
@@ -21,16 +23,16 @@ import AccountStatusCard from '../components/AccountStatusCard';
 import TesterModeButton from '../components/TesterModeButton';
 
 const SELLER_LEVELS = {
-  top: { label: 'Top Seller', icon: 'trophy-outline', tint: 'success', tip: 'You are one of the most trusted sellers on KinBech. Your badge shows on your listings.' },
-  trusted: { label: 'Trusted Seller', icon: 'shield-checkmark-outline', tint: 'success', tip: 'Buyers see your Trusted Seller badge. Keep replying fast to reach Top Seller.' },
-  standard: { label: 'Seller', icon: 'person-outline', tint: 'primary', tip: 'Reply quickly, keep listings up to date and complete deals to earn the Trusted Seller badge.' },
-  new: { label: 'New seller', icon: 'sparkles-outline', tint: 'primary', tip: 'Complete a few deals and reply to buyers to build your level.' },
-  watch: { label: 'Needs attention', icon: 'alert-circle-outline', tint: 'warning', tip: 'Some buyers had a poor experience. Reply faster and keep listings accurate. For now you can post up to 3 listings a day.' },
-  restricted: { label: 'Limited', icon: 'lock-closed-outline', tint: 'deleteRed', tip: 'New listings are checked by our team before going live. Reply to buyers and keep listings accurate to lift this.' },
+  top: { label: 'profile.levels.top.label', icon: 'trophy-outline', tint: 'success', tip: 'profile.levels.top.tip' },
+  trusted: { label: 'profile.levels.trusted.label', icon: 'shield-checkmark-outline', tint: 'success', tip: 'profile.levels.trusted.tip' },
+  standard: { label: 'profile.levels.standard.label', icon: 'person-outline', tint: 'primary', tip: 'profile.levels.standard.tip' },
+  new: { label: 'profile.levels.new.label', icon: 'sparkles-outline', tint: 'primary', tip: 'profile.levels.new.tip' },
+  watch: { label: 'profile.levels.watch.label', icon: 'alert-circle-outline', tint: 'warning', tip: 'profile.levels.watch.tip' },
+  restricted: { label: 'profile.levels.restricted.label', icon: 'lock-closed-outline', tint: 'deleteRed', tip: 'profile.levels.restricted.tip' },
 };
 
 const INDIVIDUAL_LOOK = {
-  label: 'Individual seller',
+  label: 'profile.individualSeller',
   icon: 'person',
   tint: '#047857',
   accent: '#6EE7B7',
@@ -39,7 +41,7 @@ const INDIVIDUAL_LOOK = {
 };
 
 const STORE_LOOK = {
-  label: 'Store account',
+  label: 'profile.storeAccount',
   icon: 'storefront',
   tint: '#0E7490',
   accent: '#FBBF24',
@@ -71,36 +73,37 @@ export default function ProfileScreen(props) {
 }
 
 const GUEST_PERKS = [
-  { icon: 'chatbubble-ellipses-outline', title: 'Chat with buyers and sellers', hint: 'Ask questions and plan a meetup' },
-  { icon: 'heart-outline', title: 'Save items you like', hint: 'Find them again anytime' },
-  { icon: 'pricetag-outline', title: 'Sell for free', hint: 'Post an item in a minute' },
+  { icon: 'chatbubble-ellipses-outline', title: 'profile.guestPerks.chatTitle', hint: 'profile.guestPerks.chatHint' },
+  { icon: 'heart-outline', title: 'profile.guestPerks.saveTitle', hint: 'profile.guestPerks.saveHint' },
+  { icon: 'pricetag-outline', title: 'profile.guestPerks.sellTitle', hint: 'profile.guestPerks.sellHint' },
 ];
 
 function GuestProfile({ navigation }) {
+  const { t } = useTranslation();
   const { colors, isDark, setTheme, THEME_OPTIONS } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
 
   const helpItems = [
     {
-      label: 'Help Center',
-      hint: 'FAQs and how KinBech works',
+      label: t('profile.helpCenter'),
+      hint: t('profile.helpCenterGuestHint'),
       icon: 'help-circle-outline',
       tint: resolveColor('colors.menuCyan', colors),
       bg: resolveColor('colors.pastelCyan', colors),
       onPress: () => navigation.navigate(ROUTES.HELP),
     },
     {
-      label: 'Safe buying tips',
-      hint: 'Meet, check and pay safely',
+      label: t('profile.safeTips'),
+      hint: t('profile.safeTipsHint'),
       icon: 'shield-checkmark-outline',
       tint: colors.primary,
       bg: resolveColor('colors.pastelGreen', colors),
       onPress: () => navigation.navigate(ROUTES.INFO, INFO_COPY.Article),
     },
     {
-      label: 'Legal & Policies',
-      hint: 'Terms, privacy and permissions',
+      label: t('profile.legal'),
+      hint: t('profile.legalHint'),
       icon: 'library-outline',
       tint: resolveColor('colors.menuBlue', colors),
       bg: resolveColor('colors.pastelIndigo', colors),
@@ -122,7 +125,7 @@ function GuestProfile({ navigation }) {
           />
           <View style={styles.headerGlow} pointerEvents="none" />
           <View style={styles.headerRow}>
-            <Text style={styles.headerTitle}>Profile</Text>
+            <Text style={styles.headerTitle}>{t('profile.title')}</Text>
           </View>
           <View style={styles.identity}>
             <View style={[styles.avatarWrap, styles.avatarRing]}>
@@ -130,26 +133,26 @@ function GuestProfile({ navigation }) {
                 <Icon name="person" size={34} color={colors.textMuted} />
               </View>
             </View>
-            <Text style={styles.name}>Welcome to KinBech</Text>
-            <Text style={styles.contactText}>Buy and sell with people near you</Text>
+            <Text style={styles.name}>{t('profile.guestWelcome')}</Text>
+            <Text style={styles.contactText}>{t('profile.guestSub')}</Text>
           </View>
         </View>
 
         <View style={styles.guestCard}>
-          <Text style={styles.guestTitle}>Log in to get more from KinBech</Text>
+          <Text style={styles.guestTitle}>{t('profile.guestCardTitle')}</Text>
           {GUEST_PERKS.map((perk) => (
             <View key={perk.title} style={styles.guestPerk}>
               <View style={styles.guestPerkIcon}>
-                <Icon name={perk.icon} size={17} color={colors.primary} />
+                <Icon name={perk.icon} size={17} color={colors.icon} />
               </View>
               <View style={styles.menuCopy}>
-                <Text style={styles.menuLabel}>{perk.title}</Text>
-                <Text style={styles.menuHint}>{perk.hint}</Text>
+                <Text style={styles.menuLabel}>{t(perk.title)}</Text>
+                <Text style={styles.menuHint}>{t(perk.hint)}</Text>
               </View>
             </View>
           ))}
           <GradientButton
-            title="Log in or sign up"
+            title={t('profile.loginCta')}
             icon="arrow-forward"
             onPress={() => navigation.navigate(ROUTES.LOGIN)}
             style={styles.guestCta}
@@ -158,15 +161,15 @@ function GuestProfile({ navigation }) {
 
         <View style={styles.body}>
           <View>
-            <Text style={styles.sectionTitle}>Preferences</Text>
+            <Text style={styles.sectionTitle}>{t('profile.preferences')}</Text>
             <View style={styles.card}>
               <View style={styles.menuRow}>
                 <View style={[styles.menuIcon, { backgroundColor: resolveColor('colors.iconBackground', colors) }]}>
                   <Icon name="moon-outline" size={17} color={resolveColor('colors.menuPurple', colors)} />
                 </View>
                 <View style={styles.menuCopy}>
-                  <Text style={styles.menuLabel}>Dark mode</Text>
-                  <Text style={styles.menuHint} numberOfLines={1}>Easier on the eyes at night</Text>
+                  <Text style={styles.menuLabel}>{t('profile.darkMode')}</Text>
+                  <Text style={styles.menuHint} numberOfLines={1}>{t('profile.darkModeHint')}</Text>
                 </View>
                 <Switch
                   value={isDark}
@@ -179,7 +182,7 @@ function GuestProfile({ navigation }) {
           </View>
 
           <View>
-            <Text style={styles.sectionTitle}>Help & Safety</Text>
+            <Text style={styles.sectionTitle}>{t('profile.helpSafety')}</Text>
             <View style={styles.card}>
               {helpItems.map((item, index) => (
                 <Pressable
@@ -210,8 +213,8 @@ function GuestProfile({ navigation }) {
             <Text style={styles.appName}>KinBech</Text>
             <Text style={styles.appInfo}>
               {Constants.expoConfig?.version
-                ? `Buy and sell nearby · v${Constants.expoConfig.version}`
-                : 'Buy and sell nearby'}
+                ? t('profile.footerVersion', { version: Constants.expoConfig.version })
+                : t('profile.footer')}
             </Text>
           </View>
         </View>
@@ -221,6 +224,7 @@ function GuestProfile({ navigation }) {
 }
 
 function MemberProfile({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -276,37 +280,38 @@ function MemberProfile({ navigation }) {
   };
   const reviewCount = attention.review + attention.hidden + attention.confirm;
   const attentionText = [
-    attention.review ? `${attention.review} in review` : '',
-    attention.hidden ? `${attention.hidden} hidden` : '',
-    attention.confirm ? `${attention.confirm} to confirm` : '',
+    attention.review ? t('profile.attention.review', { count: attention.review }) : '',
+    attention.hidden ? t('profile.attention.hidden', { count: attention.hidden }) : '',
+    attention.confirm ? t('profile.attention.confirm', { count: attention.confirm }) : '',
   ].filter(Boolean).join(' · ');
-  const level = listings.length ? SELLER_LEVELS[user?.trustTier] : null;
+  const levelMeta = listings.length ? SELLER_LEVELS[user?.trustTier] : null;
+  const level = levelMeta ? { ...levelMeta, label: t(levelMeta.label), tip: t(levelMeta.tip) } : null;
   const levelFacts = [
     user?.signals?.replyText,
-    user?.signals?.dealsCompleted ? `${user.signals.dealsCompleted} deal${user.signals.dealsCompleted === 1 ? '' : 's'} done` : '',
+    user?.signals?.dealsCompleted ? t('profile.dealsDone', { count: user.signals.dealsCompleted }) : '',
     user?.signals?.reviewCount ? `★ ${Number(user.signals.ratingAverage).toFixed(1)} (${user.signals.reviewCount})` : '',
   ].filter(Boolean);
   const hasShop = isShopAccount && myShop;
   const shopRating =
-    myShop?.ratingAverage != null ? Number(myShop.ratingAverage).toFixed(1) : 'New';
+    myShop?.ratingAverage != null ? Number(myShop.ratingAverage).toFixed(1) : t('profile.new');
 
   const STATS = [
     {
-      label: 'Active',
+      label: t('profile.stats.active'),
       value: activeCount,
       icon: 'grid-outline',
       tint: resolveColor('colors.menuBlue', colors),
       onPress: () => navigation.navigate(ROUTES.MY_LISTINGS, { initialTab: 'active' }),
     },
     {
-      label: 'Sold',
+      label: t('profile.stats.sold'),
       value: soldCount,
       icon: 'bag-check-outline',
       tint: colors.gradientStart,
       onPress: () => navigation.navigate(ROUTES.MY_LISTINGS, { initialTab: 'sold' }),
     },
     {
-      label: 'Bought',
+      label: t('profile.stats.bought'),
       value: purchaseCount,
       icon: 'cart-outline',
       tint: resolveColor('colors.menuPurple', colors),
@@ -315,7 +320,7 @@ function MemberProfile({ navigation }) {
     ...(hasShop
       ? [
           {
-            label: 'Rating',
+            label: t('profile.stats.rating'),
             value: shopRating,
             icon: 'star',
             tint: colors.rating,
@@ -329,7 +334,7 @@ function MemberProfile({ navigation }) {
     ...(hasShop
       ? [
           {
-            label: 'My Store',
+            label: t('profile.qa.myStore'),
             icon: 'storefront-outline',
             tint: colors.primary,
             bg: resolveColor('colors.pastelGreen', colors),
@@ -338,7 +343,7 @@ function MemberProfile({ navigation }) {
         ]
       : []),
     {
-      label: 'My Listings',
+      label: t('profile.qa.myListings'),
       icon: 'list-outline',
       tint: resolveColor('colors.menuBlue', colors),
       bg: resolveColor('colors.pastelIndigo', colors),
@@ -347,37 +352,58 @@ function MemberProfile({ navigation }) {
     ...(hasShop
       ? [
           {
-            label: 'Shop Stats',
+            label: t('profile.qa.shopStats'),
             icon: 'analytics-outline',
             tint: colors.primary,
             bg: resolveColor('colors.pastelGreen', colors),
             onPress: () => navigation.navigate(ROUTES.SHOP_DASHBOARD),
           },
           {
-            label: 'Shop QR',
+            label: t('profile.qa.shopQr'),
             icon: 'qr-code-outline',
             tint: resolveColor('colors.menuPurple', colors),
             bg: resolveColor('colors.pastelIndigo', colors),
             onPress: () => navigation.navigate(ROUTES.SHOP_STOREFRONT_QR),
           },
+          {
+            label: t('checkIn.qaShopQr'),
+            icon: 'footsteps-outline',
+            tint: resolveColor('colors.menuOrange', colors),
+            bg: resolveColor('colors.pastelOrange', colors),
+            onPress: () => navigation.navigate(ROUTES.SHOP_CHECKIN_QR),
+          },
         ]
       : []),
     {
-      label: 'Saved',
+      label: t('checkIn.qaScan'),
+      icon: 'scan-outline',
+      tint: resolveColor('colors.menuOrange', colors),
+      bg: resolveColor('colors.pastelOrange', colors),
+      onPress: () => navigation.navigate(ROUTES.CHECK_IN),
+    },
+    {
+      label: t('leaderboard.qa'),
+      icon: 'podium-outline',
+      tint: resolveColor('colors.menuPurple', colors),
+      bg: resolveColor('colors.pastelIndigo', colors),
+      onPress: () => navigation.navigate(ROUTES.LEADERBOARD),
+    },
+    {
+      label: t('profile.qa.saved'),
       icon: 'heart-outline',
       tint: colors.danger,
       bg: resolveColor('colors.pastelRed', colors),
       onPress: () => navigation.navigate(ROUTES.WISHLIST),
     },
     {
-      label: 'Wallet',
+      label: t('profile.qa.wallet'),
       icon: 'wallet-outline',
       tint: resolveColor('colors.menuPurple', colors),
       bg: resolveColor('colors.iconBackground', colors),
       onPress: () => navigation.navigate(ROUTES.WALLET),
     },
     {
-      label: 'Invite',
+      label: t('profile.qa.invite'),
       icon: 'gift-outline',
       tint: resolveColor('colors.menuOrange', colors),
       bg: resolveColor('colors.pastelOrange', colors),
@@ -386,7 +412,7 @@ function MemberProfile({ navigation }) {
     ...(hasShop
       ? [
           {
-            label: 'Recent',
+            label: t('profile.qa.recent'),
             icon: 'time-outline',
             tint: resolveColor('colors.menuCyan', colors),
             bg: resolveColor('colors.pastelCyan', colors),
@@ -400,52 +426,52 @@ function MemberProfile({ navigation }) {
 
   const MENU_SECTIONS = [
     {
-      title: 'Account',
+      title: t('profile.sections.account'),
       items: [
         isShopAccount
           ? {
-              label: 'Edit Store Profile',
-              hint: 'Store name, logo and details',
+              label: t('profile.menu.editStore'),
+              hint: t('profile.menu.editStoreHint'),
               icon: 'storefront-outline',
               tint: colors.primary,
               bg: resolveColor('colors.pastelGreen', colors),
               onPress: () => navigation.navigate(editRoute),
             }
           : {
-              label: 'Edit Profile',
-              hint: 'Name, photo and bio',
+              label: t('profile.menu.editProfile'),
+              hint: t('profile.menu.editProfileHint'),
               icon: 'person-outline',
               tint: resolveColor('colors.menuBlue', colors),
               bg: resolveColor('colors.pastelIndigo', colors),
               onPress: () => navigation.navigate(editRoute),
             },
         {
-          label: 'Address & Location',
-          hint: 'Your area and meetup places',
+          label: t('profile.menu.address'),
+          hint: t('profile.menu.addressHint'),
           icon: 'location-outline',
           tint: colors.danger,
           bg: resolveColor('colors.pastelRed', colors),
           onPress: () => navigation.navigate(ROUTES.ADDRESSES),
         },
         {
-          label: 'Payment Methods',
-          hint: 'eSewa, Khalti, bank or cash',
+          label: t('profile.menu.payment'),
+          hint: t('profile.menu.paymentHint'),
           icon: 'card-outline',
           tint: resolveColor('colors.menuPurple', colors),
           bg: resolveColor('colors.iconBackground', colors),
           onPress: () => navigation.navigate(ROUTES.PAYMENT_METHODS),
         },
         {
-          label: 'Plans & post limits',
-          hint: 'Posts left today and seller plans',
+          label: t('profile.menu.plans'),
+          hint: t('profile.menu.plansHint'),
           icon: 'rocket-outline',
           tint: colors.primary,
           bg: resolveColor('colors.pastelGreen', colors),
           onPress: () => navigation.navigate(ROUTES.SUBSCRIPTION),
         },
         {
-          label: 'Plan bills',
-          hint: 'Payment history and receipts',
+          label: t('profile.menu.bills'),
+          hint: t('profile.menu.billsHint'),
           icon: 'receipt-outline',
           tint: resolveColor('colors.menuOrange', colors),
           bg: resolveColor('colors.pastelOrange', colors),
@@ -454,11 +480,11 @@ function MemberProfile({ navigation }) {
       ],
     },
     {
-      title: 'Preferences',
+      title: t('profile.sections.preferences'),
       items: [
         {
-          label: 'Notifications',
-          hint: 'Messages, offers and listing updates',
+          label: t('profile.menu.notifications'),
+          hint: t('profile.menu.notificationsHint'),
           icon: 'notifications-outline',
           tint: resolveColor('colors.menuOrange', colors),
           bg: resolveColor('colors.pastelOrange', colors),
@@ -468,8 +494,8 @@ function MemberProfile({ navigation }) {
         ...(readCallReadiness()
           ? [
               {
-                label: 'Call settings',
-                hint: 'Ring when the app is closed or locked',
+                label: t('profile.menu.callSettings'),
+                hint: t('profile.menu.callSettingsHint'),
                 icon: 'call-outline',
                 tint: colors.success,
                 bg: resolveColor('colors.iconBackground', colors),
@@ -478,8 +504,8 @@ function MemberProfile({ navigation }) {
             ]
           : []),
         {
-          label: 'Settings',
-          hint: 'Theme, privacy and app settings',
+          label: t('profile.menu.settings'),
+          hint: t('profile.menu.settingsHint'),
           icon: 'settings-outline',
           tint: colors.textSecondary,
           bg: resolveColor('colors.iconBackground', colors),
@@ -488,11 +514,11 @@ function MemberProfile({ navigation }) {
       ],
     },
     {
-      title: 'Support',
+      title: t('profile.sections.support'),
       items: [
         {
-          label: 'Help Center',
-          hint: 'FAQs and contact support',
+          label: t('profile.menu.helpCenterMenu'),
+          hint: t('profile.menu.helpCenterMenuHint'),
           icon: 'help-circle-outline',
           tint: resolveColor('colors.menuCyan', colors),
           bg: resolveColor('colors.pastelCyan', colors),
@@ -502,12 +528,12 @@ function MemberProfile({ navigation }) {
     },
   ];
 
-  const headerName = hasShop ? myShop.name : user?.name || 'KinBech User';
+  const headerName = hasShop ? myShop.name : user?.name || t('profile.defaultName');
   const headerImage = hasShop ? myShop.logo || user?.avatarUrl : user?.avatarUrl;
   const headerBio = hasShop ? myShop.tagline : user?.bio;
   const isVerified = hasShop ? myShop.isVerified : user?.verified;
   const contactLine = (
-    hasShop ? [user?.name ? `Owner: ${user.name}` : '', user?.phone] : [user?.phone, user?.location]
+    hasShop ? [user?.name ? t('profile.owner', { name: user.name }) : '', user?.phone] : [user?.phone, user?.location]
   )
     .filter(Boolean)
     .join('  ·  ');
@@ -538,14 +564,14 @@ function MemberProfile({ navigation }) {
           {isShopAccount ? <View style={styles.storeStripe} pointerEvents="none" /> : null}
 
           <View style={styles.headerRow}>
-            <Text style={styles.headerTitle}>{isShopAccount ? 'My Store' : 'My Profile'}</Text>
+            <Text style={styles.headerTitle}>{isShopAccount ? t('profile.myStore') : t('profile.myProfile')}</Text>
             <View style={styles.headerActions}>
               <TesterModeButton style={styles.testerBtn} />
               <Pressable
                 onPress={() => navigation.navigate(ROUTES.NOTIFICATIONS)}
                 hitSlop={8}
                 style={styles.iconBtn}
-                accessibilityLabel="Notifications"
+                accessibilityLabel={t('profile.menu.notifications')}
               >
                 <Icon name="notifications-outline" size={18} color={colors.white} />
                 {unreadCount > 0 ? <View style={[styles.iconDot, { borderColor: look.gradient[1] }]} /> : null}
@@ -554,7 +580,7 @@ function MemberProfile({ navigation }) {
                 onPress={() => navigation.navigate(ROUTES.SETTINGS)}
                 hitSlop={8}
                 style={styles.iconBtn}
-                accessibilityLabel="Settings"
+                accessibilityLabel={t('profile.menu.settings')}
               >
                 <Icon name="settings-outline" size={18} color={colors.white} />
               </Pressable>
@@ -586,7 +612,7 @@ function MemberProfile({ navigation }) {
               <View style={styles.chipRow}>
                 <View style={[styles.typeChip, { backgroundColor: look.accentSoft, borderColor: `${look.accent}88` }]}>
                   <Icon name={look.icon} size={11} color={look.accent} />
-                  <Text style={[styles.typeChipText, { color: look.accent }]}>{look.label}</Text>
+                  <Text style={[styles.typeChipText, { color: look.accent }]}>{t(look.label)}</Text>
                 </View>
                 {level ? (
                   <Pressable
@@ -594,7 +620,7 @@ function MemberProfile({ navigation }) {
                     hitSlop={6}
                     style={({ pressed }) => [styles.levelPill, pressed && styles.pressed]}
                     accessibilityRole="button"
-                    accessibilityLabel={`Seller level: ${level.label}. Tap for details.`}
+                    accessibilityLabel={t('profile.levelA11y', { level: level.label })}
                   >
                     <Icon name={level.icon} size={11} color={colors.white} />
                     <Text style={styles.levelPillText} numberOfLines={1}>{level.label}</Text>
@@ -627,13 +653,13 @@ function MemberProfile({ navigation }) {
               {isVerified ? (
                 <View style={[styles.badge, styles.idBadge]}>
                   <Icon name="shield-checkmark-outline" size={11} color={colors.white} />
-                  <Text style={styles.badgeText}>Verified</Text>
+                  <Text style={styles.badgeText}>{t('profile.verified')}</Text>
                 </View>
               ) : null}
               {joined ? (
                 <View style={[styles.badge, styles.idBadge]}>
                   <Icon name="calendar-outline" size={11} color={colors.white} />
-                  <Text style={styles.badgeText}>Since {joined}</Text>
+                  <Text style={styles.badgeText}>{t('profile.since', { date: joined })}</Text>
                 </View>
               ) : null}
           </View>
@@ -662,7 +688,7 @@ function MemberProfile({ navigation }) {
         <View style={styles.body}>
           {accountStatus ? (
             <View>
-              <SectionTitle title="Account status" tint={sectionTint} styles={styles} />
+              <SectionTitle title={t('profile.accountStatus')} tint={sectionTint} styles={styles} />
               <AccountStatusCard
                 status={accountStatus}
                 user={user}
@@ -680,16 +706,26 @@ function MemberProfile({ navigation }) {
               </View>
               <View style={styles.reviewCopy}>
                 <Text style={styles.reviewTitle}>
-                  {reviewCount === 1 ? '1 listing needs attention' : `${reviewCount} listings need attention`}
+                  {t('profile.needsAttention', { count: reviewCount })}
                 </Text>
-                <Text style={styles.reviewText}>{attentionText}. Tap to see why.</Text>
+                <Text style={styles.reviewText}>{t('profile.tapToSeeWhy', { details: attentionText })}</Text>
               </View>
               <Icon name="chevron-forward" size={16} color={colors.textTertiary} />
             </Pressable>
           ) : null}
 
+          {user?.id ? (
+            <BadgeRow
+              userId={user.id}
+              title={t('badges.myBadges')}
+              emptyHint
+              onSeeAll={() => navigation.navigate(ROUTES.BADGES)}
+              style={styles.badgeRow}
+            />
+          ) : null}
+
           <View>
-            <SectionTitle title="Quick actions" tint={sectionTint} styles={styles} />
+            <SectionTitle title={t('profile.quickActions')} tint={sectionTint} styles={styles} />
             <View style={styles.qaGrid}>
               {QUICK_ACTIONS.map((a) => (
                 <Pressable
@@ -756,12 +792,12 @@ function MemberProfile({ navigation }) {
                   disabled={switching}
                 >
                   <View style={[styles.menuIcon, { backgroundColor: `${colors.primary}1A` }]}>
-                    <Icon name="swap-horizontal" size={15} color={colors.primary} />
+                    <Icon name="swap-horizontal" size={15} color={colors.icon} />
                   </View>
                   <View style={styles.menuCopy}>
-                    <Text style={styles.menuLabel}>Switch to admin panel</Text>
+                    <Text style={styles.menuLabel}>{t('profile.switchAdmin')}</Text>
                     <Text style={styles.menuHint} numberOfLines={1}>
-                      Same Google account · no need to log out
+                      {t('profile.switchAdminHint')}
                     </Text>
                   </View>
                   <View style={styles.menuChevron}>
@@ -782,15 +818,15 @@ function MemberProfile({ navigation }) {
             onPress={() => setShowLogoutModal(true)}
           >
             <Icon name="log-out-outline" size={17} color={colors.danger} />
-            <Text style={styles.logoutText}>Log out</Text>
+            <Text style={styles.logoutText}>{t('profile.logout')}</Text>
           </Pressable>
 
           <View style={styles.footer}>
             <Text style={styles.appName}>KinBech</Text>
             <Text style={styles.appInfo}>
               {Constants.expoConfig?.version
-                ? `Buy and sell nearby · v${Constants.expoConfig.version}`
-                : 'Buy and sell nearby'}
+                ? t('profile.footerVersion', { version: Constants.expoConfig.version })
+                : t('profile.footer')}
             </Text>
           </View>
         </View>
@@ -811,9 +847,9 @@ function MemberProfile({ navigation }) {
           visible={showLevelInfo}
           onClose={() => setShowLevelInfo(false)}
           type={level.tint === 'warning' || level.tint === 'deleteRed' ? 'warning' : 'info'}
-          title={`Seller level: ${level.label}`}
+          title={t('profile.levelTitle', { level: level.label })}
           message={[levelFacts.join(' · '), level.tip].filter(Boolean).join('\n\n')}
-          primaryButton={{ text: 'OK', onPress: () => setShowLevelInfo(false) }}
+          primaryButton={{ text: t('profile.ok'), onPress: () => setShowLevelInfo(false) }}
         />
       ) : null}
     </View>
@@ -1256,6 +1292,7 @@ const createStyles = (colors) => ({
     borderColor: colors.border,
     overflow: 'hidden',
   },
+  badgeRow: { paddingHorizontal: 2 },
   qaGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',

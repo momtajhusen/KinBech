@@ -16,8 +16,11 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import i18n from 'i18next';
+import { useTranslation } from 'react-i18next';
 import EmptyState from '../components/EmptyState';
 import { VoiceSearchToggle, useVoiceSearchBox } from '../components/VoiceHost';
+import { ImageMatchBanner, ImageSearchButton } from '../components/ImageSearch';
 import FilterBottomSheet from '../components/FilterBottomSheet';
 import HighlightText from '../components/HighlightText';
 import ProductCard, { compactCardLayout } from '../components/ProductCard';
@@ -30,6 +33,7 @@ import {
   attachDistanceToCard,
   attachDistanceToSeller,
   cardPrice,
+  conditionLabel,
   formatDistanceLabel,
   formatPrice,
   resolveMediaUrl,
@@ -64,23 +68,24 @@ const SEARCH_PAUSE_MS = 450;
 const MIN_SEARCH_CHARS = 2;
 
 const SCOPES = [
-  { key: 'all', label: 'All' },
-  { key: 'products', label: 'Products' },
-  { key: 'sellers', label: 'Sellers' },
+  { key: 'all', labelKey: 'searchResultsScreen.scope.all' },
+  { key: 'products', labelKey: 'searchResultsScreen.scope.products' },
+  { key: 'sellers', labelKey: 'searchResultsScreen.scope.sellers' },
 ];
 
 const VOICE_SORTS = { 'price-low': 'price-low', 'price-high': 'price-high', nearby: 'distance', newest: 'newest', popular: 'trending' };
 
 const SORT_ORDER = [
-  { key: 'relevance', label: 'Best match', icon: 'sparkles-outline' },
-  { key: 'recommended', label: 'For you', icon: 'heart-outline' },
-  { key: 'distance', label: 'Nearest first', icon: 'navigate-outline' },
-  { key: 'newest', label: 'Newest first', icon: 'time-outline' },
-  { key: 'trending', label: 'Trending', icon: 'flame-outline' },
-  { key: 'price-low', label: 'Price: low to high', icon: 'trending-up-outline' },
-  { key: 'price-high', label: 'Price: high to low', icon: 'trending-down-outline' },
+  { key: 'relevance', labelKey: 'searchResultsScreen.sort.relevance', icon: 'sparkles-outline' },
+  { key: 'recommended', labelKey: 'searchResultsScreen.sort.recommended', icon: 'heart-outline' },
+  { key: 'distance', labelKey: 'searchResultsScreen.sort.distance', icon: 'navigate-outline' },
+  { key: 'newest', labelKey: 'searchResultsScreen.sort.newest', icon: 'time-outline' },
+  { key: 'trending', labelKey: 'searchResultsScreen.sort.trending', icon: 'flame-outline' },
+  { key: 'price-low', labelKey: 'searchResultsScreen.sort.priceLow', icon: 'trending-up-outline' },
+  { key: 'price-high', labelKey: 'searchResultsScreen.sort.priceHigh', icon: 'trending-down-outline' },
 ];
 
+// The selected-sort value FilterBottomSheet expects back; it is matched, not shown.
 const SHEET_SORT_LABELS = {
   distance: 'Nearest First',
   relevance: 'Most Relevant',
@@ -99,13 +104,14 @@ function cleanPrice(value, fallback) {
 
 function priceLabel(min, max) {
   if (min != null && max != null) return `${formatPrice(min)} – ${formatPrice(max, { approx: false })}`;
-  if (min != null) return `From ${formatPrice(min)}`;
-  return `Up to ${formatPrice(max)}`;
+  if (min != null) return i18n.t('searchResultsScreen.priceFrom', { price: formatPrice(min) });
+  return i18n.t('searchResultsScreen.priceUpTo', { price: formatPrice(max) });
 }
 
 export default function SearchResultsScreen({ navigation, route }) {
   const lazyScroll = useLazyScroll();
   useDisplayCurrency();
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -163,6 +169,11 @@ export default function SearchResultsScreen({ navigation, route }) {
   const [userCoords, setUserCoords] = useState({ lat: null, lng: null });
   userCoordsRef.current = userCoords;
   const [voiceAlt, setVoiceAlt] = useState(null);
+  // Photo search results replace the list until the search, filters or sort change.
+  const [imageSearch, setImageSearch] = useState(null);
+  const imageOpenRef = useRef(null);
+  const imageActiveRef = useRef(false);
+  imageActiveRef.current = Boolean(imageSearch);
   const [hasLocationPerm, setHasLocationPerm] = useState(true);
 
   const categoryActive = Boolean(filters.category && filters.category !== 'All' && filters.category !== 'More');
@@ -172,7 +183,7 @@ export default function SearchResultsScreen({ navigation, route }) {
   const activeFilterCount = [categoryActive, conditionActive, distanceActive, priceActive].filter(Boolean).length;
 
   const trimmedText = searchText.trim();
-  const hasContext = Boolean(query) || activeFilterCount > 0 || browseAll;
+  const hasContext = Boolean(query) || activeFilterCount > 0 || browseAll || Boolean(imageSearch);
   const showDiscovery = !trimmedText && (!hasContext || inputFocused);
   const showResults = !showDiscovery;
 
@@ -326,14 +337,23 @@ export default function SearchResultsScreen({ navigation, route }) {
   }, [queryParams]);
 
   const { refreshing, onRefresh } = usePullRefresh(() =>
-    loadResults({ silent: true, pageToLoad: 1, append: false })
+    imageActiveRef.current ? Promise.resolve() : loadResults({ silent: true, pageToLoad: 1, append: false })
   );
 
   const searchKey = JSON.stringify(queryParams);
   loadResultsRef.current = loadResults;
   hasListingsRef.current = listings.length > 0;
 
+  const imageKey = imageSearch ? imageSearch.key : undefined;
   useEffect(() => {
+    if (imageSearch) {
+      if (imageSearch.key == null) {
+        setImageSearch((prev) => (prev ? { ...prev, key: searchKey } : prev));
+        return undefined;
+      }
+      if (imageSearch.key === searchKey) return undefined;
+      setImageSearch(null);
+    }
     if (!hasContext) {
       searchAbortRef.current?.abort();
       listingsFpRef.current = '';
@@ -363,7 +383,8 @@ export default function SearchResultsScreen({ navigation, route }) {
       append: false,
     });
     return undefined;
-  }, [searchKey, hasContext]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchKey, hasContext, imageKey]);
 
   const loadMore = useCallback(() => {
     if (loading || loadingMore || !hasMore || scope === 'sellers') return;
@@ -392,7 +413,7 @@ export default function SearchResultsScreen({ navigation, route }) {
   const showProducts = scope !== 'sellers';
   const showSellers = Boolean(query) && scope !== 'products';
   const visibleCount = (showProducts ? totalResults : 0) + (showSellers ? placedSellers.length : 0);
-  const sortLabel = SORT_ORDER.find((s) => s.key === sortKey)?.label || 'Best match';
+  const sortLabel = t(SORT_ORDER.find((s) => s.key === sortKey)?.labelKey || SORT_ORDER[0].labelKey);
 
   const submitSearch = useCallback((text, { category } = {}) => {
     const clean = String(text ?? '').replace(/\s+/g, ' ').trim();
@@ -406,6 +427,39 @@ export default function SearchResultsScreen({ navigation, route }) {
     Keyboard.dismiss();
     inputRef.current?.blur();
   }, []);
+
+  const applyImageResult = useCallback((result, uri) => {
+    Keyboard.dismiss();
+    inputRef.current?.blur();
+    searchAbortRef.current?.abort();
+    setSearchText('');
+    setQuery('');
+    setVoiceAlt(null);
+    setFilters({ category: undefined, condition: undefined, priceMin: null, priceMax: null, radiusKm: null });
+    setScope('all');
+    const next = result?.listings || [];
+    listingsFpRef.current = catalogFingerprint(next);
+    setListings(next);
+    setSellers([]);
+    setTotalResults(next.length);
+    setHasMore(false);
+    setMatchMode('all');
+    setLoading(false);
+    setSearching(false);
+    setImageSearch({ result, uri, key: null });
+  }, []);
+
+  const imageSearchText = (text, match) => {
+    setImageSearch(null);
+    const alts = match ? [...(match.terms || [])].filter((term) => term !== text) : [];
+    setVoiceAlt(alts.length ? { q: text, alt: alts.join(',') } : null);
+    submitSearch(text);
+  };
+
+  const imageBrowseCategory = (category) => {
+    setImageSearch(null);
+    submitSearch('', { category });
+  };
 
   const typeSearch = (text) => {
     voiceTypingRef.current = false;
@@ -558,7 +612,7 @@ export default function SearchResultsScreen({ navigation, route }) {
             ) : <View />}
             <View style={styles.bannerPill}>
               <Icon name={isShop ? 'storefront' : 'person'} size={10} color={colors.white} />
-              <Text style={styles.bannerPillText}>{isShop ? 'STORE' : 'SELLER'}</Text>
+              <Text style={styles.bannerPillText}>{isShop ? t('item.store') : t('searchResultsScreen.sellerBadge')}</Text>
             </View>
           </View>
         </View>
@@ -609,12 +663,12 @@ export default function SearchResultsScreen({ navigation, route }) {
             <View style={styles.statPill}>
               <Icon name="star" size={12} color={colors.warning} />
               <Text style={styles.statText}>
-                {rating > 0 ? `${rating.toFixed(1)}${reviews ? ` (${reviews})` : ''}` : 'New'}
+                {rating > 0 ? `${rating.toFixed(1)}${reviews ? ` (${reviews})` : ''}` : t('common.new')}
               </Text>
             </View>
             <View style={styles.statPill}>
               <Icon name="cube-outline" size={12} color={accent} />
-              <Text style={styles.statText}>{seller.listingCount || 0} items</Text>
+              <Text style={styles.statText}>{t('home.itemCount', { count: Number(seller.listingCount) || 0 })}</Text>
             </View>
             {seller.verificationLabel ? (
               <View style={styles.statPill}>
@@ -641,7 +695,7 @@ export default function SearchResultsScreen({ navigation, route }) {
 
           <View style={[styles.visitBtn, { backgroundColor: `${accent}14`, borderColor: `${accent}40` }]}>
             <Text style={[styles.visitText, { color: accent }]}>
-              {isShop ? 'Visit store' : 'View profile'}
+              {isShop ? t('searchResultsScreen.visitStore') : t('item.viewProfile')}
             </Text>
             <Icon name="arrow-forward" size={15} color={accent} />
           </View>
@@ -681,8 +735,8 @@ export default function SearchResultsScreen({ navigation, route }) {
         <View style={styles.productBody}>
           {bestMatch ? (
             <View style={styles.bestTag}>
-              <Icon name="sparkles" size={10} color={colors.primary} />
-              <Text style={styles.bestTagText}>Best match</Text>
+              <Icon name="sparkles" size={10} color={colors.icon} />
+              <Text style={styles.bestTagText}>{t('searchResultsScreen.sort.relevance')}</Text>
             </View>
           ) : null}
           <HighlightText
@@ -784,9 +838,9 @@ export default function SearchResultsScreen({ navigation, route }) {
       {recent.length > 0 ? (
         <View style={styles.block}>
           <View style={styles.blockHeader}>
-            <Text style={styles.blockTitle}>Recent searches</Text>
+            <Text style={styles.blockTitle}>{t('searchResultsScreen.recentSearches')}</Text>
             <Pressable hitSlop={8} onPress={() => setRecent(clearRecentSearches())}>
-              <Text style={styles.blockAction}>Clear all</Text>
+              <Text style={styles.blockAction}>{t('searchResultsScreen.clearAll')}</Text>
             </Pressable>
           </View>
           <View style={styles.recentWrap}>
@@ -806,7 +860,7 @@ export default function SearchResultsScreen({ navigation, route }) {
       {productCategories.length > 0 ? (
         <View style={styles.block}>
           <View style={styles.blockHeader}>
-            <Text style={styles.blockTitle}>Browse categories</Text>
+            <Text style={styles.blockTitle}>{t('searchResultsScreen.browseCategories')}</Text>
           </View>
           <View style={styles.categoryGrid}>
             {productCategories.slice(0, 8).map((cat) => {
@@ -837,7 +891,7 @@ export default function SearchResultsScreen({ navigation, route }) {
           <View style={styles.blockHeader}>
             <View style={styles.blockTitleRow}>
               <Icon name="flame" size={16} color={colors.favorite} />
-              <Text style={styles.blockTitle}>Trending near you</Text>
+              <Text style={styles.blockTitle}>{t('home.trendingTitle')}</Text>
             </View>
           </View>
           <View style={styles.trendList}>
@@ -870,8 +924,8 @@ export default function SearchResultsScreen({ navigation, route }) {
         <EmptyState
           compact
           icon="search-outline"
-          title="Find anything near you"
-          body="Search by product name, brand, store or seller."
+          title={t('searchResultsScreen.discoverTitle')}
+          body={t('searchResultsScreen.discoverBody')}
         />
       ) : null}
     </ScrollView>
@@ -882,16 +936,16 @@ export default function SearchResultsScreen({ navigation, route }) {
       <EmptyState
         compact
         icon="search-outline"
-        title={query ? `No results for “${query}”` : 'Nothing here yet'}
+        title={query ? t('exploreScreen.noResultsTitle', { query }) : t('searchResultsScreen.nothingYet')}
         body={activeFilterCount
-          ? 'Try removing some filters or searching with fewer words.'
-          : 'Check the spelling, or try a more general word like “phone” or “chair”.'}
-        buttonLabel={activeFilterCount ? 'Clear filters' : undefined}
+          ? t('searchResultsScreen.emptyFiltered')
+          : t('searchResultsScreen.emptyHint')}
+        buttonLabel={activeFilterCount ? t('exploreScreen.clearFilters') : undefined}
         onButtonPress={activeFilterCount ? clearAllFilters : undefined}
       />
       {productCategories.length > 0 ? (
         <View style={styles.emptyCats}>
-          <Text style={styles.emptyCatsTitle}>Or browse a category</Text>
+          <Text style={styles.emptyCatsTitle}>{t('searchResultsScreen.orBrowse')}</Text>
           <View style={styles.recentWrap}>
             {productCategories.slice(0, 6).map((cat) => (
               <Pressable
@@ -911,11 +965,15 @@ export default function SearchResultsScreen({ navigation, route }) {
 
   const renderResults = () => {
     const sellerList = scope === 'sellers' ? placedSellers : placedSellers.slice(0, SELLER_PREVIEW);
-    const titleText = query
+    const imageProduct = imageSearch?.result?.match?.product || '';
+    const titleText = imageSearch
+      ? imageProduct ? imageProduct.charAt(0).toUpperCase() + imageProduct.slice(1) : t('imageSearch.title')
+      : query
       ? `“${query}”`
-      : categoryActive ? filters.category : presetTitle || 'All items';
-    const metaParts = [`${totalResults} product${totalResults === 1 ? '' : 's'}`];
-    if (query) metaParts.push(`${placedSellers.length} store${placedSellers.length === 1 ? '' : 's'} & sellers`);
+      : categoryActive ? filters.category : presetTitle || t('searchResultsScreen.allItems');
+    const metaParts = [t('searchResultsScreen.productCount', { count: totalResults })];
+    if (imageSearch) metaParts.push(t('imageSearch.fromPhoto'));
+    else if (query) metaParts.push(t('searchResultsScreen.storeCount', { count: placedSellers.length }));
     else if (presetTitle && presetSubtitle) metaParts.push(presetSubtitle);
 
     return (
@@ -925,13 +983,15 @@ export default function SearchResultsScreen({ navigation, route }) {
             <View style={styles.flex}>
               <Text style={styles.resultsTitle} numberOfLines={1}>{titleText}</Text>
               <Text style={styles.resultsMeta} numberOfLines={1}>
-                {loading ? 'Searching…' : metaParts.join(' · ')}
+                {loading ? t('searchResultsScreen.searching') : metaParts.join(' · ')}
               </Text>
             </View>
-            <Pressable style={styles.sortPill} onPress={() => setSortOpen(true)}>
-              <Icon name="swap-vertical" size={14} color={colors.text} />
-              <Text style={styles.sortPillText} numberOfLines={1}>{sortLabel}</Text>
-            </Pressable>
+            {imageSearch ? null : (
+              <Pressable style={styles.sortPill} onPress={() => setSortOpen(true)}>
+                <Icon name="swap-vertical" size={14} color={colors.text} />
+                <Text style={styles.sortPillText} numberOfLines={1}>{sortLabel}</Text>
+              </Pressable>
+            )}
             <Pressable
               style={styles.layoutBtn}
               onPress={() => {
@@ -964,7 +1024,7 @@ export default function SearchResultsScreen({ navigation, route }) {
                     onPress={() => setScope(item.key)}
                   >
                     <Text style={[styles.scopeText, active && styles.scopeTextActive]} numberOfLines={1}>
-                      {item.label}
+                      {t(item.labelKey)}
                     </Text>
                     <View style={[styles.scopeBadge, active && styles.scopeBadgeActive]}>
                       <Text style={[styles.scopeCount, active && styles.scopeCountActive]}>{count}</Text>
@@ -981,13 +1041,13 @@ export default function SearchResultsScreen({ navigation, route }) {
             contentContainerStyle={styles.chipsRow}
             keyboardShouldPersistTaps="handled"
           >
-            {renderFilterChip('distance', distanceActive, 'navigate-outline', distanceActive ? `${filters.radiusKm} km` : 'Distance')}
-            {renderFilterChip('category', categoryActive, 'grid-outline', categoryActive ? filters.category : 'Category')}
-            {renderFilterChip('condition', conditionActive, 'shield-checkmark-outline', conditionActive ? filters.condition : 'Condition')}
-            {renderFilterChip('price', priceActive, 'pricetag-outline', priceActive ? priceLabel(filters.priceMin, filters.priceMax) : 'Price')}
+            {renderFilterChip('distance', distanceActive, 'navigate-outline', distanceActive ? `${filters.radiusKm} km` : t('searchResultsScreen.chip.distance'))}
+            {renderFilterChip('category', categoryActive, 'grid-outline', categoryActive ? filters.category : t('searchResultsScreen.chip.category'))}
+            {renderFilterChip('condition', conditionActive, 'shield-checkmark-outline', conditionActive ? conditionLabel(filters.condition) : t('searchResultsScreen.chip.condition'))}
+            {renderFilterChip('price', priceActive, 'pricetag-outline', priceActive ? priceLabel(filters.priceMin, filters.priceMax) : t('searchResultsScreen.chip.price'))}
             {activeFilterCount > 1 ? (
               <Pressable style={styles.clearChip} onPress={clearAllFilters}>
-                <Text style={styles.clearChipText}>Clear all</Text>
+                <Text style={styles.clearChipText}>{t('searchResultsScreen.clearAll')}</Text>
               </Pressable>
             ) : null}
           </ScrollView>
@@ -1011,30 +1071,46 @@ export default function SearchResultsScreen({ navigation, route }) {
         >
           {!hasLocationPerm ? (
             <View style={styles.notice}>
-              <Icon name="location-outline" size={15} color={colors.primary} />
-              <Text style={styles.noticeText}>Turn on location to see the nearest items first.</Text>
+              <Icon name="location-outline" size={15} color={colors.icon} />
+              <Text style={styles.noticeText}>{t('searchResultsScreen.locationNotice')}</Text>
             </View>
+          ) : null}
+
+          {imageSearch ? (
+            <ImageMatchBanner
+              result={imageSearch.result}
+              photoUri={imageSearch.uri}
+              categories={productCategories}
+              onSearchText={imageSearchText}
+              onBrowseCategory={imageBrowseCategory}
+              onRetry={() => imageOpenRef.current?.()}
+              onTypeInstead={() => {
+                setImageSearch(null);
+                inputRef.current?.focus();
+              }}
+              onClose={() => setImageSearch(null)}
+            />
           ) : null}
 
           {!loading && matchMode === 'partial' && totalResults > 0 ? (
             <View style={[styles.notice, styles.noticeWarn]}>
               <Icon name="information-circle-outline" size={15} color={colors.warning} />
               <Text style={styles.noticeText}>
-                No exact match for “{query}”. Showing close matches.
+                {t('searchResultsScreen.partialMatch', { query })}
               </Text>
             </View>
           ) : null}
 
-          {loading || (trimmedText.length >= MIN_SEARCH_CHARS && trimmedText !== query) ? renderLoading() : visibleCount === 0 ? renderEmptyResults() : (
+          {loading || (trimmedText.length >= MIN_SEARCH_CHARS && trimmedText !== query) ? renderLoading() : visibleCount === 0 ? (imageSearch ? null : renderEmptyResults()) : (
             <>
               {showSellers && sellerList.length > 0 ? (
                 <View style={styles.resultBlock}>
                   {scope === 'all' ? (
                     <View style={styles.blockHeader}>
-                      <Text style={styles.blockTitle}>Stores & sellers</Text>
+                      <Text style={styles.blockTitle}>{t('searchResultsScreen.storesAndSellers')}</Text>
                       {placedSellers.length > SELLER_PREVIEW ? (
                         <Pressable hitSlop={8} onPress={() => setScope('sellers')}>
-                          <Text style={styles.blockAction}>See all {placedSellers.length}</Text>
+                          <Text style={styles.blockAction}>{t('searchResultsScreen.seeAllCount', { count: placedSellers.length })}</Text>
                         </Pressable>
                       ) : null}
                     </View>
@@ -1060,7 +1136,7 @@ export default function SearchResultsScreen({ navigation, route }) {
                 <View style={styles.resultBlock}>
                   {scope === 'all' && showSellers && sellerList.length > 0 ? (
                     <View style={styles.blockHeader}>
-                      <Text style={styles.blockTitle}>Products</Text>
+                      <Text style={styles.blockTitle}>{t('searchResultsScreen.scope.products')}</Text>
                     </View>
                   ) : null}
                   {renderProducts()}
@@ -1073,8 +1149,8 @@ export default function SearchResultsScreen({ navigation, route }) {
                 </View>
               ) : showProducts && hasMore ? (
                 <Pressable style={styles.loadMoreBtn} onPress={loadMore}>
-                  <Text style={styles.loadMoreText}>Show more results</Text>
-                  <Icon name="chevron-down" size={16} color={colors.primary} />
+                  <Text style={styles.loadMoreText}>{t('searchResultsScreen.showMore')}</Text>
+                  <Icon name="chevron-down" size={16} color={colors.icon} />
                 </Pressable>
               ) : null}
             </>
@@ -1108,7 +1184,7 @@ export default function SearchResultsScreen({ navigation, route }) {
               onFocus={() => setInputFocused(true)}
               onBlur={handleBlur}
               style={styles.searchInput}
-              placeholder="Search anything"
+              placeholder={t('searchResultsScreen.searchPlaceholder')}
               placeholderTextColor={colors.textTertiary}
               numberOfLines={1}
               returnKeyType="search"
@@ -1132,11 +1208,12 @@ export default function SearchResultsScreen({ navigation, route }) {
                 <Icon name="close-circle" size={18} color={colors.textMuted} />
               </Pressable>
             ) : null}
+            <ImageSearchButton size={30} coords={userCoords} openRef={imageOpenRef} onResult={applyImageResult} />
             <VoiceSearchToggle size={30} />
           </View>
 
           <Pressable style={styles.filterIconBtn} onPress={() => setFiltersOpen(true)}>
-            <Icon name="options-outline" size={20} color={colors.primary} />
+            <Icon name="options-outline" size={20} color={colors.icon} />
             {activeFilterCount > 0 ? (
               <View style={styles.filterBadge}>
                 <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
@@ -1173,7 +1250,7 @@ export default function SearchResultsScreen({ navigation, route }) {
         <Pressable style={styles.sheetOverlay} onPress={() => setSortOpen(false)}>
           <Pressable style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]} onPress={() => {}}>
             <View style={styles.sheetHandle} />
-            <Text style={styles.sheetTitle}>Sort results by</Text>
+            <Text style={styles.sheetTitle}>{t('searchResultsScreen.sortTitle')}</Text>
             {SORT_ORDER.map((option) => {
               const active = option.key === sortKey;
               return (
@@ -1190,9 +1267,9 @@ export default function SearchResultsScreen({ navigation, route }) {
                     <Icon name={option.icon} size={16} color={active ? colors.onPrimary : colors.textSecondary} />
                   </View>
                   <Text style={[styles.sortOptionText, active && styles.sortOptionTextActive]}>
-                    {option.label}
+                    {t(option.labelKey)}
                   </Text>
-                  {active ? <Icon name="checkmark-circle" size={20} color={colors.primary} /> : null}
+                  {active ? <Icon name="checkmark-circle" size={20} color={colors.icon} /> : null}
                 </Pressable>
               );
             })}

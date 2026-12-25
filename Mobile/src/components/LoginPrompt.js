@@ -3,6 +3,7 @@ import { Animated, Easing, Modal, Pressable, StyleSheet, Text, View } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StackActions } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
 import GoogleButton from './GoogleButton';
 import { navigationRef } from '../navigation/navigationRef';
@@ -13,68 +14,73 @@ import { useTheme, useThemedStyles } from '../theme';
 const REASONS = {
   chat: {
     icon: 'chatbubble-ellipses',
-    title: 'Log in to chat',
-    message: 'Message the seller, ask questions and plan a safe meetup.',
+    title: 'loginPrompt.reasons.chat.title',
+    message: 'loginPrompt.reasons.chat.message',
   },
   call: {
     icon: 'call',
-    title: 'Log in to call',
-    message: 'Calls go through KinBech, so your number stays private.',
+    title: 'loginPrompt.reasons.call.title',
+    message: 'loginPrompt.reasons.call.message',
   },
   sell: {
     icon: 'add-circle',
-    title: 'Log in to sell',
-    message: 'Post your item in a minute and reach buyers near you.',
+    title: 'loginPrompt.reasons.sell.title',
+    message: 'loginPrompt.reasons.sell.message',
   },
   save: {
     icon: 'heart',
-    title: 'Log in to save items',
-    message: 'Keep the items you like and find them again anytime.',
+    title: 'loginPrompt.reasons.save.title',
+    message: 'loginPrompt.reasons.save.message',
   },
   chats: {
     icon: 'chatbubbles',
-    title: 'Log in to see your chats',
-    message: 'All your conversations with buyers and sellers live here.',
+    title: 'loginPrompt.reasons.chats.title',
+    message: 'loginPrompt.reasons.chats.message',
   },
   notifications: {
     icon: 'notifications',
-    title: 'Log in for notifications',
-    message: 'Get updates on messages, offers and your listings.',
+    title: 'loginPrompt.reasons.notifications.title',
+    message: 'loginPrompt.reasons.notifications.message',
   },
   report: {
     icon: 'flag',
-    title: 'Log in to report',
-    message: 'Reports are linked to an account so our team can follow up.',
+    title: 'loginPrompt.reasons.report.title',
+    message: 'loginPrompt.reasons.report.message',
   },
   review: {
     icon: 'star',
-    title: 'Log in to leave a review',
-    message: 'Reviews from real buyers help everyone trade safely.',
+    title: 'loginPrompt.reasons.review.title',
+    message: 'loginPrompt.reasons.review.message',
   },
   pin: {
     icon: 'bookmark',
-    title: 'Log in to pin stores',
-    message: 'Pinned stores show first on your home screen.',
+    title: 'loginPrompt.reasons.pin.title',
+    message: 'loginPrompt.reasons.pin.message',
   },
   map: {
     icon: 'map',
-    title: 'Log in to view location',
-    message: 'See where the item is and plan a safe meetup nearby.',
+    title: 'loginPrompt.reasons.map.title',
+    message: 'loginPrompt.reasons.map.message',
+  },
+  photoSearch: {
+    icon: 'camera',
+    title: 'loginPrompt.reasons.photoSearch.title',
+    message: 'loginPrompt.reasons.photoSearch.message',
   },
   voice: {
     icon: 'mic',
-    title: 'Log in to search by voice',
-    message: 'Say what you want and see matching items near you.',
+    title: 'loginPrompt.reasons.voice.title',
+    message: 'loginPrompt.reasons.voice.message',
   },
   support: {
     icon: 'help-buoy',
-    title: 'Log in to contact support',
-    message: 'We reply inside the app, so you can follow your request.',
+    title: 'loginPrompt.reasons.support.title',
+    message: 'loginPrompt.reasons.support.message',
   },
   default: {
     icon: 'person-circle',
-    title: 'Log in to continue',
-    message: 'Pick your Google account. It takes just a tap.',
+    title: 'loginPrompt.reasons.default.title',
+    message: 'loginPrompt.reasons.default.message',
   },
 };
 
@@ -191,6 +197,7 @@ export function LoginPromptHost() {
 }
 
 function LoginPromptSheet({ visible, copy, loading, error, onClose, onGoogle }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -225,7 +232,7 @@ function LoginPromptSheet({ visible, copy, loading, error, onClose, onGoogle }) 
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t('loginPrompt.close')} />
         <Animated.View
           style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 12) + 14, transform: [{ translateY }] }]}
         >
@@ -235,7 +242,7 @@ function LoginPromptSheet({ visible, copy, loading, error, onClose, onGoogle }) 
             pointerEvents="none"
           />
           <View style={styles.handle} />
-          <Pressable style={styles.closeBtn} onPress={onClose} hitSlop={12} accessibilityLabel="Close">
+          <Pressable style={styles.closeBtn} onPress={onClose} hitSlop={12} accessibilityLabel={t('loginPrompt.close')}>
             <Icon name="close" size={20} color={colors.textSecondary} />
           </Pressable>
 
@@ -259,8 +266,8 @@ function LoginPromptSheet({ visible, copy, loading, error, onClose, onGoogle }) 
             </Animated.View>
           </View>
 
-          <Text style={styles.title}>{copy.title}</Text>
-          <Text style={styles.message}>{copy.message}</Text>
+          <Text style={styles.title}>{t(copy.title)}</Text>
+          <Text style={styles.message}>{t(copy.message)}</Text>
 
           <GoogleButton onPress={onGoogle} loading={loading} style={styles.cta} />
           {error ? (
@@ -274,12 +281,12 @@ function LoginPromptSheet({ visible, copy, loading, error, onClose, onGoogle }) 
             onPress={onClose}
             disabled={loading}
           >
-            <Text style={styles.laterText}>Not now</Text>
+            <Text style={styles.laterText}>{t('loginPrompt.notNow')}</Text>
           </Pressable>
 
           <View style={styles.note}>
             <Icon name="shield-checkmark" size={12} color={colors.textMuted} />
-            <Text style={styles.noteText}>We never post to your Google account.</Text>
+            <Text style={styles.noteText}>{t('loginPrompt.neverPost')}</Text>
           </View>
         </Animated.View>
       </View>

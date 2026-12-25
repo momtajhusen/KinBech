@@ -1,5 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '../theme';
 
 export function GoogleLogo({ size = 22 }) {
@@ -26,7 +27,9 @@ export function GoogleLogo({ size = 22 }) {
 }
 
 /** Google-branded sign-in button: light surface in light mode, near-black in dark mode. */
-export default function GoogleButton({ onPress, loading = false, title = 'Continue with Google', style }) {
+export default function GoogleButton({ onPress, loading = false, title: titleProp, style }) {
+  const { t } = useTranslation();
+  const title = titleProp ?? t('googleButton.continue');
   const { isDark } = useTheme();
   const palette = isDark
     ? { bg: '#131314', border: '#8E918F', text: '#E3E3E3' }
@@ -49,7 +52,7 @@ export default function GoogleButton({ onPress, loading = false, title = 'Contin
       <View style={styles.logoSlot}>
         {loading ? <ActivityIndicator size="small" color={palette.text} /> : <GoogleLogo size={22} />}
       </View>
-      <Text style={[styles.title, { color: palette.text }]}>{loading ? 'Signing in…' : title}</Text>
+      <Text style={[styles.title, { color: palette.text }]}>{loading ? t('googleButton.signingIn') : title}</Text>
       <View style={styles.logoSlot} />
     </Pressable>
   );

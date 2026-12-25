@@ -2,6 +2,7 @@ import Icon from '../components/Icon';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import { LEGAL_COMPANY, LEGAL_LAST_UPDATED, LEGAL_LINKS } from '../content/legalContent';
 import { ROUTES } from '../navigation/helpers';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
@@ -58,6 +59,7 @@ const createStyles = (colors) => ({
 });
 
 export default function LegalHubScreen({ navigation }) {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -74,7 +76,7 @@ export default function LegalHubScreen({ navigation }) {
         <Pressable onPress={() => navigation.goBack()} hitSlop={12} style={styles.back}>
           <Icon name="chevron-back" size={26} color={colors.onGradient} />
         </Pressable>
-        <Text style={styles.headerTitle}>Legal & Policies</Text>
+        <Text style={styles.headerTitle}>{t('legalHub.title')}</Text>
         <View style={styles.back} />
       </LinearGradient>
 
@@ -83,10 +85,8 @@ export default function LegalHubScreen({ navigation }) {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.intro}>
-          <Text style={styles.introTitle}>Play Store & user transparency</Text>
-          <Text style={styles.introBody}>
-            These documents explain how KinBech uses your data, which device permissions we request, community rules, and how to delete your account — as required for Google Play and your privacy rights.
-          </Text>
+          <Text style={styles.introTitle}>{t('legalHub.introTitle')}</Text>
+          <Text style={styles.introBody}>{t('legalHub.introBody')}</Text>
         </View>
 
         <View style={styles.card}>
@@ -97,13 +97,13 @@ export default function LegalHubScreen({ navigation }) {
               onPress={() => navigation.navigate(ROUTES.LEGAL_DOCUMENT, { doc: item.key })}
             >
               <View style={styles.iconCircle}>
-                <Icon name={item.icon} size={20} color={colors.primary} />
+                <Icon name={item.icon} size={20} color={colors.icon} />
               </View>
               <View style={styles.rowText}>
-                <Text style={styles.rowLabel}>{item.label}</Text>
-                <Text style={styles.rowSubtitle}>{item.subtitle}</Text>
+                <Text style={styles.rowLabel}>{t(`legalHub.links.${item.key}.label`, { defaultValue: item.label })}</Text>
+                <Text style={styles.rowSubtitle}>{t(`legalHub.links.${item.key}.subtitle`, { defaultValue: item.subtitle })}</Text>
               </View>
-              <Icon name="chevron-forward" size={20} color={colors.primary} />
+              <Icon name="chevron-forward" size={20} color={colors.icon} />
             </Pressable>
           ))}
         </View>
@@ -111,7 +111,7 @@ export default function LegalHubScreen({ navigation }) {
         <Text style={styles.meta}>
           {LEGAL_COMPANY.name}{'\n'}
           {LEGAL_COMPANY.address}{'\n'}
-          Last updated: {LEGAL_LAST_UPDATED}{'\n'}
+          {t('legalHub.lastUpdated', { date: LEGAL_LAST_UPDATED })}{'\n'}
           {LEGAL_COMPANY.supportEmail}
         </Text>
       </ScrollView>

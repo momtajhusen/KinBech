@@ -1,3 +1,5 @@
+import i18n from 'i18next';
+
 const ADMIN_ROLES = ['super_admin', 'admin', 'moderator', 'support'];
 
 export const ADMIN_ROUTES = new Set([
@@ -75,12 +77,12 @@ export function timeAgo(value) {
   const ms = Date.now() - new Date(value).getTime();
   if (!Number.isFinite(ms)) return '';
   const min = Math.floor(ms / 60000);
-  if (min < 1) return 'just now';
-  if (min < 60) return `${min}m ago`;
+  if (min < 1) return i18n.t('adminTime.justNow');
+  if (min < 60) return i18n.t('adminTime.minAgo', { count: min });
   const hours = Math.floor(min / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return i18n.t('adminTime.hrAgo', { count: hours });
   const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}d ago`;
+  if (days < 30) return i18n.t('adminTime.dayAgo', { count: days });
   return new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
@@ -89,9 +91,9 @@ export function waitingFor(value) {
   if (!value) return '';
   const min = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60000));
   if (!Number.isFinite(min)) return '';
-  if (min < 60) return `${min}m`;
-  if (min < 1440) return `${Math.floor(min / 60)}h`;
-  return `${Math.floor(min / 1440)}d`;
+  if (min < 60) return i18n.t('adminTime.min', { count: min });
+  if (min < 1440) return i18n.t('adminTime.hr', { count: Math.floor(min / 60) });
+  return i18n.t('adminTime.day', { count: Math.floor(min / 1440) });
 }
 
 export function titleCase(value) {

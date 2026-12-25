@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../components/Icon';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTranslation } from 'react-i18next';
 import * as Location from 'expo-location';
 import {
   ActivityIndicator,
@@ -30,7 +31,8 @@ import {
 import { getHomePlace, loadHomeListingsCache } from '../utils/homeListingsCache';
 import { formatCityDistrict } from '../utils/locations';
 import { coordinatesForPlace, resolveMediaUrl } from '../utils/listing';
-import { AlertModal, showErrorAlert, showImageSafetyAlert } from '../components/AlertModal';
+import { AlertModal, showErrorAlert, showImageSafetyAlert, showSuccessAlert } from '../components/AlertModal';
+import ScheduleListingPicker, { formatScheduleTime, isFutureSchedule } from '../components/ScheduleListingPicker';
 import ListingLiveModal from '../components/ListingLiveModal';
 import PublishConfirmModal from '../components/PublishConfirmModal';
 import AiItemCheckModal from '../components/AiItemCheckModal';
@@ -160,6 +162,7 @@ function pinFromPlace(place) {
 
 /** Pass `editListing` (a loaded listing) to reuse this form for editing. */
 export default function IndividualPostListingScreen({ navigation, editListing = null }) {
+  const { t } = useTranslation();
   const listingId = editListing?.id || editListing?._id || null;
   const isEdit = Boolean(listingId);
   const { colors } = useTheme();
@@ -212,6 +215,10 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
   const [negotiable, setNegotiable] = useState(true);
   const [meetup, setMeetup] = useState(editListing?.meetupOption || 'Public place');
   const [markSold, setMarkSold] = useState(editListing?.status === 'sold');
+  const canSchedule = !isEdit || editListing?.status === 'scheduled';
+  const [scheduleAt, setScheduleAt] = useState(() =>
+    editListing?.status === 'scheduled' && editListing.scheduledAt ? new Date(editListing.scheduledAt) : null
+  );
   const { quota, blocked: quotaBlocked, reload: reloadQuota, setQuota, minPrice } = usePostQuota('individual', { enabled: !isEdit });
   const [limitModal, setLimitModal] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -244,8 +251,8 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
         if (!silent) {
           setAlertConfig(
             showErrorAlert({
-              title: 'Location permission',
-              message: 'Allow location access to auto-fill your city.',
+              title: t('postListing.locationPermissionTitle'),
+              message: t('postListing.locationPermissionBody'),
               onConfirm: () => setAlertConfig(null),
             })
           );
@@ -261,8 +268,8 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
         if (!silent) {
           setAlertConfig(
             showErrorAlert({
-              title: 'Could not determine location',
-              message: 'Please enter location manually.',
+              title: t('postListing.locationUnknownTitle'),
+              message: t('postListing.locationManual'),
               onConfirm: () => setAlertConfig(null),
             })
           );
@@ -278,8 +285,8 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
         if (!silent) {
           setAlertConfig(
             showErrorAlert({
-              title: 'Could not determine location',
-              message: 'Please enter location manually.',
+              title: t('postListing.locationUnknownTitle'),
+              message: t('postListing.locationManual'),
               onConfirm: () => setAlertConfig(null),
             })
           );
@@ -292,8 +299,8 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
       if (!silent) {
         setAlertConfig(
           showErrorAlert({
-            title: 'Location error',
-            message: 'Could not fetch location. Please enter manually.',
+            title: t('postListing.locationErrorTitle'),
+            message: t('postListing.locationErrorBody'),
             onConfirm: () => setAlertConfig(null),
           })
         );
@@ -368,7 +375,7 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
   const requireCover = () => {
     if (mainPhoto) return true;
     Keyboard.dismiss();
-    setFieldErrors((current) => ({ ...current, photo: 'Add a cover photo first' }));
+    setFieldErrors((current) => ({ ...current, photo: t('postListing.coverFirst') }));
     revealField(photoAnchorRef);
     return false;
   };
@@ -399,8 +406,8 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
       console.error('Error picking photo:', error);
       setAlertConfig(
         showErrorAlert({
-          title: 'Photo selection failed',
-          message: 'Could not select photo. Please try again.',
+          title: t('postListing.photoFailedTitle'),
+          message: t('postListing.photoFailedBody'),
           onConfirm: () => setAlertConfig(null),
         })
       );
@@ -494,7 +501,7 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
     onRemoveFlaggedPhoto: (flaggedUri) => {
       if (previewIndex != null) setPreviewIndex(null);
       setPhotos((prev) => (prev || []).map((item) => (item?.uri === flaggedUri ? null : item)));
-      setFieldErrors((current) => ({ ...current, photo: 'Choose another photo' }));
+      setFieldErrors((current) => ({ ...current, photo: t('postListing.chooseAnother') }));
     },
     setAlertConfig,
   });
@@ -577,11 +584,11 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
     if (submitting) return;
     if (await checkPostLimit()) return;
     const next = {};
-    if (!mainPhoto) next.photo = 'Add a cover photo';
-    if (!title.trim()) next.title = 'Enter a title';
-    if (!price.trim()) next.price = 'Enter a price';
-    else if (minPrice > 0 && Number(String(price).replace(/[^\d]/g, '')) < minPrice) next.price = `Minimum price is NPR ${minPrice}`;
-    if (!location.trim()) next.location = 'Enter a location';
+    if (!mainPhoto) next.photo = t('postListing.coverRequired');
+    if (!title.trim()) next.title = t('postListing.enterTitle');
+    if (!price.trim()) next.price = t('postListing.enterPrice');
+    else if (minPrice > 0 && Number(String(price).replace(/[^\d]/g, '')) < minPrice) next.price = t('postListing.minPrice', { min: minPrice });
+    if (!location.trim()) next.location = t('postListing.enterLocation');
     setFieldErrors(next);
     if (next.photo) {
       Keyboard.dismiss();
@@ -610,6 +617,16 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
 
   const submitListing = async () => {
     setConfirmOpen(false);
+    if (scheduleAt && !isFutureSchedule(scheduleAt)) {
+      setAlertConfig(
+        showErrorAlert({
+          title: t('scheduleListing.pastTitle'),
+          message: t('scheduleListing.pastBody'),
+          onConfirm: () => setAlertConfig(null),
+        })
+      );
+      return;
+    }
     setSubmitting(true);
 
     const localPhotos = photos.filter((item) => item?.uri).map((item) => item.uri);
@@ -629,7 +646,7 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
               onConfirm: () => setAlertConfig(null),
             })
           : showErrorAlert({
-              title: 'Photo Upload Failed',
+              title: t('postListing.uploadFailed'),
               message: uploaded.error,
               onConfirm: () => setAlertConfig(null),
             })
@@ -652,6 +669,7 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
       ...(imageFlag ? { imageFlag } : {}),
       aiPhotoKeys: ai.sessionPhotoKeys(),
       ...(repeatCheck.duplicate && !isEdit ? { confirmDuplicate: true } : {}),
+      ...(canSchedule && (scheduleAt || isEdit) ? { scheduledAt: scheduleAt ? scheduleAt.toISOString() : null } : {}),
     };
 
     if (isEdit) {
@@ -661,7 +679,7 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
       if (error) {
         setAlertConfig(
           showErrorAlert({
-            title: 'Could not save',
+            title: t('postListing.couldNotSave'),
             message: error,
             onConfirm: () => setAlertConfig(null),
           })
@@ -697,9 +715,9 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
       const isProhibited = /prohibited|weapon|gun|restricted/i.test(String(error));
       setAlertConfig(
         showErrorAlert({
-          title: isProhibited ? 'Listing not allowed' : 'Could not post listing',
+          title: isProhibited ? t('postListing.listingNotAllowed') : t('postListing.couldNotPostListing'),
           message: isProhibited
-            ? `${error}\n\nWeapons, adult content, and other prohibited items cannot be listed on KinBech.`
+            ? `${error}\n\n${t('postListing.prohibitedNote')}`
             : error,
           onConfirm: () => setAlertConfig(null),
         })
@@ -709,6 +727,27 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
     noteUserListedCategory(category);
     refreshUserCategoryRank({ force: true }).catch(() => {});
     reloadQuota();
+    if (data.listing?.status === 'scheduled') {
+      const openScheduled = () => {
+        setAlertConfig(null);
+        navigation.reset({
+          index: 1,
+          routes: [
+            { name: ROUTES.MAIN_TABS, params: { screen: ROUTES.HOME } },
+            { name: ROUTES.MY_LISTINGS, params: { initialTab: 'scheduled' } },
+          ],
+        });
+      };
+      setAlertConfig({
+        ...showSuccessAlert({
+          title: t('scheduleListing.scheduledTitle'),
+          message: t('scheduleListing.scheduledBody', { when: formatScheduleTime(data.listing.scheduledAt) }),
+          onConfirm: openScheduled,
+        }),
+        onClose: openScheduled,
+      });
+      return;
+    }
     const inReview = data.moderation?.status === 'pending' || data.listing?.status === 'pending';
     const openMyListings = () =>
       navigation.reset({
@@ -740,10 +779,10 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
       live: true,
       inReview,
       listing,
-      title: inReview ? 'Sent for review' : 'Listing is live!',
+      title: inReview ? t('postListing.sentForReview') : t('postListing.listingLive'),
       message: inReview
-        ? 'It goes live after a quick check. You can see it in My Listings.'
-        : 'Buyers nearby can see it now. You can manage it in My Listings.',
+        ? t('postListing.reviewMessage')
+        : t('postListing.liveMessage'),
       onClose: done,
     };
   };
@@ -755,24 +794,24 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
     };
     return {
       type: 'warning',
-      title: 'Sent for manual review',
-      message: `${String(reason || '').replace(/\s*Held for manual review\.?\s*$/i, '').trim()}\n\nYour listing will go live after our team checks it.`.trim(),
-      primaryButton: { text: 'OK' },
+      title: t('postListing.manualReviewTitle'),
+      message: `${String(reason || '').replace(/\s*Held for manual review\.?\s*$/i, '').trim()}\n\n${t('postListing.manualReviewListing')}`.trim(),
+      primaryButton: { text: t('postListing.ok') },
       onClose: done,
     };
   };
 
   const handleDelete = () => {
     if (!listingId) return;
-    Alert.alert('Delete listing', 'Remove this listing permanently?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('postListing.deleteListingTitle'), t('postListing.deleteListingBody'), [
+      { text: t('postListing.cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: t('postListing.delete'),
         style: 'destructive',
         onPress: async () => {
           const { error } = await api.deleteListing(listingId);
           if (error) {
-            Alert.alert('Could not delete', error);
+            Alert.alert(t('postListing.couldNotDelete'), error);
             return;
           }
           navigation.goBack();
@@ -791,7 +830,7 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
         onBack={handleBack}
         colors={colors}
         styles={styles}
-        title={isEdit ? 'Edit listing' : 'Sell item'}
+        title={isEdit ? t('postListing.headerEditListing') : t('postListing.headerSellItem')}
       />
 
       <View style={styles.flex}>
@@ -804,10 +843,10 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
           ) : null}
           <View style={styles.sectionHeaderRow}>
             <View style={styles.sectionTitleRow}>
-              <Text style={styles.sectionTitle}>Photos</Text>
+              <Text style={styles.sectionTitle}>{t('postListing.photos')}</Text>
               {!isEdit && formDirty ? (
                 <Pressable onPress={resetForm} hitSlop={10}>
-                  <Text style={styles.clearText}>Clear</Text>
+                  <Text style={styles.clearText}>{t('postListing.clear')}</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -836,7 +875,7 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
                 <>
                   <Image source={{ uri: resolveMediaUrl(mainPhoto) }} style={styles.slotImage} resizeMode="cover" />
                   <View style={styles.coverBadge} pointerEvents="none">
-                    <Text style={styles.coverBadgeText}>Cover</Text>
+                    <Text style={styles.coverBadgeText}>{t('postListing.cover')}</Text>
                   </View>
                   <Pressable style={styles.removeBadge} onPress={() => removePhoto(0)} hitSlop={6}>
                     <Icon name="close" size={12} color="#fff" />
@@ -846,8 +885,8 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
                 <ActivityIndicator color={colors.primary} />
               ) : (
                 <>
-                  <Icon name="camera" size={20} color={colors.primary} />
-                  <Text style={styles.slotLabel}>Cover</Text>
+                  <Icon name="camera" size={20} color={colors.icon} />
+                  <Text style={styles.slotLabel}>{t('postListing.cover')}</Text>
                 </>
               )}
             </Pressable>
@@ -891,8 +930,8 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
                         if (videoCount >= MAX_LISTING_VIDEOS) {
                           setAlertConfig(
                             showErrorAlert({
-                              title: 'Video limit',
-                              message: 'Only 1 video allowed. Remove existing first.',
+                              title: t('postListing.videoLimitTitle'),
+                              message: t('postListing.videoLimitBody', { count: MAX_LISTING_VIDEOS }),
                               onConfirm: () => setAlertConfig(null),
                             })
                           );
@@ -903,11 +942,11 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
                       }}
                     >
                       <Icon name="videocam" size={16} color="#E53935" />
-                      <Text style={styles.videoLabel}>{MAX_VIDEO_DURATION_SEC}s</Text>
+                      <Text style={styles.videoLabel}>{t('postListing.videoSeconds', { count: MAX_VIDEO_DURATION_SEC })}</Text>
                     </Pressable>
                   ) : (
                     <Pressable style={styles.slotFill} onPress={() => pickPhoto(slotIndex)}>
-                      <Icon name="add" size={18} color={colors.primary} />
+                      <Icon name="add" size={18} color={colors.icon} />
                     </Pressable>
                   )}
                 </View>
@@ -920,13 +959,13 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
           <View style={styles.pairRow}>
             <View style={styles.pairGrow}>
               <FloatingField
-                label="Title"
+                label={t('postListing.title')}
                 value={title}
                 onChangeText={(text) => {
                   setTitle(text);
                   clearFieldError('title');
                 }}
-                placeholder="What are you selling?"
+                placeholder={t('postListing.titlePlaceholder')}
                 colors={colors}
                 styles={styles}
                 inputRef={titleRef}
@@ -937,13 +976,13 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
             </View>
             <View style={styles.pairPrice}>
               <FloatingField
-                label="Price (NPR)"
+                label={t('postListing.priceNpr')}
                 value={price}
                 onChangeText={(text) => {
                   setPrice(text);
                   clearFieldError('price');
                 }}
-                placeholder="Price"
+                placeholder={t('postListing.price')}
                 keyboardType="numeric"
                 colors={colors}
                 styles={styles}
@@ -959,18 +998,25 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
           ) : ai.aiPrice && price.trim() === String(ai.aiPrice) ? (
             <Text style={styles.aiHint}>
               {ai.aiNewPrice && USED_PRICE_SHARE[condition]
-                ? `AI: ${USED_PRICE_SHARE[condition] * 100}% of new price NPR ${ai.aiNewPrice.toLocaleString('en-IN')}${
-                    ai.aiPrice === minPrice && ai.aiNewPrice * USED_PRICE_SHARE[condition] < minPrice ? `, raised to the NPR ${minPrice} minimum` : ''
-                  }, editable`
-                : 'AI suggested, editable'}
+                ? t(
+                    ai.aiPrice === minPrice && ai.aiNewPrice * USED_PRICE_SHARE[condition] < minPrice
+                      ? 'postListing.aiPriceFromNewRaised'
+                      : 'postListing.aiPriceFromNew',
+                    {
+                      percent: USED_PRICE_SHARE[condition] * 100,
+                      price: ai.aiNewPrice.toLocaleString('en-IN'),
+                      min: minPrice,
+                    }
+                  )
+                : t('postListing.aiSuggested')}
             </Text>
           ) : null}
 
           <FloatingField
-            label="Description"
+            label={t('postListing.description')}
             value={description}
             onChangeText={setDescription}
-            placeholder="Condition, age, and what is included"
+            placeholder={t('postListing.descPlaceholder')}
             multiline
             colors={colors}
             styles={styles}
@@ -979,7 +1025,7 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
             onFocus={focusField}
           />
 
-          <Text style={styles.fieldLabel}>Category</Text>
+          <Text style={styles.fieldLabel}>{t('postListing.category')}</Text>
           <ScrollView
             ref={chipScrollRef}
             horizontal
@@ -1023,7 +1069,7 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
 
           <View style={styles.conditionRow}>
             <View style={styles.conditionCol}>
-              <Text style={styles.fieldLabel}>Condition</Text>
+              <Text style={styles.fieldLabel}>{t('postListing.condition')}</Text>
               <View style={styles.segmentRow}>
                 {CONDITIONS.map((cond) => {
                   const active = condition === cond;
@@ -1039,17 +1085,19 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
                         if (next) setPrice(String(next));
                       }}
                     >
-                      <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{cond}</Text>
+                      <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                        {t(`postListing.conditions.${cond}`)}
+                      </Text>
                     </Pressable>
                   );
                 })}
               </View>
               {ai.aiCondition && condition === ai.aiCondition ? (
-                <Text style={[styles.aiHint, styles.aiHintLeft]}>AI suggested, editable</Text>
+                <Text style={[styles.aiHint, styles.aiHintLeft]}>{t('postListing.aiSuggested')}</Text>
               ) : null}
             </View>
             <View style={styles.negotiableCol}>
-              <Text style={styles.fieldLabel}>Negotiable</Text>
+              <Text style={styles.fieldLabel}>{t('postListing.negotiable')}</Text>
               <View style={styles.negotiableBox}>
                 <Switch
                   value={negotiable}
@@ -1063,20 +1111,20 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
           </View>
 
           <FloatingField
-            label="Location"
+            label={t('postListing.location')}
             value={location}
             onChangeText={(text) => {
               setLocation(text);
               setPin(null);
               clearFieldError('location');
             }}
-            placeholder="City or area"
+            placeholder={t('postListing.locationPlaceholder')}
             right={
               <Pressable onPress={() => getCurrentLocation()} disabled={locating} style={styles.locBtn}>
                 {locating ? (
                   <ActivityIndicator size="small" color={colors.primary} />
                 ) : (
-                  <Icon name="locate" size={18} color={colors.primary} />
+                  <Icon name="locate" size={18} color={colors.icon} />
                 )}
               </Pressable>
             }
@@ -1088,7 +1136,7 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
             onFocus={focusField}
           />
 
-          <Text style={styles.fieldLabel}>Meetup</Text>
+          <Text style={styles.fieldLabel}>{t('postListing.meetup')}</Text>
           <View style={styles.chipWrap}>
             {MEETUP_OPTIONS.map((option) => {
               const active = meetup === option;
@@ -1099,17 +1147,21 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
                   onPress={() => setMeetup(option)}
                 >
                   <Text style={[styles.categoryChipText, active && styles.categoryChipTextActive]}>
-                    {option}
+                    {t(`postListing.meetupOptions.${option}`, { defaultValue: option })}
                   </Text>
                 </Pressable>
               );
             })}
           </View>
 
+          {canSchedule ? (
+            <ScheduleListingPicker value={scheduleAt} onChange={setScheduleAt} editing={isEdit} />
+          ) : null}
+
           {isEdit ? (
             <View style={styles.editActions}>
               <View style={styles.soldRow}>
-                <Text style={styles.soldLabel}>Mark as sold</Text>
+                <Text style={styles.soldLabel}>{t('postListing.markSold')}</Text>
                 <Switch
                   value={markSold}
                   onValueChange={setMarkSold}
@@ -1119,7 +1171,7 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
               </View>
               <Pressable style={styles.deleteBtn} onPress={handleDelete} hitSlop={6}>
                 <Icon name="trash-outline" size={15} color={FORM_ERROR_COLOR} />
-                <Text style={styles.deleteText}>Delete</Text>
+                <Text style={styles.deleteText}>{t('postListing.delete')}</Text>
               </Pressable>
             </View>
           ) : null}
@@ -1128,7 +1180,7 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
             {submitting ? (
               <ActivityIndicator color={colors.onPrimary} />
             ) : (
-              <Text style={styles.continueBtnText}>{isEdit ? 'Save changes' : 'Publish'}</Text>
+              <Text style={styles.continueBtnText}>{isEdit ? t('postListing.saveChanges') : scheduleAt ? t('scheduleListing.scheduleBtn') : t('postListing.publish')}</Text>
             )}
           </Pressable>
         </FormScroll>
@@ -1168,10 +1220,21 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
         price={price}
         description={description.trim()}
         details={[
-          { icon: 'pricetag-outline', label: 'Category', value: category },
-          { icon: 'sparkles-outline', label: 'Condition', value: condition },
-          { icon: 'location-outline', label: 'Location', value: location.trim() },
-          { icon: 'people-outline', label: 'Meetup', value: meetup },
+          { icon: 'pricetag-outline', label: t('postListing.category'), value: category },
+          {
+            icon: 'sparkles-outline',
+            label: t('postListing.condition'),
+            value: t(`postListing.conditions.${condition}`, { defaultValue: condition }),
+          },
+          { icon: 'location-outline', label: t('postListing.location'), value: location.trim() },
+          {
+            icon: 'people-outline',
+            label: t('postListing.meetup'),
+            value: t(`postListing.meetupOptions.${meetup}`, { defaultValue: meetup }),
+          },
+          ...(scheduleAt
+            ? [{ icon: 'calendar-outline', label: t('scheduleListing.goesLiveLabel'), value: formatScheduleTime(scheduleAt) }]
+            : []),
         ]}
         onEdit={() => setConfirmOpen(false)}
         onConfirm={submitListing}

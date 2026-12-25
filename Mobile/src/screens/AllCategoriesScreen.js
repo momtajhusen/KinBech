@@ -22,6 +22,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import EmptyState from '../components/EmptyState';
 import { VoiceSearchToggle, useVoiceSearchBox } from '../components/VoiceHost';
 import { ROUTES } from '../navigation/helpers';
@@ -41,8 +42,8 @@ const PERSON_TINT = '#10B981';
 const VERIFIED_TINT = '#8B5CF6';
 
 const TABS = [
-  { key: 'products', label: 'Products', icon: 'cube-outline' },
-  { key: 'sellers', label: 'Sellers', icon: 'storefront-outline' },
+  { key: 'products', labelKey: 'allCategoriesScreen.tabProducts', icon: 'cube-outline' },
+  { key: 'sellers', labelKey: 'allCategoriesScreen.tabSellers', icon: 'storefront-outline' },
 ];
 
 function countByCategory(listings) {
@@ -74,9 +75,10 @@ function isShop(seller) {
 const TAB_SLIDE = { duration: 240, easing: SlideEasing.bezier(0.22, 1, 0.36, 1) };
 
 function SlidingTabs({ value, onChange, styles, colors }) {
+  const { t } = useTranslation();
   const [tabWidth, setTabWidth] = useState(0);
   const offset = useSharedValue(0);
-  const indexOf = (key) => Math.max(0, TABS.findIndex((t) => t.key === key));
+  const indexOf = (key) => Math.max(0, TABS.findIndex((tab) => tab.key === key));
 
   useEffect(() => {
     if (tabWidth) offset.value = withTiming(indexOf(value) * tabWidth, TAB_SLIDE);
@@ -105,7 +107,7 @@ function SlidingTabs({ value, onChange, styles, colors }) {
             onPress={() => active || onChange(item.key)}
           >
             <Icon name={item.icon} size={14} color={active ? colors.onPrimary : colors.textMuted} />
-            <Text style={[styles.tabBtnText, active && styles.tabBtnTextActive]}>{item.label}</Text>
+            <Text style={[styles.tabBtnText, active && styles.tabBtnTextActive]}>{t(item.labelKey)}</Text>
           </Pressable>
         );
       })}
@@ -176,11 +178,14 @@ function Faces({ faces, styles }) {
 }
 
 function SellerRow({ seller, category, onPress, styles }) {
+  const { t } = useTranslation();
   const shop = isShop(seller);
   const tint = shop ? SHOP_TINT : PERSON_TINT;
   const items = Number(seller.listingCount) || 0;
   const meta = [
-    `${items} item${items === 1 ? '' : 's'}${category ? ` in ${category}` : ''}`,
+    category
+      ? t('allCategoriesScreen.itemsIn', { count: items, category })
+      : t('home.itemCount', { count: items }),
     seller.distance != null ? `${seller.distance} km` : '',
     seller.location || '',
   ].filter(Boolean);
@@ -199,7 +204,7 @@ function SellerRow({ seller, category, onPress, styles }) {
           <Text style={styles.sellerName} numberOfLines={1}>{seller.name}</Text>
           <View style={[styles.typePill, { backgroundColor: `${tint}1F` }]}>
             <Icon name={shop ? 'storefront' : 'person'} size={10} color={tint} />
-            <Text style={[styles.typePillText, { color: tint }]}>{shop ? 'Shop' : 'Individual'}</Text>
+            <Text style={[styles.typePillText, { color: tint }]}>{shop ? t('allCategoriesScreen.shop') : t('allCategoriesScreen.individual')}</Text>
           </View>
         </View>
         {shop && seller.rating > 0 ? (
@@ -220,6 +225,7 @@ function SellerRow({ seller, category, onPress, styles }) {
 }
 
 export default function AllCategoriesScreen({ navigation, route }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -359,10 +365,14 @@ export default function AllCategoriesScreen({ navigation, route }) {
 
   const headerSub =
     tab === 'products'
-      ? `${activeCount} categories · ${totalItems} items`
+      ? `${t('home.categoryCount', { count: activeCount })} · ${t('home.itemCount', { count: totalItems })}`
       : totals
-        ? `${totals.sellers} sellers · ${totals.shops} shops · ${sellerCategories.length} categories`
-        : 'Find sellers by what they sell';
+        ? [
+          t('allCategoriesScreen.sellerCount', { count: totals.sellers }),
+          t('allCategoriesScreen.shopCount', { count: totals.shops }),
+          t('home.categoryCount', { count: sellerCategories.length }),
+        ].join(' · ')
+        : t('allCategoriesScreen.findSellersSub');
 
   const renderProducts = () => (
     <>
@@ -372,7 +382,7 @@ export default function AllCategoriesScreen({ navigation, route }) {
             <View style={[styles.sectionIcon, { backgroundColor: `${colors.danger}1F` }]}>
               <Icon name="flame" size={14} color={colors.danger} />
             </View>
-            <Text style={styles.sectionTitle}>Popular near you</Text>
+            <Text style={styles.sectionTitle}>{t('allCategoriesScreen.popular')}</Text>
           </View>
           <View style={styles.popularGrid}>
             {popular.map((item, index) => (
@@ -387,7 +397,7 @@ export default function AllCategoriesScreen({ navigation, route }) {
                   <View style={styles.flex1}>
                     <Text style={styles.popularName} numberOfLines={1}>{item.label}</Text>
                     <Text style={[styles.popularCount, { color: item.tint }]}>
-                      {item.count} item{item.count === 1 ? '' : 's'}
+                      {t('home.itemCount', { count: item.count })}
                     </Text>
                   </View>
                   <View style={[styles.rankPill, { backgroundColor: item.tint }]}>
@@ -403,9 +413,9 @@ export default function AllCategoriesScreen({ navigation, route }) {
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
           <View style={[styles.sectionIcon, { backgroundColor: `${colors.primary}1F` }]}>
-            <Icon name="grid" size={13} color={colors.primary} />
+            <Icon name="grid" size={13} color={colors.icon} />
           </View>
-          <Text style={styles.sectionTitle}>{needle ? 'Matching categories' : 'Browse products'}</Text>
+          <Text style={styles.sectionTitle}>{needle ? t('allCategoriesScreen.matching') : t('allCategoriesScreen.browseProducts')}</Text>
           <Text style={styles.sectionMeta}>{filtered.length}</Text>
         </View>
         {filtered.length > 0 ? (
@@ -424,7 +434,7 @@ export default function AllCategoriesScreen({ navigation, route }) {
           </View>
         ) : (
           <Text style={styles.noMatch}>
-            {needle ? `No category with items matches “${query.trim()}”.` : 'No items posted yet.'}
+            {needle ? t('allCategoriesScreen.noCategoryMatch', { query: query.trim() }) : t('allCategoriesScreen.noItems')}
           </Text>
         )}
       </View>
@@ -435,8 +445,8 @@ export default function AllCategoriesScreen({ navigation, route }) {
             <Icon name="people" size={18} color={SHOP_TINT} />
           </View>
           <View style={styles.flex1}>
-            <Text style={styles.switchTitle}>Looking for a seller instead?</Text>
-            <Text style={styles.switchBody}>Find shops and people by the category they sell in.</Text>
+            <Text style={styles.switchTitle}>{t('allCategoriesScreen.switchTitle')}</Text>
+            <Text style={styles.switchBody}>{t('allCategoriesScreen.switchBody')}</Text>
           </View>
           <Icon name="chevron-forward" size={16} color={colors.textMuted} />
         </Pressable>
@@ -446,9 +456,9 @@ export default function AllCategoriesScreen({ navigation, route }) {
         <EmptyState
           compact
           icon="search-outline"
-          title="No categories found"
-          body="Try a different word, or search all products instead."
-          buttonLabel="Search products"
+          title={t('allCategoriesScreen.noCategoriesTitle')}
+          body={t('allCategoriesScreen.noCategoriesBody')}
+          buttonLabel={t('allCategoriesScreen.searchProducts')}
           onButtonPress={() => navigation.navigate(ROUTES.SEARCH_RESULTS, { query: query.trim() })}
         />
       ) : null}
@@ -460,10 +470,10 @@ export default function AllCategoriesScreen({ navigation, route }) {
       {totals && !needle ? (
         <View style={styles.statsCard}>
           {[
-            { key: 'sellers', icon: 'people', tint: colors.primary, value: totals.sellers, label: 'Sellers' },
-            { key: 'shops', icon: 'storefront', tint: SHOP_TINT, value: totals.shops, label: 'Shops' },
-            { key: 'people', icon: 'person', tint: PERSON_TINT, value: totals.individuals, label: 'Individuals' },
-            { key: 'verified', icon: 'shield-checkmark', tint: VERIFIED_TINT, value: totals.verified, label: 'Verified' },
+            { key: 'sellers', icon: 'people', tint: colors.primary, value: totals.sellers, label: t('allCategoriesScreen.tabSellers') },
+            { key: 'shops', icon: 'storefront', tint: SHOP_TINT, value: totals.shops, label: t('allCategoriesScreen.shops') },
+            { key: 'people', icon: 'person', tint: PERSON_TINT, value: totals.individuals, label: t('allCategoriesScreen.individuals') },
+            { key: 'verified', icon: 'shield-checkmark', tint: VERIFIED_TINT, value: totals.verified, label: t('allCategoriesScreen.verified') },
           ].map((stat) => (
             <View key={stat.key} style={styles.stat}>
               <View style={[styles.statIcon, { backgroundColor: `${stat.tint}1F` }]}>
@@ -481,7 +491,7 @@ export default function AllCategoriesScreen({ navigation, route }) {
           <View style={[styles.sectionIcon, { backgroundColor: `${SHOP_TINT}1F` }]}>
             <Icon name="people" size={13} color={SHOP_TINT} />
           </View>
-          <Text style={styles.sectionTitle}>{needle ? 'Matching categories' : 'Find sellers by category'}</Text>
+          <Text style={styles.sectionTitle}>{needle ? t('allCategoriesScreen.matching') : t('allCategoriesScreen.findSellersByCategory')}</Text>
           <Text style={styles.sectionMeta}>{filteredSellerCats.length}</Text>
         </View>
         {!sellerStats ? (
@@ -499,7 +509,7 @@ export default function AllCategoriesScreen({ navigation, route }) {
                   </View>
                   <Text style={styles.sellerCatName} numberOfLines={1}>{item.label}</Text>
                   <Text style={[styles.sellerCatCount, { color: item.tint }]}>
-                    {item.sellers} seller{item.sellers === 1 ? '' : 's'}
+                    {t('allCategoriesScreen.sellerCount', { count: item.sellers })}
                   </Text>
                   <View style={styles.sellerCatSplit}>
                     {item.shops > 0 ? (
@@ -524,7 +534,7 @@ export default function AllCategoriesScreen({ navigation, route }) {
           </View>
         ) : (
           <Text style={styles.noMatch}>
-            {needle ? `No sellers in a category matching “${query.trim()}”.` : 'No sellers yet.'}
+            {needle ? t('allCategoriesScreen.noSellerCategoryMatch', { query: query.trim() }) : t('allCategoriesScreen.noSellers')}
           </Text>
         )}
       </View>
@@ -535,7 +545,7 @@ export default function AllCategoriesScreen({ navigation, route }) {
             <View style={[styles.sectionIcon, { backgroundColor: '#F59E0B1F' }]}>
               <Icon name="trophy" size={13} color="#F59E0B" />
             </View>
-            <Text style={styles.sectionTitle}>Top sellers</Text>
+            <Text style={styles.sectionTitle}>{t('allCategoriesScreen.topSellers')}</Text>
           </View>
           <View style={styles.listCard}>
             {topSellers.map((seller, index) => (
@@ -554,7 +564,7 @@ export default function AllCategoriesScreen({ navigation, route }) {
             <View style={[styles.sectionIcon, { backgroundColor: `${colors.info}1F` }]}>
               <Icon name="storefront" size={13} color={colors.info} />
             </View>
-            <Text style={styles.sectionTitle}>Shop by store type</Text>
+            <Text style={styles.sectionTitle}>{t('allCategoriesScreen.storeTypes')}</Text>
             <Text style={styles.sectionMeta}>{filteredStores.length}</Text>
           </View>
           <View style={styles.storeList}>
@@ -577,7 +587,7 @@ export default function AllCategoriesScreen({ navigation, route }) {
                 </View>
                 <View style={[styles.storeCount, { backgroundColor: `${item.tint}1F` }]}>
                   <Text style={[styles.tileCountText, { color: item.tint }]}>
-                    {item.shops} shop{item.shops === 1 ? '' : 's'}
+                    {t('allCategoriesScreen.shopCount', { count: item.shops })}
                   </Text>
                 </View>
                 <Icon name="chevron-forward" size={16} color={colors.textMuted} />
@@ -591,9 +601,9 @@ export default function AllCategoriesScreen({ navigation, route }) {
         <EmptyState
           compact
           icon="search-outline"
-          title="No sellers found"
-          body="Try a different word, or search sellers by name."
-          buttonLabel="Search sellers"
+          title={t('allCategoriesScreen.noSellersTitle')}
+          body={t('allCategoriesScreen.noSellersBody')}
+          buttonLabel={t('allCategoriesScreen.searchSellers')}
           onButtonPress={() => navigation.navigate(ROUTES.SEARCH_RESULTS, { query: query.trim() })}
         />
       ) : null}
@@ -614,7 +624,7 @@ export default function AllCategoriesScreen({ navigation, route }) {
             <Icon name="arrow-back" size={20} color={colors.onGradient} />
           </Pressable>
           <View style={styles.flex1}>
-            <Text style={styles.headerTitle}>All categories</Text>
+            <Text style={styles.headerTitle}>{t('allCategoriesScreen.title')}</Text>
             <Text style={styles.headerSub} numberOfLines={1}>{headerSub}</Text>
           </View>
           <Pressable onPress={() => navigation.navigate(ROUTES.SEARCH_RESULTS)} style={styles.headerBtn} hitSlop={10}>
@@ -628,7 +638,7 @@ export default function AllCategoriesScreen({ navigation, route }) {
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder={tab === 'products' ? 'Find a category…' : 'Find sellers by category…'}
+          placeholder={tab === 'products' ? t('allCategoriesScreen.searchCategory') : t('allCategoriesScreen.searchSellerCategory')}
           placeholderTextColor={colors.textTertiary}
           style={styles.searchInput}
           returnKeyType="search"

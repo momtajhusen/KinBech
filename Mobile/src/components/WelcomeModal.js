@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useIsFocused } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { Animated, Dimensions, Easing, Modal, Pressable, Text, View } from 'react-native';
 import Icon from './Icon';
 import BrandLogo from './BrandLogo';
@@ -28,9 +29,9 @@ const CARD_WIDTH = Math.min(Dimensions.get('window').width - 40, 380);
 const INTRO_MS = 1700;
 
 const FEATURES = [
-  { icon: 'location', label: 'Deals from people near you' },
-  { icon: 'camera', label: 'Sell in seconds with AI help' },
-  { icon: 'shield-checkmark', label: 'Chat, call and meet safely' },
+  { icon: 'location', label: 'welcome.featureNearby' },
+  { icon: 'camera', label: 'welcome.featureAi' },
+  { icon: 'shield-checkmark', label: 'welcome.featureSafe' },
 ];
 
 const SPARKS = [
@@ -95,6 +96,7 @@ function Spark({ spec, styles }) {
 
 /** `onDone` fires once the welcome is out of the way: closed now, or already seen before. */
 export default function WelcomeModal({ onDone }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { user } = useAuth();
@@ -217,7 +219,7 @@ export default function WelcomeModal({ onDone }) {
               <Spark key={i} spec={spec} styles={styles} />
             ))}
 
-            <Pressable onPress={close} hitSlop={10} style={styles.closeBtn} accessibilityLabel="Close">
+            <Pressable onPress={close} hitSlop={10} style={styles.closeBtn} accessibilityLabel={t('welcome.close')}>
               <Icon name="close" size={18} color={colors.onGradient} />
             </Pressable>
 
@@ -269,10 +271,10 @@ export default function WelcomeModal({ onDone }) {
 
           <View style={styles.body}>
             <Animated.Text style={[styles.greeting, riseIn(840)]}>
-              {firstName ? `Welcome, ${firstName}!` : 'Welcome!'}
+              {firstName ? t('welcome.greetingNamed', { name: firstName }) : t('welcome.greeting')}
             </Animated.Text>
             <Animated.Text style={[styles.subtitle, riseIn(900)]}>
-              Welcome to Nepal's local marketplace. Here is what you can do:
+              {t('welcome.subtitle')}
             </Animated.Text>
 
             <View style={styles.features}>
@@ -297,7 +299,7 @@ export default function WelcomeModal({ onDone }) {
                     >
                       <Icon name={f.icon} size={16} color={colors.onGradient} />
                     </LinearGradient>
-                    <Text style={styles.featureText}>{f.label}</Text>
+                    <Text style={styles.featureText}>{t(f.label)}</Text>
                     <Icon name="checkmark-circle" size={18} color={colors.accentText || colors.primary} />
                   </Animated.View>
                 );
@@ -312,7 +314,7 @@ export default function WelcomeModal({ onDone }) {
                   end={{ x: 1, y: 0 }}
                   style={styles.cta}
                 >
-                  <Text style={styles.ctaText}>Start Exploring</Text>
+                  <Text style={styles.ctaText}>{t('welcome.cta')}</Text>
                   <Icon name="arrow-forward" size={18} color={colors.onGradient} />
                 </LinearGradient>
               </Pressable>

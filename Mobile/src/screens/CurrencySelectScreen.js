@@ -9,15 +9,16 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import { AlertModal, showErrorAlert, showSuccessAlert } from '../components/AlertModal';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 
 const CURRENCY_OPTIONS = [
-  { key: 'NPR (₨)', title: 'नेपाली रुपैयाँ — Nepali Rupee', symbol: '₨', code: 'NPR', recommended: true },
-  { key: 'INR (₹)', title: 'भारतीय रुपया — Indian Rupee', symbol: '₹', code: 'INR', recommended: false },
-  { key: 'USD ($)', title: 'US Dollar', symbol: '$', code: 'USD', recommended: false },
+  { key: 'NPR (₨)', titleKey: 'currencySelect.npr', symbol: '₨', code: 'NPR', recommended: true },
+  { key: 'INR (₹)', titleKey: 'currencySelect.inr', symbol: '₹', code: 'INR', recommended: false },
+  { key: 'USD ($)', titleKey: 'currencySelect.usd', symbol: '$', code: 'USD', recommended: false },
 ];
 
 const createStyles = (colors) => ({
@@ -145,6 +146,7 @@ const createStyles = (colors) => ({
 });
 
 export default function CurrencySelectScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -166,8 +168,8 @@ export default function CurrencySelectScreen({ navigation }) {
         setSaving(false);
         setAlertConfig(
           showErrorAlert({
-            title: 'Could not save currency',
-            message: error || 'Please try again.',
+            title: t('currencySelect.saveError'),
+            message: error || t('currencySelect.tryAgain'),
             onConfirm: () => setAlertConfig(null),
           })
         );
@@ -179,10 +181,10 @@ export default function CurrencySelectScreen({ navigation }) {
       setSaving(false);
       setAlertConfig(
         showSuccessAlert({
-          title: 'Currency Updated',
+          title: t('currencySelect.updated'),
           message: key.startsWith('NPR')
-            ? `All prices will be shown in ${key}.`
-            : `Prices will be shown in ${key}. Sellers set prices in NPR, so these are approximate (≈).`,
+            ? t('currencySelect.updatedNpr', { currency: key })
+            : t('currencySelect.updatedOther', { currency: key }),
           onConfirm: () => {
             setAlertConfig(null);
             navigation.goBack();
@@ -193,8 +195,8 @@ export default function CurrencySelectScreen({ navigation }) {
       setSaving(false);
       setAlertConfig(
         showErrorAlert({
-          title: 'Could not save currency',
-          message: 'Something went wrong. Please check your connection and try again.',
+          title: t('currencySelect.saveError'),
+          message: t('currencySelect.networkError'),
           onConfirm: () => setAlertConfig(null),
         })
       );
@@ -213,7 +215,7 @@ export default function CurrencySelectScreen({ navigation }) {
         <Pressable onPress={() => navigation.goBack()} hitSlop={12}>
           <Icon name="arrow-back" size={24} color={colors.white} />
         </Pressable>
-        <Text style={styles.headerTitle}>Currency</Text>
+        <Text style={styles.headerTitle}>{t('currencySelect.title')}</Text>
         <View style={{ width: 24 }} />
       </LinearGradient>
 
@@ -239,11 +241,11 @@ export default function CurrencySelectScreen({ navigation }) {
                   <View style={styles.optionText}>
                     <View style={styles.optionTopRow}>
                       <Text style={styles.optionTitle} numberOfLines={1}>
-                        {opt.title}
+                        {t(opt.titleKey)}
                       </Text>
                       {opt.recommended ? (
                         <View style={styles.recommendedBadge}>
-                          <Text style={styles.recommendedText}>RECOMMENDED</Text>
+                          <Text style={styles.recommendedText}>{t('currencySelect.recommended')}</Text>
                         </View>
                       ) : null}
                     </View>
@@ -268,9 +270,7 @@ export default function CurrencySelectScreen({ navigation }) {
 
         <View style={styles.hintCard}>
           <Icon name="information-circle-outline" size={20} color={colors.textTertiary} />
-          <Text style={styles.hintText}>
-            Sellers always set prices in NPR, and deals are settled in NPR. Other currencies are shown as an approximate (≈) conversion for reference.
-          </Text>
+          <Text style={styles.hintText}>{t('currencySelect.hint')}</Text>
         </View>
       </ScrollView>
 

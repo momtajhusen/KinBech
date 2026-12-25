@@ -21,6 +21,8 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
+import i18n from 'i18next';
 import { ProductCardSkeleton, Skeleton } from '../components/SkeletonLoader';
 import { isNearEnd } from '../utils/scroll';
 import { VoiceSearchToggle, useVoiceSearchBox } from '../components/VoiceHost';
@@ -39,17 +41,18 @@ import { useRequireLogin } from '../components/LoginPrompt';
 import { usePullRefresh, refreshControl } from '../hooks/usePullRefresh';
 import pinnedStoresUtils from '../utils/pinnedStores';
 import { linkedSocials } from '../utils/socialLinks';
+import BadgeRow from '../components/BadgeRow';
 
 const SORTS = [
-  { key: 'newest', label: 'Newest' },
-  { key: 'price_low', label: 'Price ↑' },
-  { key: 'price_high', label: 'Price ↓' },
+  { key: 'newest', label: 'shopProfile.sortNewest' },
+  { key: 'price_low', label: 'shopProfile.sortPriceLow' },
+  { key: 'price_high', label: 'shopProfile.sortPriceHigh' },
 ];
 
 const TABS = [
-  { key: 'products', label: 'Products', icon: 'grid-outline', activeIcon: 'grid' },
-  { key: 'reviews', label: 'Reviews', icon: 'star-outline', activeIcon: 'star' },
-  { key: 'about', label: 'About', icon: 'information-circle-outline', activeIcon: 'information-circle' },
+  { key: 'products', label: 'shopProfile.tabProducts', icon: 'grid-outline', activeIcon: 'grid' },
+  { key: 'reviews', label: 'shopProfile.tabReviews', icon: 'star-outline', activeIcon: 'star' },
+  { key: 'about', label: 'shopProfile.tabAbout', icon: 'information-circle-outline', activeIcon: 'information-circle' },
 ];
 
 const TOP_BAR_HEIGHT = 52;
@@ -108,10 +111,10 @@ function timeAgo(value) {
   if (!value) return '';
   const diff = Date.now() - new Date(value).getTime();
   const days = Math.floor(diff / 86400000);
-  if (days < 1) return 'Today';
-  if (days < 30) return `${days}d ago`;
-  if (days < 365) return `${Math.floor(days / 30)}mo ago`;
-  return `${Math.floor(days / 365)}y ago`;
+  if (days < 1) return i18n.t('shopProfile.today');
+  if (days < 30) return i18n.t('shopProfile.daysAgo', { count: days });
+  if (days < 365) return i18n.t('shopProfile.monthsAgo', { count: Math.floor(days / 30) });
+  return i18n.t('shopProfile.yearsAgo', { count: Math.floor(days / 365) });
 }
 
 function initials(name) {
@@ -120,6 +123,7 @@ function initials(name) {
 }
 
 export default function ShopProfileScreen({ route, navigation }) {
+  const { t } = useTranslation();
   const lazyScroll = useLazyScroll();
   const { colors, isDarkMode } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -231,7 +235,7 @@ export default function ShopProfileScreen({ route, navigation }) {
 
   useEffect(() => {
     Animated.spring(tabAnim, {
-      toValue: Math.max(0, TABS.findIndex((t) => t.key === tab)),
+      toValue: Math.max(0, TABS.findIndex((item) => item.key === tab)),
       useNativeDriver: true,
       damping: 22,
       stiffness: 220,
@@ -314,6 +318,7 @@ export default function ShopProfileScreen({ route, navigation }) {
         <Pressable
           onPress={() => navigation.goBack()}
           hitSlop={10}
+          accessibilityLabel={t('shopProfile.back')}
           style={[styles.solidBtn, styles.skeletonBack, { top: insets.top + 8 }]}
         >
           <Icon name="chevron-back" size={22} color={colors.text} />
@@ -344,8 +349,8 @@ export default function ShopProfileScreen({ route, navigation }) {
         <EmptyState
           compact
           icon="storefront-outline"
-          title="Shop not found"
-          body="This shop may have been removed or is no longer available."
+          title={t('shopProfile.notFoundTitle')}
+          body={t('shopProfile.notFoundBody')}
         />
       </View>
     );
@@ -401,14 +406,14 @@ export default function ShopProfileScreen({ route, navigation }) {
     const { data, error } = await api.createChat({ userId: ownerId });
     setChatBusy(false);
     if (error || !data?.chat?.id) {
-      Alert.alert(failTitle, error || 'Please try again.');
+      Alert.alert(failTitle, error || t('shopProfile.tryAgain'));
       return null;
     }
     return data;
   };
 
   const openChat = async () => {
-    const data = await ensureChat('Chat failed');
+    const data = await ensureChat(t('shopProfile.chatFailed'));
     if (!data) return;
     navigation.navigate(ROUTES.CHAT, {
       chatId: data.chat.id,
@@ -421,7 +426,7 @@ export default function ShopProfileScreen({ route, navigation }) {
   const startChat = () => requireLogin('chat', openChat);
 
   const openCall = async () => {
-    const data = await ensureChat('Call failed');
+    const data = await ensureChat(t('shopProfile.callFailed'));
     if (!data) return;
     navigation.navigate(ROUTES.CALL, {
       chatId: data.chat.id,
@@ -437,11 +442,11 @@ export default function ShopProfileScreen({ route, navigation }) {
     if (!target) return;
     Linking.openURL(
       `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(target)}`
-    ).catch(() => Alert.alert('Map failed', 'Could not open a map app on this device.'));
+    ).catch(() => Alert.alert(t('shopProfile.mapFailedTitle'), t('shopProfile.mapFailedMsg')));
   };
 
   const openLink = (url) => {
-    if (url) Linking.openURL(url).catch(() => Alert.alert('Could not open', url));
+    if (url) Linking.openURL(url).catch(() => Alert.alert(t('shopProfile.couldNotOpen'), url));
   };
 
   const cycleSort = () => {
@@ -451,7 +456,7 @@ export default function ShopProfileScreen({ route, navigation }) {
 
   const shareShop = () => {
     Share.share({
-      message: `${shop.name} on KinBech${shop.category ? ` · ${shop.category}` : ''}${
+      message: `${t('shopProfile.shareMessage', { name: shop.name })}${shop.category ? ` · ${shop.category}` : ''}${
         placeText ? `\n${placeText}` : ''
       }`,
     }).catch(() => {});
@@ -462,41 +467,41 @@ export default function ShopProfileScreen({ route, navigation }) {
 
   const quickActions = isOwner
     ? [
-        { key: 'add', icon: 'add-circle', label: 'Add', onPress: () => navigation.navigate(ROUTES.SHOP_POST_LISTING), primary: true },
-        { key: 'edit', icon: 'create-outline', label: 'Edit', onPress: () => navigation.navigate(ROUTES.EDIT_SHOP) },
-        { key: 'stats', icon: 'analytics-outline', label: 'Stats', onPress: () => navigation.navigate(ROUTES.SHOP_DASHBOARD) },
-        { key: 'qr', icon: 'qr-code-outline', label: 'QR', onPress: () => navigation.navigate(ROUTES.SHOP_STOREFRONT_QR) },
+        { key: 'add', icon: 'add-circle', label: t('shopProfile.actionAdd'), onPress: () => navigation.navigate(ROUTES.SHOP_POST_LISTING), primary: true },
+        { key: 'edit', icon: 'create-outline', label: t('shopProfile.actionEdit'), onPress: () => navigation.navigate(ROUTES.EDIT_SHOP) },
+        { key: 'stats', icon: 'analytics-outline', label: t('shopProfile.actionStats'), onPress: () => navigation.navigate(ROUTES.SHOP_DASHBOARD) },
+        { key: 'qr', icon: 'qr-code-outline', label: t('shopProfile.actionQr'), onPress: () => navigation.navigate(ROUTES.SHOP_STOREFRONT_QR) },
       ]
     : [
-        { key: 'chat', icon: 'chatbubble-ellipses', label: 'Chat', onPress: startChat, primary: true },
-        { key: 'call', icon: 'call', label: 'Call', onPress: startCall, primary: true },
-        placeText || hasCoords ? { key: 'map', icon: 'navigate', label: 'Directions', onPress: openDirections } : null,
+        { key: 'chat', icon: 'chatbubble-ellipses', label: t('shopProfile.actionChat'), onPress: startChat, primary: true },
+        { key: 'call', icon: 'call', label: t('shopProfile.actionCall'), onPress: startCall, primary: true },
+        placeText || hasCoords ? { key: 'map', icon: 'navigate', label: t('shopProfile.actionDirections'), onPress: openDirections } : null,
       ].filter(Boolean);
 
   const infoRows = [
-    placeText ? { icon: 'location-outline', label: 'Address', value: placeText, onPress: openDirections } : null,
-    shop.phone ? { icon: 'call-outline', label: 'Phone', value: shop.phone } : null,
+    placeText ? { icon: 'location-outline', label: t('shopProfile.infoAddress'), value: placeText, onPress: openDirections } : null,
+    shop.phone ? { icon: 'call-outline', label: t('shopProfile.infoPhone'), value: shop.phone } : null,
     shop.whatsapp
       ? { icon: 'logo-whatsapp', label: 'WhatsApp', value: shop.whatsapp, onPress: () => openLink(whatsappUrl(shop.whatsapp)) }
       : null,
-    shop.email ? { icon: 'mail-outline', label: 'Email', value: shop.email, onPress: () => openLink(`mailto:${shop.email}`) } : null,
+    shop.email ? { icon: 'mail-outline', label: t('shopProfile.infoEmail'), value: shop.email, onPress: () => openLink(`mailto:${shop.email}`) } : null,
     shop.website
-      ? { icon: 'globe-outline', label: 'Website', value: shop.website, onPress: () => openLink(toUrl(shop.website)) }
+      ? { icon: 'globe-outline', label: t('shopProfile.infoWebsite'), value: shop.website, onPress: () => openLink(toUrl(shop.website)) }
       : null,
     {
       icon: 'bicycle-outline',
-      label: 'Delivery',
-      value: shop.deliveryAvailable ? shop.deliveryAreas || 'Home delivery available' : 'Pickup / meetup only',
+      label: t('shopProfile.infoDelivery'),
+      value: shop.deliveryAvailable ? shop.deliveryAreas || t('shopProfile.homeDelivery') : t('shopProfile.pickupOnly'),
     },
     shop.paymentMethods?.length
-      ? { icon: 'wallet-outline', label: 'Payments', value: shop.paymentMethods.join(' · ') }
+      ? { icon: 'wallet-outline', label: t('shopProfile.infoPayments'), value: shop.paymentMethods.map((m) => t(`shopProfile.payments.${m}`, { defaultValue: m })).join(' · ') }
       : null,
-    shop.returnPolicy ? { icon: 'refresh-outline', label: 'Return policy', value: shop.returnPolicy } : null,
-    shop.establishedYear ? { icon: 'ribbon-outline', label: 'Established', value: String(shop.establishedYear) } : null,
+    shop.returnPolicy ? { icon: 'refresh-outline', label: t('shopProfile.infoReturnPolicy'), value: shop.returnPolicy } : null,
+    shop.establishedYear ? { icon: 'ribbon-outline', label: t('shopProfile.infoEstablished'), value: String(shop.establishedYear) } : null,
     {
       icon: shop.isVerified ? 'shield-checkmark' : 'shield-outline',
-      label: 'Verification',
-      value: shop.isVerified ? 'Business verified' : 'Not verified yet',
+      label: t('shopProfile.infoVerification'),
+      value: shop.isVerified ? t('shopProfile.businessVerified') : t('shopProfile.notVerifiedYet'),
       valueColor: shop.isVerified ? colors.success : colors.textMuted,
     },
   ].filter(Boolean);
@@ -510,14 +515,14 @@ export default function ShopProfileScreen({ route, navigation }) {
           <View style={[styles.pillDot, { backgroundColor: colors.danger }]} />
         )}
         <Text style={[styles.pillText, { color: isOpen ? colors.success : colors.danger }]}>
-          {isOpen ? 'Open now' : 'Closed'}
+          {isOpen ? t('shopProfile.openNow') : t('shopProfile.closed')}
         </Text>
       </View>
     );
 
   const metaParts = [
-    `${listings.length}${pagingRef.current.hasMore ? '+' : ''} products`,
-    distanceLabel ? `${distanceLabel} away` : sinceYear ? `Since ${sinceYear}` : null,
+    t('shopProfile.productsCount', { count: listings.length, plus: pagingRef.current.hasMore ? '+' : '' }),
+    distanceLabel ? t('shopProfile.distanceAway', { distance: distanceLabel }) : sinceYear ? t('shopProfile.since', { year: sinceYear }) : null,
   ].filter(Boolean);
 
   const renderHero = () => (
@@ -549,7 +554,7 @@ export default function ShopProfileScreen({ route, navigation }) {
             </View>
             <View style={styles.metaLine}>
               <Icon name="star" size={11} color={colors.warning} />
-              <Text style={styles.metaStrong}>{reviewCount ? rating.toFixed(1) : 'New'}</Text>
+              <Text style={styles.metaStrong}>{reviewCount ? rating.toFixed(1) : t('shopProfile.new')}</Text>
               {reviewCount ? <Text style={styles.metaText}>({reviewCount})</Text> : null}
               {metaParts.map((part) => (
                 <Text key={part} style={styles.metaText} numberOfLines={1}>
@@ -559,7 +564,7 @@ export default function ShopProfileScreen({ route, navigation }) {
             </View>
             {placeText ? (
               <Pressable onPress={openDirections} style={styles.metaLine} hitSlop={4}>
-                <Icon name="location" size={11} color={colors.primary} />
+                <Icon name="location" size={11} color={colors.icon} />
                 <Text style={[styles.metaText, styles.metaFlex]} numberOfLines={1}>
                   {shop.category ? `${shop.category} · ` : ''}
                   {placeText}
@@ -572,6 +577,13 @@ export default function ShopProfileScreen({ route, navigation }) {
             ) : null}
           </View>
         </View>
+        {ownerId ? (
+          <BadgeRow
+            userId={ownerId}
+            onSeeAll={isOwner ? () => navigation.navigate(ROUTES.BADGES) : undefined}
+            style={styles.badgeRow}
+          />
+        ) : null}
         {socials.length ? (
           <View style={styles.socialRow}>
             {socials.map((s) => {
@@ -626,14 +638,14 @@ export default function ShopProfileScreen({ route, navigation }) {
     >
       <View style={styles.tabBar}>
         <Animated.View style={[styles.tabIndicator, { width: tabWidth, transform: [{ translateX: tabSlide }] }]} />
-        {TABS.map((t) => {
-          const active = tab === t.key;
-          const count = t.key === 'products' ? listings.length : t.key === 'reviews' ? reviewCount : 0;
+        {TABS.map((tabItem) => {
+          const active = tab === tabItem.key;
+          const count = tabItem.key === 'products' ? listings.length : tabItem.key === 'reviews' ? reviewCount : 0;
           return (
-            <Pressable key={t.key} style={[styles.tabBtn, { width: tabWidth }]} onPress={() => setTab(t.key)}>
-              <Icon name={active ? t.activeIcon : t.icon} size={14} color={active ? '#FFFFFF' : colors.textMuted} />
+            <Pressable key={tabItem.key} style={[styles.tabBtn, { width: tabWidth }]} onPress={() => setTab(tabItem.key)}>
+              <Icon name={active ? tabItem.activeIcon : tabItem.icon} size={14} color={active ? '#FFFFFF' : colors.textMuted} />
               <Text style={[styles.tabText, active && styles.tabTextActive]} numberOfLines={1}>
-                {t.label}
+                {t(tabItem.label)}
               </Text>
               {count ? (
                 <View style={[styles.tabCount, active && styles.tabCountActive]}>
@@ -655,13 +667,13 @@ export default function ShopProfileScreen({ route, navigation }) {
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder={`Search in ${shop.name}`}
+            placeholder={t('shopProfile.searchIn', { name: shop.name })}
             placeholderTextColor={colors.textMuted}
             style={styles.searchInput}
             returnKeyType="search"
           />
           {query ? (
-            <Pressable onPress={() => setQuery('')} hitSlop={8}>
+            <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityLabel={t('shopProfile.clearSearch')}>
               <Icon name="close-circle" size={16} color={colors.textMuted} />
             </Pressable>
           ) : null}
@@ -670,7 +682,7 @@ export default function ShopProfileScreen({ route, navigation }) {
         <Pressable onPress={cycleSort} style={[styles.sortBtn, sortKey !== 'newest' && styles.sortBtnActive]}>
           <Icon name="swap-vertical" size={14} color={sortKey !== 'newest' ? '#FFFFFF' : colors.text} />
           <Text style={[styles.sortBtnText, sortKey !== 'newest' && styles.sortBtnTextActive]} numberOfLines={1}>
-            {SORTS.find((option) => option.key === sortKey)?.label || 'Newest'}
+            {t(SORTS.find((option) => option.key === sortKey)?.label || 'shopProfile.sortNewest')}
           </Text>
         </Pressable>
       </View>
@@ -697,7 +709,7 @@ export default function ShopProfileScreen({ route, navigation }) {
                     )}
                   </View>
                   <Text style={[styles.sideLabel, active && styles.sideLabelActive]} numberOfLines={2}>
-                    {cat.label}
+                    {cat.label === 'All' ? t('shopProfile.all') : cat.label}
                   </Text>
                   <Text style={styles.sideCount}>{cat.count}</Text>
                 </Pressable>
@@ -712,9 +724,9 @@ export default function ShopProfileScreen({ route, navigation }) {
               <View style={styles.emptyIcon}>
                 <Icon name="cube-outline" size={22} color="#FFFFFF" />
               </View>
-              <Text style={styles.emptyTitle}>{listings.length ? 'No products match' : 'No products yet'}</Text>
+              <Text style={styles.emptyTitle}>{listings.length ? t('shopProfile.noProductsMatch') : t('shopProfile.noProductsYet')}</Text>
               <Text style={styles.emptyBody}>
-                {listings.length ? 'Try another search or category.' : "This shop hasn't added products yet."}
+                {listings.length ? t('shopProfile.tryAnotherSearch') : t('shopProfile.noProductsBody')}
               </Text>
             </View>
           ) : (
@@ -764,7 +776,7 @@ export default function ShopProfileScreen({ route, navigation }) {
               <Icon key={i} name={i <= Math.round(rating) ? 'star' : 'star-outline'} size={13} color={colors.warning} />
             ))}
           </View>
-          <Text style={styles.ratingBigLabel}>{reviewCount} reviews</Text>
+          <Text style={styles.ratingBigLabel}>{t('shopProfile.reviewsCount', { count: reviewCount })}</Text>
         </View>
         <View style={styles.bars}>
           {[5, 4, 3, 2, 1].map((star) => {
@@ -788,8 +800,8 @@ export default function ShopProfileScreen({ route, navigation }) {
           <View style={styles.emptyIcon}>
             <Icon name="star-outline" size={22} color="#FFFFFF" />
           </View>
-          <Text style={styles.emptyTitle}>No reviews yet</Text>
-          <Text style={styles.emptyBody}>Reviews from buyers will appear here.</Text>
+          <Text style={styles.emptyTitle}>{t('shopProfile.noReviewsTitle')}</Text>
+          <Text style={styles.emptyBody}>{t('shopProfile.noReviewsBody')}</Text>
         </View>
       ) : (
         reviews.map((review, index) => (
@@ -799,12 +811,12 @@ export default function ShopProfileScreen({ route, navigation }) {
                 {review.reviewer?.avatarUrl ? (
                   <Image source={{ uri: resolveMediaUrl(review.reviewer.avatarUrl) }} style={styles.fillImage} />
                 ) : (
-                  <Text style={styles.reviewInitials}>{initials(review.reviewer?.name || 'Buyer')}</Text>
+                  <Text style={styles.reviewInitials}>{initials(review.reviewer?.name || t('shopProfile.buyer'))}</Text>
                 )}
               </View>
               <View style={styles.flex1}>
                 <Text style={styles.reviewName} numberOfLines={1}>
-                  {review.reviewer?.name || 'Buyer'}
+                  {review.reviewer?.name || t('shopProfile.buyer')}
                 </Text>
                 <View style={styles.starsRow}>
                   {[1, 2, 3, 4, 5].map((i) => (
@@ -819,7 +831,7 @@ export default function ShopProfileScreen({ route, navigation }) {
               <View style={styles.reviewItemRow}>
                 <Icon name="bag-check-outline" size={12} color={colors.textMuted} />
                 <Text style={styles.reviewItem} numberOfLines={1}>
-                  Bought: {review.listing.title}
+                  {t('shopProfile.bought', { title: review.listing.title })}
                 </Text>
               </View>
             ) : null}
@@ -842,21 +854,21 @@ export default function ShopProfileScreen({ route, navigation }) {
   const renderAbout = () => (
     <View style={styles.section}>
       <Reanimated.View entering={enterQuick(0)} style={styles.card}>
-        {renderCardHead('storefront', 'About the store')}
+        {renderCardHead('storefront', t('shopProfile.aboutStore'))}
         {shop.tagline ? <Text style={styles.tagline}>{shop.tagline}</Text> : null}
-        <Text style={styles.aboutText}>{shop.description?.trim() || 'No description provided.'}</Text>
+        <Text style={styles.aboutText}>{shop.description?.trim() || t('shopProfile.noDescription')}</Text>
       </Reanimated.View>
 
       <Reanimated.View entering={enterQuick(1)} style={styles.card}>
-        {renderCardHead('time', 'Opening hours', renderOpenPill())}
-        <Text style={styles.hoursText}>{shop.openingHours || 'Hours not set'}</Text>
+        {renderCardHead('time', t('shopProfile.openingHours'), renderOpenPill())}
+        <Text style={styles.hoursText}>{shop.openingHours === 'Open 24 hours' ? t('createShop.open24Hours') : shop.openingHours || t('shopProfile.hoursNotSet')}</Text>
         <View style={styles.weekRow}>
           {WEEK_DAYS.map((day, i) => {
             const open = !shop.openDays?.length || shop.openDays.includes(day);
             const today = i === todayIndex;
             return (
               <View key={day} style={[styles.dayChip, open && styles.dayChipOpen, today && styles.dayChipToday]}>
-                <Text style={[styles.dayText, open && styles.dayTextOpen]}>{day.slice(0, 2)}</Text>
+                <Text style={[styles.dayText, open && styles.dayTextOpen]}>{t(`shopProfile.daysShort.${day}`)}</Text>
               </View>
             );
           })}
@@ -864,7 +876,7 @@ export default function ShopProfileScreen({ route, navigation }) {
       </Reanimated.View>
 
       <Reanimated.View entering={enterQuick(2)} style={styles.card}>
-        {renderCardHead('information-circle', 'Store details')}
+        {renderCardHead('information-circle', t('shopProfile.storeDetails'))}
         {infoRows.map((row, index) => (
           <Pressable
             key={row.label}
@@ -915,7 +927,7 @@ export default function ShopProfileScreen({ route, navigation }) {
 
       <View pointerEvents="box-none" style={[styles.topBar, { height: barHeight, paddingTop: insets.top }]}>
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.topBarBg]} />
-        <Pressable onPress={() => navigation.goBack()} hitSlop={10} style={btnStyle}>
+        <Pressable onPress={() => navigation.goBack()} hitSlop={10} style={btnStyle} accessibilityLabel={t('shopProfile.back')}>
           <Icon name="chevron-back" size={22} color={btnIcon} />
         </Pressable>
         <Animated.View pointerEvents="none" style={[styles.topTitle, { opacity: titleOpacity }]}>
@@ -930,11 +942,11 @@ export default function ShopProfileScreen({ route, navigation }) {
             {shop.name}
           </Text>
         </Animated.View>
-        <Pressable onPress={shareShop} hitSlop={10} style={btnStyle}>
+        <Pressable onPress={shareShop} hitSlop={10} style={btnStyle} accessibilityLabel={t('shopProfile.share')}>
           <Icon name="share-social-outline" size={18} color={btnIcon} />
         </Pressable>
         {!isOwner ? (
-          <Pressable onPress={reportShop} hitSlop={10} style={btnStyle}>
+          <Pressable onPress={reportShop} hitSlop={10} style={btnStyle} accessibilityLabel={t('shopProfile.report')}>
             <Icon name="ellipsis-horizontal" size={18} color={btnIcon} />
           </Pressable>
         ) : null}
@@ -945,6 +957,7 @@ export default function ShopProfileScreen({ route, navigation }) {
 }
 
 const createStyles = (colors) => ({
+  badgeRow: { marginTop: 10 },
   root: {
     flex: 1,
     backgroundColor: colors.background,

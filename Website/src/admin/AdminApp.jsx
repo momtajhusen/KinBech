@@ -21,6 +21,7 @@ import Reports from './pages/Reports';
 import Trust from './pages/Trust';
 import Reviews from './pages/Reviews';
 import Notifications from './pages/Notifications';
+import PushNotifications from './pages/PushNotifications';
 import Settings from './pages/Settings';
 import Categories from './pages/Categories';
 import RestrictedKeywords from './pages/RestrictedKeywords';
@@ -28,6 +29,9 @@ import ErrorLog from './pages/ErrorLog';
 import AiModels from './pages/AiModels';
 import CallAccounts from './pages/CallAccounts';
 import Subscriptions from './pages/Subscriptions';
+import CheckInRewards from './pages/CheckInRewards';
+import Leaderboard from './pages/Leaderboard';
+import MeetupSpots from './pages/MeetupSpots';
 import ChangePassword from './pages/ChangePassword';
 import Activity from './pages/Activity';
 import Security from './pages/Security';
@@ -83,9 +87,13 @@ const PAGES = [
   ['error-log', ErrorLog],
   ['reviews', Reviews],
   ['notifications', Notifications],
+  ['push-notifications', PushNotifications],
   ['ai-models', AiModels],
   ['voice-calls', CallAccounts],
   ['subscriptions', Subscriptions],
+  ['check-in-rewards', CheckInRewards],
+  ['leaderboard', Leaderboard],
+  ['meetup-spots', MeetupSpots],
   ['settings', Settings],
   ['activity', Activity],
 ];

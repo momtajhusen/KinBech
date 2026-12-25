@@ -1,3 +1,5 @@
+import i18n from 'i18next';
+
 export const ROUTES = {
   SPLASH: 'Splash',
   ONBOARDING: 'Onboarding',
@@ -7,6 +9,7 @@ export const ROUTES = {
   ALL_CATEGORIES: 'AllCategories',
   EXPLORE: 'Explore',
   SEARCH_RESULTS: 'SearchResults',
+  DEAL_AREA_MAP: 'DealAreaMap',
   ITEM_DETAIL: 'ItemDetail',
   POST_LISTING: 'PostListing',
   EDIT_LISTING: 'EditListing',
@@ -37,6 +40,7 @@ export const ROUTES = {
   PAYMENT_METHODS: 'PaymentMethods',
   WALLET: 'Wallet',
   SUBSCRIPTION: 'Subscription',
+  BOOST_LISTING: 'BoostListing',
   PAYMENT_HISTORY: 'PaymentHistory',
   TESTER_MODE: 'TesterMode',
   CONTACT_US: 'ContactUs',
@@ -50,6 +54,14 @@ export const ROUTES = {
   SHOP_VERIFICATION: 'ShopVerification',
   INVITE_FRIENDS: 'InviteFriends',
   SHOP_PROFILE: 'ShopProfile',
+  SHOWROOM: 'Showroom',
+  GROUP_BUY: 'GroupBuy',
+  FLASH_DEAL: 'FlashDeal',
+  CHECK_IN: 'CheckIn',
+  SHOP_CHECKIN_QR: 'ShopCheckInQr',
+  LEADERBOARD: 'Leaderboard',
+  SAFE_MEETUP_SPOTS: 'SafeMeetupSpots',
+  BADGES: 'Badges',
   SHOP_DASHBOARD: 'ShopDashboard',
   SHOP_STOREFRONT_QR: 'ShopStorefrontQr',
 };
@@ -83,33 +95,29 @@ export function openItemDetail(navigationOrId, params) {
   };
 }
 
+const INFO_POINT_COUNTS = { SafetyTips: 5, Article: 9 };
+
+function infoPoints(section) {
+  return Array.from({ length: INFO_POINT_COUNTS[section] }, (_, i) =>
+    i18n.t(`chatSafety.${section === 'SafetyTips' ? 'tips' : 'article'}.point${i + 1}`)
+  );
+}
+
 export const INFO_COPY = {
-  SafetyTips: {
-    title: 'Stay Safe',
-    body: 'A few habits keep most deals safe.',
-    points: [
-      'Meet in a busy public place during the day.',
-      'Bring a friend for costly items.',
-      'Inspect and test the item before you pay.',
-      'Keep the conversation in KinBech chat.',
-      'Never share an OTP or bank PIN.',
-    ],
-    buttonRoute: ROUTES.HELP,
-    buttonLabel: 'Help Center',
+  get SafetyTips() {
+    return {
+      title: i18n.t('chatSafety.tips.title'),
+      body: i18n.t('chatSafety.tips.body'),
+      points: infoPoints('SafetyTips'),
+      buttonRoute: ROUTES.HELP,
+      buttonLabel: i18n.t('chatSafety.tips.buttonLabel'),
+    };
   },
-  Article: {
-    title: 'Safe Buying & Selling',
-    body: 'KinBech deals happen face to face, and payment goes straight to the seller. These habits protect both sides.',
-    points: [
-      'Check the seller first: trust level, reviews, and Verified badge on shops.',
-      'Keep chat and calls inside KinBech, so reports have the full history.',
-      'Meet in a busy public place, like a mall, cafe or near a police post.',
-      'Inspect and test the item before paying. Never send an advance or "booking" payment.',
-      'Pay in person with cash, eSewa, Khalti, IME Pay or bank transfer, and only once you are happy.',
-      'Never share an OTP, bank PIN or wallet password. KinBech will never ask for them.',
-      'Sellers: do not hand over the item until the payment shows in your account.',
-      'After the deal, mark it done in the chat and leave an honest review.',
-      'If something feels wrong, leave, then report or block the user from the chat menu.',
-    ],
+  get Article() {
+    return {
+      title: i18n.t('chatSafety.article.title'),
+      body: i18n.t('chatSafety.article.body'),
+      points: infoPoints('Article'),
+    };
   },
 };

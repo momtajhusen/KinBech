@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import Icon from '../components/Icon';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTranslation } from 'react-i18next';
 import { Image, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import GradientButton from '../components/GradientButton';
@@ -11,6 +12,7 @@ import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 import { useCategories } from '../utils/categories';
 
 export default function StoreCategorySelectionScreen({ navigation, route }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -61,13 +63,13 @@ export default function StoreCategorySelectionScreen({ navigation, route }) {
               ) : null}
               <View style={styles.headerBadge}>
                 <Icon name="storefront" size={12} color={colors.onGradient} />
-                <Text style={styles.headerBadgeText}>NEW STORE</Text>
+                <Text style={styles.headerBadgeText}>{t('storeCategory.badge')}</Text>
               </View>
             </View>
-            <Text style={styles.headerStep}>Step 1 of 2</Text>
+            <Text style={styles.headerStep}>{t('storeCategory.step', { current: 1, total: 2 })}</Text>
           </View>
-          <Text style={styles.title}>What does your shop sell?</Text>
-          <Text style={styles.subtitle}>Pick the closest match. Buyers browse stores by this category on Explore.</Text>
+          <Text style={styles.title}>{t('storeCategory.title')}</Text>
+          <Text style={styles.subtitle}>{t('storeCategory.subtitle')}</Text>
           <View style={styles.progressTrack}>
             <View style={[styles.progressSeg, styles.progressSegDone]} />
             <View style={styles.progressSeg} />
@@ -75,11 +77,11 @@ export default function StoreCategorySelectionScreen({ navigation, route }) {
           <View style={styles.stepRow}>
             <View style={styles.step}>
               <Icon name={selectedCategory ? 'checkmark-circle' : 'ellipse-outline'} size={12} color={colors.onGradient} />
-              <Text style={[styles.stepText, styles.stepTextDone]}>Category</Text>
+              <Text style={[styles.stepText, styles.stepTextDone]}>{t('storeCategory.stepCategory')}</Text>
             </View>
             <View style={styles.step}>
               <Icon name="ellipse-outline" size={12} color="rgba(255,255,255,0.7)" />
-              <Text style={styles.stepText}>Shop details</Text>
+              <Text style={styles.stepText}>{t('storeCategory.stepDetails')}</Text>
             </View>
           </View>
         </LinearGradient>
@@ -89,7 +91,7 @@ export default function StoreCategorySelectionScreen({ navigation, route }) {
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Search categories, e.g. pharmacy"
+            placeholder={t('storeCategory.searchPlaceholder')}
             placeholderTextColor={colors.textTertiary}
             style={styles.searchInput}
             returnKeyType="search"
@@ -146,17 +148,17 @@ export default function StoreCategorySelectionScreen({ navigation, route }) {
             <View style={styles.emptyIcon}>
               <Icon name="search" size={22} color={colors.textMuted} />
             </View>
-            <Text style={styles.emptyTitle}>No category matches “{query.trim()}”</Text>
-            <Text style={styles.emptyText}>Try a shorter word, or pick the closest category from the list.</Text>
+            <Text style={styles.emptyTitle}>{t('storeCategory.noMatch', { query: query.trim() })}</Text>
+            <Text style={styles.emptyText}>{t('storeCategory.noMatchHint')}</Text>
             <Pressable onPress={() => setQuery('')} style={styles.emptyBtn}>
-              <Text style={styles.emptyBtnText}>Show all categories</Text>
+              <Text style={styles.emptyBtnText}>{t('storeCategory.showAll')}</Text>
             </Pressable>
           </View>
         )}
 
         <View style={styles.noteCard}>
           <Icon name="information-circle" size={20} color={colors.info} />
-          <Text style={styles.noteText}>Not an exact fit? Choose the closest one. You can still post any product in your store.</Text>
+          <Text style={styles.noteText}>{t('storeCategory.note')}</Text>
         </View>
       </ScrollView>
 
@@ -168,7 +170,7 @@ export default function StoreCategorySelectionScreen({ navigation, route }) {
           </View>
         ) : null}
         <GradientButton
-          title={selectedCategory ? 'Continue to shop details' : 'Pick a category'}
+          title={selectedCategory ? t('storeCategory.continue') : t('storeCategory.pick')}
           icon={selectedCategory ? 'arrow-forward' : undefined}
           disabled={!selectedCategory}
           onPress={handleContinue}

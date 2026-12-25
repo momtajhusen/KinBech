@@ -12,6 +12,7 @@ import {
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTranslation } from 'react-i18next';
 import { FadeInDown, withSpring, withTiming } from 'react-native-reanimated';
 import Icon from './Icon';
 import { PressableScale, Reanimated } from './Motion';
@@ -81,6 +82,7 @@ function clamp(value, min, max) {
 }
 
 function ImageCropSheet({ visible, uri, aspect = [4, 5], maxWidth = 1080, onCancel, onDone }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { width: screenW, height: screenH } = useWindowDimensions();
@@ -231,8 +233,8 @@ function ImageCropSheet({ visible, uri, aspect = [4, 5], maxWidth = 1080, onCanc
               <Icon name="crop" size={18} color="#FFFFFF" />
             </LinearGradient>
             <View style={styles.headerText}>
-              <Text style={styles.title}>Crop photo</Text>
-              <Text style={styles.subtitle}>Drag to move · pinch to zoom</Text>
+              <Text style={styles.title}>{t('imageCrop.title')}</Text>
+              <Text style={styles.subtitle}>{t('imageCrop.subtitle')}</Text>
             </View>
             <Pressable style={styles.iconBtn} onPress={onCancel} hitSlop={8}>
               <Icon name="close" size={20} color={colors.textSecondary} />
@@ -280,7 +282,7 @@ function ImageCropSheet({ visible, uri, aspect = [4, 5], maxWidth = 1080, onCanc
                 ) : (
                   <>
                     <Icon name="checkmark-circle" size={19} color="#FFFFFF" />
-                    <Text style={styles.useText}>Use photo</Text>
+                    <Text style={styles.useText}>{t('imageCrop.use')}</Text>
                   </>
                 )}
               </LinearGradient>

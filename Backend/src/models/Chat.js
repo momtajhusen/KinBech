@@ -7,7 +7,7 @@ const chatSchema = new mongoose.Schema(
     lastMessage: { type: String, default: '' },
     lastMessageAt: { type: Date, default: Date.now },
     lastMessageSender: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
-    lastMessageKind: { type: String, enum: ['text', 'call', 'voice'], default: 'text' },
+    lastMessageKind: { type: String, enum: ['text', 'call', 'voice', 'offer', 'spot'], default: 'text' },
     /** Messages that matched scam phrases (advance payment, off-platform, OTP). */
     safetyFlags: { type: Number, default: 0 },
     lastSafetyFlagAt: { type: Date, default: null },
@@ -29,8 +29,20 @@ const chatSchema = new mongoose.Schema(
       buyerGotWordAt: { type: Date, default: null },
       promptedAt: { type: Date, default: null },
     },
+    /** Deal room price negotiation for the chat's listing (utils/dealOffers). */
+    offer: {
+      status: { type: String, enum: ['none', 'open', 'accepted', 'rejected'], default: 'none' },
+      amount: { type: Number, default: null },
+      by: { type: String, enum: ['', 'buyer', 'seller'], default: '' },
+      /** Bumped on every change so two taps at once cannot both win. */
+      round: { type: Number, default: 0 },
+      updatedAt: { type: Date, default: null },
+      agreedAt: { type: Date, default: null },
+    },
     meetupConfirmed: { type: Boolean, default: false },
     meetupPlace: { type: String, default: '' },
+    /** Safe meetup spot picked in this chat (latest one shared). */
+    meetupSpot: { type: mongoose.Schema.Types.ObjectId, ref: 'MeetupSpot', default: null },
     meetupAt: { type: Date, default: null },
     typing: {
       user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },

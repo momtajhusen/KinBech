@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import Icon from '../../components/Icon';
 import { Ping, PressableScale, Pulse, Reanimated, Shimmer, enterCard, enterUp } from '../../components/Motion';
 import { AdminHeader, CountUp, GrowBar, clayGreen, clayPressed, toneColors } from '../../components/admin/AdminKit';
@@ -12,28 +13,29 @@ import { formatCount, ROLE_LABELS, timeAgo } from '../../utils/admin';
 import { screenLabel } from '../../utils/liveScreens';
 
 const QUEUES = [
-  { key: 'pending-review', label: 'Review', icon: 'hourglass', tone: 'warning', go: ['AdminTabs', { screen: 'AdminListings' }] },
-  { key: 'reports', label: 'Reports', icon: 'flag', tone: 'error', go: ['AdminTabs', { screen: 'AdminReports' }] },
-  { key: 'scam-monitor', label: 'Scam flags', icon: 'warning', tone: 'error', go: ['AdminScam'] },
-  { key: 'shop-verification', label: 'Shops', icon: 'storefront', tone: 'info', go: ['AdminShops', { initial: 'pending' }] },
-  { key: 'subscriptions', label: 'Payments', icon: 'wallet', tone: 'success', go: ['AdminPayments'] },
-  { key: 'support', label: 'Support', icon: 'headset', tone: 'info', go: ['AdminSupport'] },
+  { key: 'pending-review', labelKey: 'adminDashboard.queues.review', icon: 'hourglass', tone: 'warning', go: ['AdminTabs', { screen: 'AdminListings' }] },
+  { key: 'reports', labelKey: 'adminDashboard.queues.reports', icon: 'flag', tone: 'error', go: ['AdminTabs', { screen: 'AdminReports' }] },
+  { key: 'scam-monitor', labelKey: 'adminDashboard.queues.scamFlags', icon: 'warning', tone: 'error', go: ['AdminScam'] },
+  { key: 'shop-verification', labelKey: 'adminDashboard.queues.shops', icon: 'storefront', tone: 'info', go: ['AdminShops', { initial: 'pending' }] },
+  { key: 'subscriptions', labelKey: 'adminDashboard.queues.payments', icon: 'wallet', tone: 'success', go: ['AdminPayments'] },
+  { key: 'support', labelKey: 'adminDashboard.queues.support', icon: 'headset', tone: 'info', go: ['AdminSupport'] },
 ];
 
 const LISTING_STATES = [
-  { key: 'active', label: 'Active', tone: 'success', icon: 'checkmark-circle' },
-  { key: 'pending', label: 'Pending', tone: 'warning', icon: 'hourglass' },
-  { key: 'sold', label: 'Sold', tone: 'info', icon: 'bag-check' },
-  { key: 'removed', label: 'Removed', tone: 'error', icon: 'trash' },
-  { key: 'hidden', label: 'Hidden', tone: 'muted', icon: 'eye-off' },
+  { key: 'active', labelKey: 'adminDashboard.states.active', tone: 'success', icon: 'checkmark-circle' },
+  { key: 'pending', labelKey: 'adminDashboard.states.pending', tone: 'warning', icon: 'hourglass' },
+  { key: 'sold', labelKey: 'adminDashboard.states.sold', tone: 'info', icon: 'bag-check' },
+  { key: 'removed', labelKey: 'adminDashboard.states.removed', tone: 'error', icon: 'trash' },
+  { key: 'hidden', labelKey: 'adminDashboard.states.hidden', tone: 'muted', icon: 'eye-off' },
 ];
 
 const TRENDS = [
-  { key: 'listings', label: 'Listings', icon: 'pricetags' },
-  { key: 'signups', label: 'Sign-ups', icon: 'person-add' },
-  { key: 'sold', label: 'Sold', icon: 'bag-check' },
+  { key: 'listings', labelKey: 'adminDashboard.trends.listings', icon: 'pricetags' },
+  { key: 'signups', labelKey: 'adminDashboard.trends.signups', icon: 'person-add' },
+  { key: 'sold', labelKey: 'adminDashboard.trends.sold', icon: 'bag-check' },
 ];
 
+/** Server day names; shown through `adminDashboard.weekdays.<day>`. */
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 function changeLabel(pct) {
@@ -64,6 +66,7 @@ function dateSeries(series) {
 }
 
 export default function AdminDashboardScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -126,7 +129,9 @@ export default function AdminDashboardScreen({ navigation }) {
   const listingsBy = breakdown.listings || {};
   const usersBy = breakdown.users || {};
   const shopsBy = breakdown.shops || {};
-  const firstName = String(user?.name || 'Admin').split(' ')[0];
+  const firstName = String(user?.name || t('adminDashboard.adminFallback')).split(' ')[0];
+  const roleLabel = ROLE_LABELS[user?.role] ? t(`adminKit.roles.${user.role}`) : t('adminKit.roles.fallback');
+  const dayLabel = (day) => (day ? t(`adminDashboard.weekdays.${day}`) : '');
 
   const queues = QUEUES.filter((q) => counts[q.key] != null);
   const waiting = queues.reduce((sum, q) => sum + (Number(counts[q.key]) || 0), 0);
@@ -151,15 +156,15 @@ export default function AdminDashboardScreen({ navigation }) {
   const deals = changeLabel(stats.transactionsChangePct);
 
   const kpis = [
-    { label: 'Users', value: stats.totalUsers, icon: 'people', tone: 'info', sub: usersBy.newThisWeek != null ? `+${usersBy.newThisWeek} this week` : '', go: ['AdminTabs', { screen: 'AdminUsers' }] },
-    { label: 'Live ads', value: stats.activeListings, icon: 'pricetags', tone: 'success', sub: listingsBy.total ? `${percent(stats.activeListings, listingsBy.total)}% of ${formatCount(listingsBy.total)}` : '', go: ['AdminTabs', { screen: 'AdminListings' }] },
-    { label: 'Active 7d', value: usersBy.activeThisWeek, icon: 'pulse', tone: 'success', sub: stats.totalUsers ? `${percent(usersBy.activeThisWeek, stats.totalUsers)}% of users` : '' },
-    { label: 'Sold total', value: listingsBy.sold, icon: 'bag-check', tone: 'info', sub: stats.transactionsToday ? `${stats.transactionsToday} today` : 'none today' },
-    { label: 'Shops', value: shopsBy.total, icon: 'storefront', tone: 'info', sub: shopsBy.total != null ? `${shopsBy.verified || 0} verified` : '', go: ['AdminShops'] },
-    { label: 'Messages', value: breakdown.messagesToday, icon: 'chatbubbles', tone: 'success', sub: 'today' },
-    { label: 'Pending', value: listingsBy.pending, icon: 'hourglass', tone: 'warning', sub: 'to review', go: ['AdminTabs', { screen: 'AdminListings' }] },
-    { label: 'Suspended', value: usersBy.suspended, icon: 'ban', tone: 'error', sub: 'accounts' },
-    { label: 'Testers', value: usersBy.testers, icon: 'flask', tone: 'warning', sub: 'sandbox', go: ['AdminTesters'] },
+    { id: 'users', label: t('adminDashboard.kpi.users'), value: stats.totalUsers, icon: 'people', tone: 'info', sub: usersBy.newThisWeek != null ? t('adminDashboard.kpi.newThisWeek', { count: usersBy.newThisWeek }) : '', go: ['AdminTabs', { screen: 'AdminUsers' }] },
+    { id: 'liveAds', label: t('adminDashboard.kpi.liveAds'), value: stats.activeListings, icon: 'pricetags', tone: 'success', sub: listingsBy.total ? t('adminDashboard.kpi.pctOf', { pct: percent(stats.activeListings, listingsBy.total), total: formatCount(listingsBy.total) }) : '', go: ['AdminTabs', { screen: 'AdminListings' }] },
+    { id: 'active7d', label: t('adminDashboard.kpi.active7d'), value: usersBy.activeThisWeek, icon: 'pulse', tone: 'success', sub: stats.totalUsers ? t('adminDashboard.kpi.pctOfUsers', { pct: percent(usersBy.activeThisWeek, stats.totalUsers) }) : '' },
+    { id: 'soldTotal', label: t('adminDashboard.kpi.soldTotal'), value: listingsBy.sold, icon: 'bag-check', tone: 'info', sub: stats.transactionsToday ? t('adminDashboard.kpi.countToday', { count: stats.transactionsToday }) : t('adminDashboard.kpi.noneToday') },
+    { id: 'shops', label: t('adminDashboard.kpi.shops'), value: shopsBy.total, icon: 'storefront', tone: 'info', sub: shopsBy.total != null ? t('adminDashboard.kpi.verified', { count: shopsBy.verified || 0 }) : '', go: ['AdminShops'] },
+    { id: 'messages', label: t('adminDashboard.kpi.messages'), value: breakdown.messagesToday, icon: 'chatbubbles', tone: 'success', sub: t('adminDashboard.kpi.today') },
+    { id: 'pending', label: t('adminDashboard.kpi.pending'), value: listingsBy.pending, icon: 'hourglass', tone: 'warning', sub: t('adminDashboard.kpi.toReview'), go: ['AdminTabs', { screen: 'AdminListings' }] },
+    { id: 'suspended', label: t('adminDashboard.kpi.suspended'), value: usersBy.suspended, icon: 'ban', tone: 'error', sub: t('adminDashboard.kpi.accounts') },
+    { id: 'testers', label: t('adminDashboard.kpi.testers'), value: usersBy.testers, icon: 'flask', tone: 'warning', sub: t('adminDashboard.kpi.sandbox'), go: ['AdminTesters'] },
   ];
 
   return (
@@ -170,8 +175,8 @@ export default function AdminDashboardScreen({ navigation }) {
       >
         <AdminHeader
           icon="grid"
-          title={`Namaste, ${firstName}`}
-          subtitle={`${ROLE_LABELS[user?.role] || 'Admin'} · ${user?.email || 'KinBech platform'}`}
+          title={t('adminDashboard.greeting', { name: firstName })}
+          subtitle={`${roleLabel} · ${user?.email || t('adminDashboard.platform')}`}
         />
 
         {!data && !error ? <ActivityIndicator style={styles.loader} color={colors.primary} /> : null}
@@ -180,7 +185,7 @@ export default function AdminDashboardScreen({ navigation }) {
             <Icon name="cloud-offline" size={28} color={colors.error} />
             <Text style={styles.errorText}>{error}</Text>
             <Pressable onPress={load} style={styles.retryBtn}>
-              <Text style={styles.retryText}>Try again</Text>
+              <Text style={styles.retryText}>{t('adminKit.tryAgain')}</Text>
             </Pressable>
           </View>
         ) : null}
@@ -193,14 +198,14 @@ export default function AdminDashboardScreen({ navigation }) {
               </View>
               <View style={styles.heroTop}>
                 <Ping size={7} color="#B9F6CA" />
-                <Text style={styles.heroEyebrow}>PLATFORM PULSE</Text>
+                <Text style={styles.heroEyebrow}>{t('adminDashboard.pulse')}</Text>
                 <Icon name="time-outline" size={11} color="rgba(255,255,255,0.75)" />
-                <Text style={styles.heroUpdated}>{timeAgo(data.refreshedAt) || 'now'}</Text>
+                <Text style={styles.heroUpdated}>{timeAgo(data.refreshedAt) || t('adminDashboard.now')}</Text>
               </View>
               <View style={styles.heroMain}>
                 <View style={styles.flex1}>
                   <CountUp value={stats.dau} format={formatCount} style={styles.heroValue} />
-                  <Text style={styles.heroLabel}>active today · {activeShare}% of {formatCount(stats.totalUsers)} users</Text>
+                  <Text style={styles.heroLabel}>{t('adminDashboard.activeToday', { pct: activeShare, total: formatCount(stats.totalUsers) })}</Text>
                   <View style={styles.heroTrack}>
                     <GrowBar
                       key={`hero-${activeShare}`}
@@ -214,15 +219,15 @@ export default function AdminDashboardScreen({ navigation }) {
                   <Pulse active={waiting > 0} to={1.06} pause={2400} style={styles.heroBadge}>
                     <Icon name="notifications" size={14} color="rgba(255,255,255,0.9)" />
                     <CountUp value={waiting} style={styles.heroBadgeValue} />
-                    <Text style={styles.heroBadgeLabel}>need you</Text>
+                    <Text style={styles.heroBadgeLabel}>{t('adminDashboard.needYou')}</Text>
                   </Pulse>
                 </PressableScale>
               </View>
               <View style={styles.heroStats}>
-                <HeroStat styles={styles} icon="person-add" label="Sign-ups" value={stats.signupsToday} change={signups} />
-                <HeroStat styles={styles} icon="add-circle" label="New ads" value={stats.newListingsToday} />
-                <HeroStat styles={styles} icon="bag-check" label="Deals" value={stats.transactionsToday} change={deals} />
-                <HeroStat styles={styles} icon="flag" label="Reports" value={stats.pendingReports} />
+                <HeroStat styles={styles} icon="person-add" label={t('adminDashboard.hero.signups')} value={stats.signupsToday} change={signups} />
+                <HeroStat styles={styles} icon="add-circle" label={t('adminDashboard.hero.newAds')} value={stats.newListingsToday} />
+                <HeroStat styles={styles} icon="bag-check" label={t('adminDashboard.hero.deals')} value={stats.transactionsToday} change={deals} />
+                <HeroStat styles={styles} icon="flag" label={t('adminDashboard.hero.reports')} value={stats.pendingReports} />
               </View>
             </Reanimated.View>
 
@@ -239,16 +244,16 @@ export default function AdminDashboardScreen({ navigation }) {
               <View style={styles.flex1}>
                 <View style={styles.liveHead}>
                   <CountUp value={liveNow?.summary?.live || 0} style={styles.liveValue} />
-                  <Text style={styles.liveLabel}>in the app right now</Text>
+                  <Text style={styles.liveLabel}>{t('adminDashboard.inAppNow')}</Text>
                 </View>
                 <Text style={styles.liveSub} numberOfLines={1}>
                   {liveNow
-                    ? `${liveNow.summary.signedIn} signed in · ${liveNow.summary.guests} guests${liveNow.byScreen?.[0] ? ` · most on ${screenLabel(liveNow.byScreen[0].name)}` : ''}`
-                    : 'Checking who is online…'}
+                    ? `${t('adminDashboard.liveSummary', { signedIn: liveNow.summary.signedIn, guests: liveNow.summary.guests })}${liveNow.byScreen?.[0] ? ` · ${t('adminDashboard.mostOn', { screen: screenLabel(liveNow.byScreen[0].name) })}` : ''}`
+                    : t('adminDashboard.checkingOnline')}
                 </Text>
               </View>
               <View style={styles.liveBadge}>
-                <Text style={styles.liveBadgeText}>LIVE</Text>
+                <Text style={styles.liveBadgeText}>{t('adminDashboard.live')}</Text>
                 <Icon name="chevron-forward" size={13} color={colors.white} />
               </View>
             </PressableScale>
@@ -258,7 +263,7 @@ export default function AdminDashboardScreen({ navigation }) {
                 const tone = toneColors(colors, kpi.tone);
                 return (
                   <PressableScale
-                    key={kpi.label}
+                    key={kpi.id}
                     entering={enterCard(index + 1, 40)}
                     disabled={!kpi.go}
                     scaleTo={0.94}
@@ -282,7 +287,7 @@ export default function AdminDashboardScreen({ navigation }) {
 
             {queues.length ? (
               <>
-                <SectionTitle styles={styles} icon="flash" title="Needs your attention" note={waiting ? `${waiting} open` : 'All clear'} />
+                <SectionTitle styles={styles} icon="flash" title={t('adminDashboard.needsAttention')} note={waiting ? t('adminDashboard.openCount', { count: waiting }) : t('adminDashboard.allClear')} />
                 <View style={styles.queueGrid}>
                   {queues.map((queue, index) => {
                     const tone = toneColors(colors, queue.tone);
@@ -302,7 +307,7 @@ export default function AdminDashboardScreen({ navigation }) {
                           </View>
                         </Pulse>
                         <CountUp value={n} style={[styles.queueCount, { color: n ? tone.fg : colors.textMuted }]} />
-                        <Text style={styles.queueLabel} numberOfLines={1}>{queue.label}</Text>
+                        <Text style={styles.queueLabel} numberOfLines={1}>{t(queue.labelKey)}</Text>
                         {n === 0 ? <Icon name="checkmark-circle" size={11} color={colors.success} style={styles.queueDone} /> : null}
                       </PressableScale>
                     );
@@ -311,27 +316,27 @@ export default function AdminDashboardScreen({ navigation }) {
               </>
             ) : null}
 
-            <SectionTitle styles={styles} icon="analytics" title="Last 7 days" />
+            <SectionTitle styles={styles} icon="analytics" title={t('adminDashboard.last7Days')} />
             <Reanimated.View entering={enterUp(1)} style={[styles.panel, styles.padded]}>
               <View style={styles.segment}>
-                {TRENDS.map((t) => (
+                {TRENDS.map((item) => (
                   <PressableScale
-                    key={t.key}
-                    onPress={() => setTrend(t.key)}
+                    key={item.key}
+                    onPress={() => setTrend(item.key)}
                     scaleTo={0.94}
                     style={styles.flex1}
-                    contentStyle={[styles.segmentBtn, trend === t.key && styles.segmentActive]}
+                    contentStyle={[styles.segmentBtn, trend === item.key && styles.segmentActive]}
                   >
-                    <Icon name={t.icon} size={13} color={trend === t.key ? colors.white : colors.textTertiary} />
-                    <Text style={[styles.segmentText, trend === t.key && styles.segmentTextActive]}>{t.label}</Text>
+                    <Icon name={item.icon} size={13} color={trend === item.key ? colors.white : colors.textTertiary} />
+                    <Text style={[styles.segmentText, trend === item.key && styles.segmentTextActive]}>{t(item.labelKey)}</Text>
                   </PressableScale>
                 ))}
               </View>
               <View style={styles.trendStats}>
-                <TrendStat styles={styles} label="Total" value={seriesTotal} />
-                <TrendStat styles={styles} label="Per day" value={(seriesTotal / Math.max(1, series.length)).toFixed(1)} />
-                <TrendStat styles={styles} label="Best day" value={best?.value ? `${best.label} · ${best.value}` : '–'} />
-                {baseline != null ? <TrendStat styles={styles} label="Usual" value={`${baseline}/day`} /> : null}
+                <TrendStat styles={styles} label={t('adminDashboard.trend.total')} value={seriesTotal} />
+                <TrendStat styles={styles} label={t('adminDashboard.trend.perDay')} value={(seriesTotal / Math.max(1, series.length)).toFixed(1)} />
+                <TrendStat styles={styles} label={t('adminDashboard.trend.bestDay')} value={best?.value ? `${dayLabel(best.label)} · ${best.value}` : '–'} />
+                {baseline != null ? <TrendStat styles={styles} label={t('adminDashboard.trend.usual')} value={t('adminDashboard.trend.perDayValue', { count: baseline })} /> : null}
               </View>
               <View style={styles.chart}>
                 {series.map((d, i) => {
@@ -346,7 +351,7 @@ export default function AdminDashboardScreen({ navigation }) {
                           style={[styles.bar, !last && styles.barPast, { height: `${Math.max(4, (d.value / seriesMax) * 100)}%` }]}
                         />
                       </View>
-                      <Text style={[styles.barDay, last && styles.barValueToday]}>{last ? 'Today' : d.label}</Text>
+                      <Text style={[styles.barDay, last && styles.barValueToday]}>{last ? t('adminDashboard.today') : dayLabel(d.label)}</Text>
                     </View>
                   );
                 })}
@@ -355,7 +360,7 @@ export default function AdminDashboardScreen({ navigation }) {
 
             {listingsBy.total ? (
               <>
-                <SectionTitle styles={styles} icon="pie-chart" title="Listing health" note={`${formatCount(listingsBy.total)} total`} />
+                <SectionTitle styles={styles} icon="pie-chart" title={t('adminDashboard.listingHealth')} note={t('adminDashboard.totalCount', { total: formatCount(listingsBy.total) })} />
                 <Reanimated.View entering={enterUp(2)} style={[styles.panel, styles.padded]}>
                   <View style={styles.stackBar}>
                     {LISTING_STATES.filter((s) => listingsBy[s.key]).map((s, i) => (
@@ -373,7 +378,7 @@ export default function AdminDashboardScreen({ navigation }) {
                       return (
                         <View key={s.key} style={styles.legendItem}>
                           <Icon name={s.icon} size={12} color={tone.fg} />
-                          <Text style={styles.legendLabel}>{s.label}</Text>
+                          <Text style={styles.legendLabel}>{t(s.labelKey)}</Text>
                           <Text style={styles.legendValue}>{formatCount(listingsBy[s.key] || 0)}</Text>
                           <Text style={styles.legendPct}>{percent(listingsBy[s.key], listingsBy.total)}%</Text>
                         </View>
@@ -386,7 +391,7 @@ export default function AdminDashboardScreen({ navigation }) {
 
             {topCategories.length ? (
               <>
-                <SectionTitle styles={styles} icon="trophy" title="Top categories" note="new ads, 7 days" />
+                <SectionTitle styles={styles} icon="trophy" title={t('adminDashboard.topCategories')} note={t('adminDashboard.topCategoriesNote')} />
                 <Reanimated.View entering={enterUp(3)} style={[styles.panel, styles.padded, styles.catPanel]}>
                   {topCategories.map((c, i) => (
                     <View key={c.category} style={styles.catRow}>
@@ -411,7 +416,7 @@ export default function AdminDashboardScreen({ navigation }) {
 
             {(data.attentionItems || []).length ? (
               <>
-                <SectionTitle styles={styles} icon="alert-circle" title="Alerts" note={`${data.attentionItems.length}`} />
+                <SectionTitle styles={styles} icon="alert-circle" title={t('adminDashboard.alerts')} note={`${data.attentionItems.length}`} />
                 <View style={styles.panel}>
                   {data.attentionItems.slice(0, 6).map((item, i, arr) => {
                     const tone = toneColors(colors, item.priority === 'High' ? 'error' : 'warning');
@@ -427,7 +432,7 @@ export default function AdminDashboardScreen({ navigation }) {
                         <View style={styles.flex1}>
                           <View style={styles.feedHead}>
                             <Text style={styles.feedTitle} numberOfLines={1}>{item.title}</Text>
-                            <Text style={[styles.priority, { color: tone.fg, backgroundColor: tone.bg }]}>{item.priority}</Text>
+                            <Text style={[styles.priority, { color: tone.fg, backgroundColor: tone.bg }]}>{t(`adminDashboard.priority.${item.priority}`, { defaultValue: item.priority })}</Text>
                           </View>
                           <Text style={styles.feedBody} numberOfLines={2}>{item.description}</Text>
                           {item.time ? (
@@ -446,7 +451,7 @@ export default function AdminDashboardScreen({ navigation }) {
 
             {(data.recentActivity || []).length ? (
               <>
-                <SectionTitle styles={styles} icon="pulse" title="Recent activity" />
+                <SectionTitle styles={styles} icon="pulse" title={t('adminDashboard.recentActivity')} />
                 <View style={styles.panel}>
                   {data.recentActivity.slice(0, 8).map((item, i, arr) => (
                     <Reanimated.View key={item.id || i} entering={enterUp(i, 50)} style={styles.feedRow}>
@@ -488,7 +493,7 @@ function SectionTitle({ styles, title, note, icon }) {
     <View style={styles.sectionRow}>
       {icon ? (
         <View style={styles.sectionIcon}>
-          <Icon name={icon} size={13} color={colors.primary} />
+          <Icon name={icon} size={13} color={colors.icon} />
         </View>
       ) : null}
       <Text style={styles.sectionTitle}>{title}</Text>

@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import Icon from '../components/Icon';
 import { useFocusEffect } from '@react-navigation/native';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
@@ -12,6 +13,7 @@ import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 import { usePullRefresh, refreshControl } from '../hooks/usePullRefresh';
 
 export default function MyPurchasesScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -48,9 +50,9 @@ export default function MyPurchasesScreen({ navigation }) {
           <Icon name="chevron-back" size={22} color={colors.white} />
         </Pressable>
         <View style={styles.headerCopy}>
-          <Text style={styles.headerTitle}>My Purchases</Text>
+          <Text style={styles.headerTitle}>{t('myPurchases.title')}</Text>
           <Text style={styles.headerSubtitle}>
-            {items.length} {items.length === 1 ? 'item' : 'items'}
+            {t('myPurchases.itemCount', { count: items.length })}
             {items.length ? ` · ${formatPrice(total)}` : ''}
           </Text>
         </View>
@@ -71,14 +73,14 @@ export default function MyPurchasesScreen({ navigation }) {
         ) : loaded && items.length === 0 ? (
           <View style={styles.emptyBox}>
             <View style={styles.emptyIcon}>
-              <Icon name="cart-outline" size={22} color={colors.primary} />
+              <Icon name="cart-outline" size={22} color={colors.icon} />
             </View>
-            <Text style={styles.emptyTitle}>No purchases yet</Text>
+            <Text style={styles.emptyTitle}>{t('myPurchases.emptyTitle')}</Text>
             <Text style={styles.emptySubtitle}>
-              Items you buy or confirm a meetup for will appear here.
+              {t('myPurchases.emptyBody')}
             </Text>
             <Pressable style={styles.emptyCta} onPress={() => navigateToTab(navigation, TABS.HOME)}>
-              <Text style={styles.emptyCtaText}>Browse items</Text>
+              <Text style={styles.emptyCtaText}>{t('myPurchases.browse')}</Text>
             </Pressable>
           </View>
         ) : (
@@ -129,7 +131,7 @@ export default function MyPurchasesScreen({ navigation }) {
                     { backgroundColor: item.status === 'sold' ? colors.statusSold : colors.statusActive },
                   ]}
                 >
-                  <Text style={styles.statusText}>{item.status === 'sold' ? 'Bought' : 'Meetup'}</Text>
+                  <Text style={styles.statusText}>{item.status === 'sold' ? t('myPurchases.bought') : t('myPurchases.meetup')}</Text>
                 </View>
               </Pressable>
             );

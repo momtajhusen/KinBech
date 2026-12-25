@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTranslation } from 'react-i18next';
 import { Animated, Dimensions, Easing, Image, Modal, Pressable, Text, View } from 'react-native';
 import Icon from './Icon';
 import { resolveMediaUrl } from '../utils/listing';
@@ -24,6 +25,7 @@ export function chooseAccount(accounts) {
 }
 
 export default function AccountChoiceModal() {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [choice, setChoice] = useState(null);
@@ -59,14 +61,14 @@ export default function AccountChoiceModal() {
     {
       type: 'admin',
       icon: 'shield-checkmark',
-      title: 'Admin panel',
-      text: `${ROLE_LABELS[admin.role] || 'Admin'}${admin.name ? ` · ${admin.name}` : ''}`,
+      title: t('accountChoice.adminTitle'),
+      text: `${ROLE_LABELS[admin.role] || t('accountChoice.admin')}${admin.name ? ` · ${admin.name}` : ''}`,
     },
     {
       type: 'user',
       icon: 'person',
-      title: 'My KinBech account',
-      text: user.name ? `Buy and sell as ${user.name}` : 'Buy, sell and chat',
+      title: t('accountChoice.userTitle'),
+      text: user.name ? t('accountChoice.buySellAs', { name: user.name }) : t('accountChoice.buySellChat'),
       avatar,
     },
   ];
@@ -87,8 +89,8 @@ export default function AccountChoiceModal() {
             },
           ]}
         >
-          <Text style={styles.title}>Which account?</Text>
-          <Text style={styles.subtitle}>This Google account opens two KinBech accounts. Pick one to continue.</Text>
+          <Text style={styles.title}>{t('accountChoice.title')}</Text>
+          <Text style={styles.subtitle}>{t('accountChoice.subtitle')}</Text>
 
           {options.map((option) => (
             <Pressable
@@ -114,7 +116,7 @@ export default function AccountChoiceModal() {
           ))}
 
           <Pressable onPress={() => finish(null)} style={({ pressed }) => [styles.cancel, pressed && styles.pressed]}>
-            <Text style={styles.cancelText}>Cancel</Text>
+            <Text style={styles.cancelText}>{t('accountChoice.cancel')}</Text>
           </Pressable>
         </Animated.View>
       </View>

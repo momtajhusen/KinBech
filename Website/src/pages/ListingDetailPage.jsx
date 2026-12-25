@@ -149,6 +149,46 @@ const cardsFrom = (res, excludeId) => (res?.listings || [])
   .map(toCardItem)
   .filter((item) => item && item.id !== excludeId);
 
+function setMetaTag(attr, key, content) {
+  let tag = document.head.querySelector(`meta[${attr}="${key}"]`);
+  if (!tag) {
+    tag = document.createElement('meta');
+    tag.setAttribute(attr, key);
+    document.head.appendChild(tag);
+  }
+  const previous = tag.getAttribute('content');
+  tag.setAttribute('content', content);
+  return () => {
+    if (previous == null) tag.remove();
+    else tag.setAttribute('content', previous);
+  };
+}
+
+/** Link previews come from the server (Backend/src/routes/share.js); this keeps the open tab in step. */
+function usePageMeta(listing, media) {
+  const image = media.find((item) => !item.video)?.src || '';
+  useEffect(() => {
+    if (!listing?.title) return undefined;
+    const price = formatListingPrice(listing, formatPrice);
+    const title = price ? `${listing.title} — ${price}` : listing.title;
+    const description = [price, listing.condition, listing.location].filter(Boolean).join(' · ');
+    const previousTitle = document.title;
+    document.title = `${title} | KinBech`;
+    const restore = [
+      setMetaTag('property', 'og:title', title),
+      setMetaTag('property', 'og:description', description),
+      setMetaTag('property', 'og:url', window.location.href.split('?')[0]),
+      setMetaTag('property', 'og:type', 'product'),
+      image ? setMetaTag('property', 'og:image', image) : null,
+      image ? setMetaTag('name', 'twitter:image', image) : null,
+    ];
+    return () => {
+      document.title = previousTitle;
+      restore.forEach((undo) => undo?.());
+    };
+  }, [listing, image]);
+}
+
 export default function ListingDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -248,6 +288,7 @@ export default function ListingDetailPage() {
     .map(resolveMediaUrl)
     .filter(Boolean)
     .map((src) => ({ src, video: isVideoUrl(src) })), [listing]);
+  usePageMeta(listing, media);
   const distanceLabel = formatDistanceLabel(listing?.distanceKm);
   const isShop = listing?.sellerType === 'shop';
   const priceText = card ? card.price || formatListingPrice(listing, formatPrice) : '';

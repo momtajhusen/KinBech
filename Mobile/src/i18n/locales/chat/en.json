@@ -1,0 +1,518 @@
+{
+  "callKeep": {
+    "alertTitle": "Allow KinBech calls",
+    "alertDescription": "KinBech needs a phone account so incoming calls can ring when the app is closed or the phone is locked.",
+    "cancel": "Cancel",
+    "allow": "Allow",
+    "channelName": "KinBech calls",
+    "notificationTitle": "KinBech voice call"
+  },
+  "callMinutes": {
+    "a11yLeft": "{{time}} call minutes left today",
+    "usedUp": "Used up",
+    "backAtMidnight": "Back at midnight",
+    "ofToday": "of {{minutes}} min today",
+    "infoTitle": "Daily call time",
+    "infoUsedUp": "You have used all {{minutes}} free call minutes for today. Calls open again at midnight. You can still send messages.",
+    "infoLeft": "You get {{minutes}} free call minutes every day. {{time}} left today. Only answered calls count, and the time resets at midnight.",
+    "gotIt": "Got it"
+  },
+  "callSetup": {
+    "done": "Done",
+    "allSetClose": "All set, close",
+    "fixNext": "Fix next step",
+    "readyTitle": "Calls are ready",
+    "title": "Never miss a call",
+    "readyBody": "KinBech calls will ring even when the app is closed or the phone is locked.",
+    "body": "Turn these on so buyers and sellers can reach you even when KinBech is closed or your phone is locked.",
+    "notNow": "Not now",
+    "steps": {
+      "notifications": {
+        "title": "Call notifications",
+        "hint": "Lets KinBech ring and show who is calling.",
+        "cta": "Turn on"
+      },
+      "fullScreen": {
+        "title": "Calls on lock screen",
+        "hint": "Incoming calls open over the lock screen.",
+        "cta": "Allow"
+      }
+    }
+  },
+  "callNotify": {
+    "defaultCaller": "KinBech user",
+    "channelName": "Incoming calls",
+    "decline": "Decline",
+    "answer": "Answer",
+    "incomingCall": "Incoming call",
+    "incomingVoiceCall": "Incoming voice call"
+  },
+  "callScreen": {
+    "micPermission": {
+      "title": "Microphone",
+      "message": "KinBech needs the microphone for this voice call.",
+      "allow": "Allow",
+      "deny": "Deny"
+    },
+    "detail": {
+      "limitReached": "Today's free call time is over. Calls open again at midnight.",
+      "installing": "Voice calling is still installing. Reopen the call after the app update finishes.",
+      "agoraError": "Agora could not start the call ({{code}}).",
+      "busy": "Voice calling is busy right now. Please try again in a moment.",
+      "noChat": "Open a chat before starting a voice call.",
+      "micDenied": "Allow microphone access to place a voice call.",
+      "agoraStartFailed": "Could not start the Agora call.",
+      "engineFailed": "Agora voice engine could not start.",
+      "joinFailed": "Could not join the voice channel.",
+      "startFailed": "Could not start the voice call."
+    },
+    "status": {
+      "incoming": "Incoming call",
+      "ringing": "Ringing",
+      "calling": "Calling",
+      "ended": "The other person left the call",
+      "failed": "Call failed",
+      "connecting": "Connecting"
+    },
+    "brand": "KinBech · Voice call",
+    "unknown": "Unknown",
+    "timeLeft": "{{time}} call time left today",
+    "view": "View",
+    "location": "Location",
+    "decline": "Decline",
+    "answer": "Answer",
+    "unmute": "Unmute",
+    "mute": "Mute",
+    "speaker": "Speaker",
+    "close": "Close",
+    "endCall": "End call"
+  },
+  "chatBlock": {
+    "choices": {
+      "messages": {
+        "title": "Block messages",
+        "body": "No texts or voice messages from them. They can still call."
+      },
+      "calls": {
+        "title": "Block calls",
+        "body": "Their calls will not ring your phone. They can still message."
+      },
+      "both": {
+        "title": "Block messages & calls",
+        "body": "Stop all contact from this person in KinBech."
+      }
+    },
+    "summary": {
+      "both": "Messages & calls blocked",
+      "messages": "Messages blocked",
+      "calls": "Calls blocked"
+    },
+    "thisPerson": "this person",
+    "manageBlock": "Manage block",
+    "block": "Block",
+    "blockHint": "Stop their messages, calls, or both",
+    "report": "Report",
+    "reportHint": "Tell KinBech about scams or harassment",
+    "manageBlockFor": "Manage block for {{name}}",
+    "blockName": "Block {{name}}?",
+    "chooseBody": "Choose what to stop. If {{name}} tries to message or call you, they will see that you blocked them.",
+    "updateBlock": "Update block",
+    "unblockName": "Unblock {{name}}",
+    "cancel": "Cancel"
+  },
+  "chatList": {
+    "yesterday": "Yesterday",
+    "noMessagesYet": "No messages yet",
+    "voiceCall": "Voice call",
+    "voiceMessage": "Voice message",
+    "filters": {
+      "all": "All",
+      "unread": "Unread",
+      "reply": "Needs reply",
+      "buying": "Buying",
+      "selling": "Selling",
+      "shops": "Shops",
+      "blocked": "Blocked"
+    },
+    "block": {
+      "all": "Blocked",
+      "messages": "Messages blocked",
+      "calls": "Calls blocked"
+    },
+    "emptyFilter": {
+      "unread": "You have read every message.",
+      "reply": "You are all caught up. Nobody is waiting on you.",
+      "buying": "Chats about items you want to buy show up here.",
+      "selling": "Chats from buyers on your listings show up here.",
+      "shops": "Chats with shops show up here.",
+      "blocked": "People you block show up here."
+    },
+    "defaultName": "Seller",
+    "youPrefix": "You: {{text}}",
+    "reply": "Reply",
+    "title": "Chats",
+    "subtitleEmpty": "Message sellers about items you like",
+    "unreadCount_one": "{{count}} unread message",
+    "unreadCount_other": "{{count}} unread messages",
+    "conversationCount_one": "{{count}} conversation",
+    "conversationCount_other": "{{count}} conversations",
+    "empty": {
+      "title": "No conversations yet",
+      "body": "Open an item and message the seller. Your chats will show up here."
+    },
+    "nothingHere": "Nothing here",
+    "showAll": "Show all chats"
+  },
+  "chatSafety": {
+    "chatBanner": "KinBech support never asks for passwords, OTP codes, or bank details in chat.",
+    "externalLink": {
+      "title": "External link detected",
+      "message": "This link leaves KinBech. Scammers sometimes pretend to be support. Never share passwords, OTP codes, or payment details. Open only if you trust the sender.",
+      "cancel": "Cancel",
+      "open": "Open link"
+    },
+    "externalLinkInline": "External link — tap carefully. Official support never asks for personal details here.",
+    "scamWarning": "Stay safe: never pay in advance or share an OTP. Meet in person, check the item, then pay. Keep the chat on KinBech.",
+    "tips": {
+      "title": "Stay Safe",
+      "body": "A few habits keep most deals safe.",
+      "point1": "Meet in a busy public place during the day.",
+      "point2": "Bring a friend for costly items.",
+      "point3": "Inspect and test the item before you pay.",
+      "point4": "Keep the conversation in KinBech chat.",
+      "point5": "Never share an OTP or bank PIN.",
+      "buttonLabel": "Help Center"
+    },
+    "article": {
+      "title": "Safe Buying & Selling",
+      "body": "KinBech deals happen face to face, and payment goes straight to the seller. These habits protect both sides.",
+      "point1": "Check the seller first: trust level, reviews, and Verified badge on shops.",
+      "point2": "Keep chat and calls inside KinBech, so reports have the full history.",
+      "point3": "Meet in a busy public place, like a mall, cafe or near a police post.",
+      "point4": "Inspect and test the item before paying. Never send an advance or \"booking\" payment.",
+      "point5": "Pay in person with cash, eSewa, Khalti, IME Pay or bank transfer, and only once you are happy.",
+      "point6": "Never share an OTP, bank PIN or wallet password. KinBech will never ask for them.",
+      "point7": "Sellers: do not hand over the item until the payment shows in your account.",
+      "point8": "After the deal, mark it done in the chat and leave an honest review.",
+      "point9": "If something feels wrong, leave, then report or block the user from the chat menu."
+    }
+  },
+  "chatScreen": {
+    "quick": {
+      "buyerAvailable": "Is this still available?",
+      "buyerFinalPrice": "What is your final price?",
+      "buyerMorePhotos": "Can you share more photos?",
+      "buyerWhereMeet": "Where can we meet?",
+      "buyerWhenFree": "When are you free to meet?",
+      "sellerAvailable": "Yes, it's still available.",
+      "sellerNegotiable": "The price is slightly negotiable.",
+      "sellerWhenCome": "When can you come to see it?",
+      "sellerPublicPlace": "Let's meet at a public place.",
+      "sellerSold": "Sorry, it's already sold.",
+      "onMyWay": "I'm on my way.",
+      "reached": "I've reached the meeting place.",
+      "runningLate": "Running 10 minutes late.",
+      "changeTime": "Can we change the time?",
+      "thankYou": "Thank you!",
+      "greatDealing": "Great dealing with you."
+    },
+    "deal": {
+      "source": {
+        "chatSignal": "Detected automatically: the buyer said they got it.",
+        "autoSignals": "Detected automatically after the seller said it was sold.",
+        "buyerConfirmed": "The buyer confirmed it.",
+        "sellerConfirmed": "The seller confirmed it.",
+        "sellerSold": "The seller marked the item sold."
+      },
+      "meetupConfirmed": "Meetup confirmed",
+      "buyerScheduledText": "Did you get the item? We also pick this up from the chat.",
+      "sellerScheduledText": "The deal completes automatically when the buyer confirms or you mark the item sold.",
+      "yesGotIt": "Yes, got it",
+      "didntHappen": "Didn't happen",
+      "dealDone": "Deal done",
+      "buyerNoShow": "Buyer no-show",
+      "completed": "Deal completed",
+      "completeText": "This deal is complete.",
+      "rateSeller": "Rate seller",
+      "noShowTitle": "Meetup marked as no-show",
+      "noShowAgainstMe": "The other person said you did not come to the meetup.",
+      "noShowByMe": "You marked this meetup as a no-show."
+    },
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "callLog": {
+      "missed": "Missed voice call",
+      "noAnswer": "No answer",
+      "voiceCall": "Voice call",
+      "declined": "Declined",
+      "youDeclined": "You declined",
+      "cancelled": "Cancelled"
+    },
+    "typing": "typing...",
+    "online": "online",
+    "lastSeenYesterday": "yesterday {{time}}",
+    "edited": "edited",
+    "defaultName": "Seller",
+    "alerts": {
+      "couldNotBlock": "Could not block",
+      "couldNotUnblock": "Could not unblock",
+      "tryAgain": "Please try again.",
+      "tryAgainShort": "Try again.",
+      "tryAgainMoment": "Please try again in a moment.",
+      "callsBlocked": "Calls blocked",
+      "callsBlockedMessage": "You blocked calls from {{name}}. Unblock calls to ring them.",
+      "manageBlock": "Manage block",
+      "cancel": "Cancel",
+      "youAreBlocked": "You are blocked",
+      "blockedCallsMessage": "{{name}} has blocked calls from you. Your call cannot ring.",
+      "callUnavailable": "Call unavailable",
+      "callUnavailableMessage": "Open a chat before starting a voice call.",
+      "sendFailed": "Could not send message. Please try again.",
+      "messageNotSent": "Message not sent",
+      "couldNotEdit": "Could not edit",
+      "cannotEditAnymore": "This message can no longer be edited.",
+      "sendingLinkTitle": "Sending an external link",
+      "sendingLinkMessage": "You are about to send a link outside KinBech. Reminder: KinBech support never asks for passwords, OTP codes, or bank details in chat. Continue only if this link is safe.",
+      "couldNotDelete": "Could not delete",
+      "recordingTooShort": "Recording is too short. Record a little longer, then tap send.",
+      "voiceUploadFailed": "Could not upload the voice message.",
+      "voiceSendFailed": "Could not send the voice message.",
+      "noShowConfirmTitle": "Mark as no-show?",
+      "noShowConfirmMessage": "Only do this if the meetup did not happen. It affects how the other person is rated.",
+      "dealUpdateFailed": "Could not update the deal"
+    },
+    "voiceMessage": "Voice message",
+    "message": "Message",
+    "inputPlaceholder": "Message",
+    "pinnedItem": "Pinned item",
+    "item": "Item",
+    "empty": {
+      "title": "Start the conversation",
+      "sellerBody": "Reply to the buyer. Keep chat in the app for safety.",
+      "buyerBody": "Send a message to connect with the seller. Keep chat in the app for safety."
+    },
+    "youDeleted": "You deleted this message",
+    "messageDeleted": "This message was deleted",
+    "you": "You",
+    "editMessage": "Edit message",
+    "replyingToYourself": "Replying to yourself",
+    "replyingTo": "Replying to {{name}}",
+    "youBlockedMessages": "You blocked messages from {{name}}.",
+    "blockedMessagesFromYou": "{{name}} has blocked messages from you. You can't send messages in this chat.",
+    "manage": "Manage",
+    "sending": "Sending…",
+    "recording": "Recording",
+    "menu": {
+      "deleteMessage": "Delete message",
+      "deleteForEveryone": "Delete for everyone",
+      "deleteForMe": "Delete for me",
+      "reply": "Reply",
+      "copy": "Copy",
+      "edit": "Edit",
+      "delete": "Delete"
+    },
+    "sendAnyway": "Send anyway",
+    "spot": {
+      "pickA11y": "Safe meetup spots",
+      "label": "Safe meetup spot",
+      "directions": "Directions",
+      "share": "Share",
+      "map": "Map",
+      "meetHere": "Agree to meet here",
+      "agreed": "Meetup agreed here",
+      "confirmFailed": "Could not confirm the meetup",
+      "meetingAt": "Meeting at {{name}}, {{area}}",
+      "flaggedPlace": "{{name}} is under safety review. Consider another spot.",
+      "wasItSafe": "Was the meetup place safe?",
+      "safeYes": "Yes, safe",
+      "safeNo": "No",
+      "thanksFeedback": "Thanks, your answer helps keep meetup spots safe.",
+      "rateFailed": "Could not save your answer"
+    }
+  },
+  "incomingCall": {
+    "defaultName": "KinBech user",
+    "subtitle": "Incoming voice call",
+    "decline": "Decline",
+    "accept": "Accept"
+  },
+  "myPurchases": {
+    "title": "My Purchases",
+    "itemCount_one": "{{count}} item",
+    "itemCount_other": "{{count}} items",
+    "emptyTitle": "No purchases yet",
+    "emptyBody": "Items you buy or confirm a meetup for will appear here.",
+    "browse": "Browse items",
+    "bought": "Bought",
+    "meetup": "Meetup"
+  },
+  "pushAlerts": {
+    "alertsChannel": "KinBech alerts",
+    "digestChannel": "Daily updates",
+    "digestChannelDescription": "Your daily summary, nearby finds and listing tips",
+    "newMessage": "New message"
+  },
+  "rateReview": {
+    "tags": {
+      "communication": "Great communication",
+      "asDescribed": "Item as described",
+      "fastDeal": "Fast deal"
+    },
+    "shop": "Shop",
+    "seller": "Seller",
+    "notFoundTitle": "Item not found",
+    "notFoundMessage": "Open this from the \"How was your deal?\" notification to rate the seller.",
+    "goBack": "Go Back",
+    "notYet": "Not yet",
+    "failedTitle": "Review failed",
+    "dealRequired": "You can rate the seller once your meetup for this item is done.",
+    "submittedTitle": "Review Submitted",
+    "submittedMessage": "Thank you for your feedback!",
+    "errorTitle": "Error",
+    "errorMessage": "Failed to submit review. Please try again.",
+    "title": "Rate Your Experience",
+    "ratingLabel": "How would you rate your experience?",
+    "tellMore": "Tell us more (optional)",
+    "placeholder": "Share your experience...",
+    "likedLabel": "What did you like about the experience?",
+    "submit": "Submit Review",
+    "spot": {
+      "question": "Was this meetup location safe?",
+      "place": "{{name}}, {{area}}",
+      "yes": "Yes, felt safe",
+      "no": "No, not safe",
+      "whatWentWrong": "What went wrong? (optional)",
+      "helps": "Your answer updates the spot’s safety score for everyone."
+    }
+  },
+  "reportUser": {
+    "reasons": {
+      "notAvailable": {
+        "title": "Not available / already sold",
+        "subtitle": "The item is gone but the listing is still up"
+      },
+      "noShow": {
+        "title": "Did not show up",
+        "subtitle": "Confirmed a meetup and never came"
+      },
+      "scam": {
+        "title": "Scam or fraud",
+        "subtitle": "Asked for advance payment, fake payment proof, or tried to cheat"
+      },
+      "spam": {
+        "title": "Spam",
+        "subtitle": "Repeated or unwanted messages and listings"
+      },
+      "fakeListing": {
+        "title": "Fake Listing",
+        "subtitle": "The listing is fake or misleading"
+      },
+      "inappropriate": {
+        "title": "Inappropriate Behavior",
+        "subtitle": "Harassment, abusive or rude behavior"
+      },
+      "other": {
+        "title": "Other",
+        "subtitle": "Something else that violates our policies"
+      }
+    },
+    "alerts": {
+      "selectReasonTitle": "Select a reason",
+      "selectReasonMessage": "Please choose why you are reporting this user.",
+      "userNotFoundTitle": "User not found",
+      "userNotFoundMessage": "Unable to report this user.",
+      "failedTitle": "Report failed",
+      "alreadyReported": "Already reported",
+      "submittedTitle": "Report Submitted",
+      "notAvailableThanks": "Thanks. If more buyers say the same, the listing is hidden automatically.",
+      "submittedMessage": "Thank you for helping keep our community safe.",
+      "errorTitle": "Error",
+      "errorMessage": "Failed to submit report. Please try again."
+    },
+    "title": "Report User",
+    "heading": "Help us keep the community safe",
+    "subheading": "Your report is private and helps us take action against inappropriate users.",
+    "whatHappened": "What happened with \"{{title}}\"?",
+    "whyReporting": "Why are you reporting this user?",
+    "detailsLabel": "Additional details (optional)",
+    "detailsPlaceholder": "Please provide more details...",
+    "alsoBlock": "Also block this user",
+    "alsoBlockHint": "You won't be able to see or contact each other.",
+    "submit": "Submit Report",
+    "cancel": "Cancel"
+  },
+  "dealRoom": {
+    "title": "Deal room",
+    "buyer": "Buyer",
+    "seller": "Seller",
+    "startHint": "Listed at {{price}}. Make an offer to negotiate.",
+    "waitingForOffer": "No offer yet. The buyer can propose a price here.",
+    "theyOffered": "{{who}} offered {{price}}",
+    "yourOfferWaiting": "You offered {{price}}. Waiting for a reply.",
+    "agreed": "Deal agreed at {{price}}. Meet in a safe public place to finish.",
+    "declined": "The offer of {{price}} was declined.",
+    "makeOffer": "Make offer",
+    "newOffer": "New offer",
+    "changeOffer": "Change price",
+    "accept": "Accept",
+    "counter": "Counter",
+    "reject": "Reject",
+    "viewItem": "View item",
+    "markSold": "Mark as sold",
+    "offerTitle": "Your offer",
+    "counterTitle": "Counter offer",
+    "listPrice": "Listed price: {{price}}",
+    "amountPlaceholder": "Enter price",
+    "cancel": "Cancel",
+    "send": "Send",
+    "failedTitle": "Could not update the offer",
+    "failed": "Please try again in a moment.",
+    "msg": {
+      "youOffered": "You offered {{price}}",
+      "theyOffered": "Offered {{price}}",
+      "youCountered": "You countered at {{price}}",
+      "theyCountered": "Countered at {{price}}",
+      "youAccepted": "You accepted the deal at {{price}}",
+      "theyAccepted": "Deal accepted at {{price}}",
+      "youDeclined": "You declined {{price}}",
+      "theyDeclined": "Offer of {{price}} declined"
+    }
+  },
+  "safeSpots": {
+    "title": "Safe meetup spots",
+    "subtitle": "Busy public places for buying and selling",
+    "subtitleChat": "Pick a public place and send it in the chat",
+    "searchPlaceholder": "Search place or area",
+    "nearMe": "Near me · {{km}} km",
+    "tip": "Meet in daylight at a busy public place, check the item before you pay, and never share OTPs.",
+    "emptyTitle": "No spots found",
+    "emptyNear": "Try a bigger distance or pick an area.",
+    "emptyArea": "Try another area or clear the search.",
+    "open24h": "Open 24 hours",
+    "hours": "Hours: {{hours}}",
+    "hoursUnknown": "Hours not listed",
+    "directions": "Directions",
+    "shareLink": "Share link",
+    "sendInChat": "Send in chat",
+    "sendFailed": "Could not send the spot",
+    "tryAgain": "Please try again in a moment.",
+    "flagged": "Under review by KinBech: {{reason}}",
+    "shareMessage": "Let's meet at {{name}}, {{area}}. It's a safe public place: {{url}}",
+    "types": {
+      "police": "Police post",
+      "mall": "Mall",
+      "supermarket": "Supermarket",
+      "public": "Public place",
+      "bank": "Bank",
+      "other": "Other"
+    },
+    "issues": {
+      "unsafe_area": "Felt unsafe",
+      "poor_lighting": "Poor lighting",
+      "closed": "Was closed",
+      "hard_to_find": "Hard to find",
+      "harassment": "Harassment",
+      "other": "Other"
+    }
+  }
+}

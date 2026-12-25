@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Location from 'expo-location';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useIsFocused } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
   Animated,
@@ -17,10 +18,9 @@ import {
 import Icon from './Icon';
 import { isSignInModalPending, onSignInModalClosed } from './SignedInModal';
 import {
-  getFCMToken,
+  enableDeviceAlerts,
   getNotificationPermission,
   requestNotificationPermission,
-  syncDeviceToken,
 } from '../services/notifications';
 import { useTheme, useThemedStyles } from '../theme';
 
@@ -33,14 +33,14 @@ const ITEMS = [
   {
     key: 'notifications',
     icon: 'notifications',
-    title: 'Notifications',
-    body: 'Get buyer messages, calls and offers right away.',
+    title: 'permissionPrompt.notificationsTitle',
+    body: 'permissionPrompt.notificationsBody',
   },
   {
     key: 'location',
     icon: 'location',
-    title: 'Device location',
-    body: 'See items and shops closest to you first.',
+    title: 'permissionPrompt.locationTitle',
+    body: 'permissionPrompt.locationBody',
   },
 ];
 
@@ -130,6 +130,7 @@ function AllowButton({ label, busy, attention, onPress, colors, styles }) {
 }
 
 function PermissionRow({ item, state, attention, busy, onAllow, colors, styles }) {
+  const { t } = useTranslation();
   const glow = useLoop(1400, { active: attention });
   const granted = Boolean(state?.granted);
   const blocked = Boolean(state && !granted && !state.canAskAgain);
@@ -153,25 +154,25 @@ function PermissionRow({ item, state, attention, busy, onAllow, colors, styles }
         </LinearGradient>
       )}
       <View style={styles.rowCopy}>
-        <Text style={styles.rowTitle}>{item.title}</Text>
+        <Text style={styles.rowTitle}>{t(item.title)}</Text>
         <Text style={styles.rowBody}>
           {granted
-            ? 'Allowed. Thank you!'
+            ? t('permissionPrompt.allowedThanks')
             : blocked
-              ? 'Turned off. Tap Settings, then Permissions, and allow it.'
-              : item.body}
+              ? t('permissionPrompt.turnedOff')
+              : t(item.body)}
         </Text>
       </View>
       {granted ? (
         <PopIn key="pill">
           <View style={styles.allowedPill}>
             <Icon name="checkmark-circle" size={13} color={colors.success} />
-            <Text style={styles.allowedText}>Allowed</Text>
+            <Text style={styles.allowedText}>{t('permissionPrompt.allowed')}</Text>
           </View>
         </PopIn>
       ) : (
         <AllowButton
-          label={blocked ? 'Settings' : 'Allow'}
+          label={blocked ? t('permissionPrompt.settings') : t('permissionPrompt.allow')}
           busy={busy}
           attention={attention}
           onPress={onAllow}
@@ -188,6 +189,7 @@ function PermissionRow({ item, state, attention, busy, onAllow, colors, styles }
  * when the user taps Allow here. Comes back on Home (and when the app returns) until both are allowed.
  */
 export default function PermissionPrompt({ enabled, onLocationGranted }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const focused = useIsFocused();
@@ -261,7 +263,7 @@ export default function PermissionPrompt({ enabled, onLocationGranted }) {
         // Back from the system dialog or Settings: pick up whatever changed there.
         refresh().then((next) => {
           if (next.location.granted) onLocationRef.current?.();
-          if (next.notifications.granted) getFCMToken().then(() => syncDeviceToken()).catch(() => {});
+          if (next.notifications.granted) enableDeviceAlerts().catch(() => {});
         });
         return;
       }
@@ -306,7 +308,7 @@ export default function PermissionPrompt({ enabled, onLocationGranted }) {
       if (key === 'notifications') {
         const result = await requestNotificationPermission();
         setPerms((prev) => ({ ...prev, notifications: result }));
-        if (result.granted) getFCMToken().then(() => syncDeviceToken()).catch(() => {});
+        if (result.granted) enableDeviceAlerts().catch(() => {});
       } else {
         const res = await Location.requestForegroundPermissionsAsync();
         const result = { granted: res.status === 'granted', canAskAgain: res.canAskAgain !== false };
@@ -323,10 +325,10 @@ export default function PermissionPrompt({ enabled, onLocationGranted }) {
   if (!visible) return null;
 
   const heroTitle = allGranted
-    ? "You're all set!"
+    ? t('permissionPrompt.allSet')
     : pending.length === items.length
-      ? 'Get the most out of KinBech'
-      : 'Almost there, one more';
+      ? t('permissionPrompt.getMost')
+      : t('permissionPrompt.almostThere');
 
   return (
     <Modal visible transparent animationType="none" statusBarTranslucent hardwareAccelerated onRequestClose={close}>
@@ -350,7 +352,7 @@ export default function PermissionPrompt({ enabled, onLocationGranted }) {
             end={{ x: 0.9, y: 1 }}
             style={styles.hero}
           >
-            <Pressable onPress={close} hitSlop={10} style={styles.closeBtn} accessibilityLabel="Close">
+            <Pressable onPress={close} hitSlop={10} style={styles.closeBtn} accessibilityLabel={t('permissionPrompt.close')}>
               <Icon name="close" size={18} color={colors.onGradient} />
             </Pressable>
             <View style={styles.heroIcons}>
@@ -399,8 +401,8 @@ export default function PermissionPrompt({ enabled, onLocationGranted }) {
             <Text style={styles.heroTitle}>{heroTitle}</Text>
             <Text style={styles.heroSub}>
               {allGranted
-                ? 'Buyers can reach you and nearby deals come first.'
-                : 'Tap Allow so you never miss a buyer and see deals near you.'}
+                ? t('permissionPrompt.doneSub')
+                : t('permissionPrompt.askSub')}
             </Text>
             {items.length > 1 ? (
               <View style={styles.stepDots}>
@@ -428,16 +430,16 @@ export default function PermissionPrompt({ enabled, onLocationGranted }) {
             {allGranted ? (
               <Pressable onPress={close} style={({ pressed }) => [styles.ctaWrap, pressed && styles.pressed]}>
                 <LinearGradient colors={colors.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.cta}>
-                  <Text style={styles.ctaText}>Continue</Text>
+                  <Text style={styles.ctaText}>{t('permissionPrompt.continue')}</Text>
                   <Icon name="arrow-forward" size={18} color={colors.onGradient} />
                 </LinearGradient>
               </Pressable>
             ) : (
               <Pressable onPress={close} hitSlop={8} style={styles.laterBtn}>
-                <Text style={styles.laterText}>Remind me later</Text>
+                <Text style={styles.laterText}>{t('permissionPrompt.later')}</Text>
               </Pressable>
             )}
-            <Text style={styles.footNote}>We only use these for chats, calls and nearby results.</Text>
+            <Text style={styles.footNote}>{t('permissionPrompt.footNote')}</Text>
           </View>
         </Animated.View>
       </View>

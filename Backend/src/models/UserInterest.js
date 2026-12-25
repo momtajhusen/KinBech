@@ -16,6 +16,13 @@ const userInterestSchema = new mongoose.Schema(
     terms: { type: Map, of: Number, default: {} },
     priceBands: { type: Map, of: priceBandSchema, default: {} },
     decayedAt: { type: Date, default: Date.now },
+    /** Where the user last browsed from, and the radius they usually search; used for new-listing alerts. */
+    location: {
+      lat: { type: Number, default: null },
+      lng: { type: Number, default: null },
+      at: { type: Date, default: null },
+    },
+    radiusKm: { type: Number, default: null },
   },
   { timestamps: true }
 );

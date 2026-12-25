@@ -37,13 +37,14 @@ export const NAV_GROUPS = [
         key: 'safety',
         label: 'Reports & Safety',
         icon: 'shield',
-        hint: 'User reports, scam chats, flagged reviews, seller trust scores, and fraud signals.',
+        hint: 'User reports, scam chats, flagged reviews, seller trust scores, fraud signals, and safe meetup spots.',
         tabs: [
           { page: 'reports', label: 'Reports', icon: 'flag' },
           { page: 'scam-monitor', label: 'Scam chats', icon: 'chat_error' },
           { page: 'reviews', label: 'Reviews', icon: 'reviews' },
           { page: 'trust', label: 'Seller trust', icon: 'verified_user' },
           { page: 'fraud-signals', label: 'Fraud signals', icon: 'fingerprint' },
+          { page: 'meetup-spots', label: 'Safe meetup spots', icon: 'where_to_vote' },
         ],
       },
       {
@@ -56,6 +57,13 @@ export const NAV_GROUPS = [
           { page: 'contact-center', label: 'Contact a user', icon: 'contact_phone' },
           { page: 'notifications', label: 'Announcements', icon: 'campaign' },
         ],
+      },
+      {
+        key: 'push',
+        label: 'Push Notifications',
+        icon: 'notifications_active',
+        hint: 'Send a push notification with an optional picture to one user, all users, buyers, sellers or shops.',
+        tabs: [{ page: 'push-notifications', label: 'Send & history', icon: 'send' }],
       },
       {
         key: 'shops',
@@ -88,6 +96,20 @@ export const NAV_GROUPS = [
         icon: 'workspace_premium',
         hint: 'Approve seller plan payments, edit plans, and set payout details.',
         tabs: [{ page: 'subscriptions', label: 'Plans & payments', icon: 'payments' }],
+      },
+      {
+        key: 'check-ins',
+        label: 'Check-in Rewards',
+        icon: 'qr_code_scanner',
+        hint: 'Turn shop check-in rewards on or off, set the reward, weekly limit and location radius, and see check-ins across all shops.',
+        tabs: [{ page: 'check-in-rewards', label: 'Settings & stats', icon: 'tune' }],
+      },
+      {
+        key: 'leaderboard',
+        label: 'Challenges & Leaderboard',
+        icon: 'emoji_events',
+        hint: 'Monthly top sellers and buyers, boost rewards for the top 3, badge thresholds and the monthly reset.',
+        tabs: [{ page: 'leaderboard', label: 'Leaderboard & badges', icon: 'military_tech' }],
       },
       {
         key: 'system',

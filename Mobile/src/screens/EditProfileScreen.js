@@ -3,6 +3,7 @@ import Icon from '../components/Icon';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AlertModal, showErrorAlert, showSuccessAlert, showImageSafetyAlert } from '../components/AlertModal';
@@ -21,6 +22,7 @@ import { coordsForPlaceName, formatCityDistrict } from '../utils/locations';
 const AVATAR = 92;
 
 export default function EditProfileScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -61,7 +63,7 @@ export default function EditProfileScreen({ navigation }) {
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        fail('Permission Required', 'Please grant photo library permissions to update your profile photo.');
+        fail(t('editProfile.permissionTitle'), t('editProfile.photoPermission'));
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -72,7 +74,7 @@ export default function EditProfileScreen({ navigation }) {
       });
       if (!result.canceled && result.assets[0]) setAvatarUri(result.assets[0].uri);
     } catch {
-      fail('Error', 'Failed to pick image. Please try again.');
+      fail(t('editProfile.errorTitle'), t('editProfile.pickFailed'));
     }
   };
 
@@ -81,7 +83,7 @@ export default function EditProfileScreen({ navigation }) {
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        fail('Permission Required', 'Please grant location permissions to set your current location.');
+        fail(t('editProfile.permissionTitle'), t('editProfile.locationPermission'));
         return;
       }
       const current = await Location.getCurrentPositionAsync({});
@@ -90,7 +92,7 @@ export default function EditProfileScreen({ navigation }) {
       setLocation(formatCityDistrict(geocode[0]) || 'Unknown Location');
       setCoordinates({ latitude, longitude });
     } catch {
-      fail('Location Error', 'Failed to get your location. You can enter it manually.');
+      fail(t('editProfile.locationErrorTitle'), t('editProfile.locationFailed'));
     } finally {
       setLocationLoading(false);
     }
@@ -98,7 +100,7 @@ export default function EditProfileScreen({ navigation }) {
 
   const handleSave = async () => {
     if (!name.trim()) {
-      setNameError('Please enter your name');
+      setNameError(t('editProfile.nameRequired'));
       return;
     }
     setLoading(true);
@@ -116,7 +118,7 @@ export default function EditProfileScreen({ navigation }) {
                   issues: uploaded.issues,
                   onConfirm: closeAlert,
                 })
-              : showErrorAlert({ title: 'Photo Upload Failed', message: uploaded.error, onConfirm: closeAlert })
+              : showErrorAlert({ title: t('editProfile.photoUploadFailed'), message: uploaded.error, onConfirm: closeAlert })
           );
           return;
         }
@@ -133,14 +135,14 @@ export default function EditProfileScreen({ navigation }) {
       const { data, error } = await api.updateMe(payload);
       setLoading(false);
       if (error || !data?.user) {
-        fail('Update Failed', error || 'Unable to save changes. Please try again.');
+        fail(t('editProfile.updateFailed'), error || t('editProfile.saveFailed'));
         return;
       }
       if (data.token) await saveSession(data.token, data.user);
       setAlertConfig(
         showSuccessAlert({
-          title: 'Changes Saved',
-          message: 'Your profile has been updated successfully.',
+          title: t('editProfile.savedTitle'),
+          message: t('editProfile.savedMessage'),
           onConfirm: () => {
             closeAlert();
             navigation.goBack();
@@ -149,7 +151,7 @@ export default function EditProfileScreen({ navigation }) {
       );
     } catch {
       setLoading(false);
-      fail('Error', 'Something went wrong while saving. Please try again.');
+      fail(t('editProfile.errorTitle'), t('editProfile.saveError'));
     }
   };
 
@@ -171,7 +173,7 @@ export default function EditProfileScreen({ navigation }) {
               <Pressable onPress={() => navigation.goBack()} hitSlop={10} style={styles.heroBtn}>
                 <Icon name="chevron-back" size={20} color="#fff" />
               </Pressable>
-              <Text style={styles.heroTitle}>Edit profile</Text>
+              <Text style={styles.heroTitle}>{t('editProfile.title')}</Text>
               <View style={styles.heroBtnGhost} />
             </View>
           </LinearGradient>
@@ -190,66 +192,66 @@ export default function EditProfileScreen({ navigation }) {
               </View>
             </Pressable>
             <Text style={styles.previewName} numberOfLines={1}>
-              {name.trim() || 'Your name'}
+              {name.trim() || t('editProfile.yourName')}
             </Text>
             <View style={styles.typePill}>
               <Icon name="person" size={10} color={colors.menuBlue} />
-              <Text style={styles.typePillText}>INDIVIDUAL SELLER</Text>
+              <Text style={styles.typePillText}>{t('editProfile.individualSeller')}</Text>
             </View>
             <Pressable onPress={pickImage} hitSlop={6}>
-              <Text style={styles.changePhoto}>Change profile photo</Text>
+              <Text style={styles.changePhoto}>{t('editProfile.changePhoto')}</Text>
             </Pressable>
           </View>
 
           <View style={styles.sections}>
-            <EditSection icon="person-outline" title="Personal info" subtitle="Shown on your listings and chats" tint={colors.menuBlue}>
+            <EditSection icon="person-outline" title={t('editProfile.personalInfo')} subtitle={t('editProfile.personalInfoSub')} tint={colors.menuBlue}>
               <EditField
-                label="Full name"
+                label={t('editProfile.fullName')}
                 icon="person-outline"
                 value={name}
                 onChangeText={(text) => {
                   setName(text);
                   if (nameError) setNameError('');
                 }}
-                placeholder="Enter your full name"
+                placeholder={t('editProfile.fullNamePlaceholder')}
                 autoCapitalize="words"
                 error={nameError}
               />
               <EditField
-                label="Bio"
+                label={t('editProfile.bio')}
                 value={bio}
                 onChangeText={setBio}
-                placeholder="Tell buyers a little about yourself"
+                placeholder={t('editProfile.bioPlaceholder')}
                 multiline
                 maxLength={200}
               />
             </EditSection>
 
-            <EditSection icon="call-outline" title="Contact" subtitle="Your login number can't be changed" tint={colors.primary}>
+            <EditSection icon="call-outline" title={t('editProfile.contact')} subtitle={t('editProfile.contactSub')} tint={colors.primary}>
               <EditField
-                label="Phone number"
+                label={t('editProfile.phone')}
                 icon="call-outline"
                 value={phone || '—'}
                 editable={false}
                 right={
                   <View style={styles.verifiedTag}>
                     <Icon name="shield-checkmark" size={11} color={colors.success} />
-                    <Text style={styles.verifiedText}>Verified</Text>
+                    <Text style={styles.verifiedText}>{t('editProfile.verified')}</Text>
                   </View>
                 }
               />
             </EditSection>
 
-            <EditSection icon="location-outline" title="Location" subtitle="Helps nearby buyers find your items" tint={colors.danger}>
+            <EditSection icon="location-outline" title={t('editProfile.location')} subtitle={t('editProfile.locationSub')} tint={colors.danger}>
               <EditField
-                label="City / area"
+                label={t('editProfile.cityArea')}
                 icon="location-outline"
                 value={location}
                 onChangeText={(text) => {
                   setLocation(text);
                   setCoordinates(null);
                 }}
-                placeholder="e.g. Kathmandu, Nepal"
+                placeholder={t('editProfile.cityPlaceholder')}
                 autoCapitalize="words"
                 right={
                   <Pressable onPress={getCurrentLocation} disabled={locationLoading} hitSlop={8} style={styles.gpsBtn}>
@@ -257,8 +259,8 @@ export default function EditProfileScreen({ navigation }) {
                       <ActivityIndicator size="small" color={colors.primary} />
                     ) : (
                       <>
-                        <Icon name="locate" size={13} color={colors.primary} />
-                        <Text style={styles.gpsText}>GPS</Text>
+                        <Icon name="locate" size={13} color={colors.icon} />
+                        <Text style={styles.gpsText}>{t('editProfile.gps')}</Text>
                       </>
                     )}
                   </Pressable>
@@ -269,7 +271,7 @@ export default function EditProfileScreen({ navigation }) {
             <View style={styles.note}>
               <Icon name="eye-outline" size={14} color={colors.textMuted} />
               <Text style={styles.noteText}>
-                Your name, photo and location are visible to other KinBech users when you buy or sell.
+                {t('editProfile.visibilityNote')}
               </Text>
             </View>
           </View>
@@ -282,7 +284,7 @@ export default function EditProfileScreen({ navigation }) {
             ) : (
               <>
                 <Icon name="checkmark-circle" size={18} color="#fff" />
-                <Text style={styles.saveText}>Save changes</Text>
+                <Text style={styles.saveText}>{t('editProfile.save')}</Text>
               </>
             )}
           </Pressable>

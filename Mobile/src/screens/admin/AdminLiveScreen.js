@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Image, Linking, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import Icon from '../../components/Icon';
 import { Ping, PressableScale, Pulse, Reanimated, Shimmer, SoftPop, enterCard, enterUp } from '../../components/Motion';
 import {
@@ -37,6 +38,7 @@ function clock(value) {
 }
 
 export default function AdminLiveScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [data, setData] = useState(null);
@@ -141,9 +143,9 @@ export default function AdminLiveScreen({ navigation }) {
           </View>
           <View style={styles.flex1}>
             <View style={styles.nameRow}>
-              <Text style={styles.name} numberOfLines={1}>{item.guest ? 'Guest' : item.user?.name || item.user?.phone || 'User'}</Text>
-              {item.user?.isTester ? <StatusPill status="reviewed" label="Tester" /> : null}
-              {idle ? <StatusPill status="pending" label="Idle" /> : null}
+              <Text style={styles.name} numberOfLines={1}>{item.guest ? t('adminLive.guest') : item.user?.name || item.user?.phone || t('adminLive.user')}</Text>
+              {item.user?.isTester ? <StatusPill status="reviewed" label={t('adminLive.tester')} /> : null}
+              {idle ? <StatusPill status="pending" label={t('adminLive.idle')} /> : null}
             </View>
             <View style={styles.subRow}>
               <Icon name={PLATFORM_ICON[item.platform] || 'phone-portrait'} size={11} color={colors.textMuted} />
@@ -153,7 +155,7 @@ export default function AdminLiveScreen({ navigation }) {
             </View>
           </View>
           <View style={styles.timer}>
-            <Icon name="time-outline" size={11} color={colors.primary} />
+            <Icon name="time-outline" size={11} color={colors.icon} />
             <Text style={styles.timerText}>{liveDuration(item.screenSince, now)}</Text>
           </View>
         </View>
@@ -169,11 +171,11 @@ export default function AdminLiveScreen({ navigation }) {
         </View>
 
         <MetaRow>
-          <MetaChip icon="hourglass" label={`In app ${liveDuration(item.startedAt, now)}`} />
-          <MetaChip icon="layers" label={`${item.screensCount} screen${item.screensCount === 1 ? '' : 's'}`} />
+          <MetaChip icon="hourglass" label={t('adminLive.inAppFor', { time: liveDuration(item.startedAt, now) })} />
+          <MetaChip icon="layers" label={t('adminLive.screens', { count: item.screensCount || 0 })} />
           {item.user?.location ? <MetaChip icon="location" label={item.user.location} /> : null}
           {item.user?.phone ? <MetaChip icon="call" tone="info" label={item.user.phone} /> : null}
-          {now - new Date(item.startedAt).getTime() < 5 * 60 * 1000 ? <MetaChip icon="sparkles" tone="success" label="Just opened" /> : null}
+          {now - new Date(item.startedAt).getTime() < 5 * 60 * 1000 ? <MetaChip icon="sparkles" tone="success" label={t('adminLive.justOpened')} /> : null}
         </MetaRow>
       </AdminCard>
     );
@@ -183,8 +185,8 @@ export default function AdminLiveScreen({ navigation }) {
     <>
       <AdminHeader
         icon="pulse"
-        title="Live now"
-        subtitle={data ? `Updates every 5s · checked ${liveDuration(data.fetchedAt, now)} ago` : 'Who is using the app right now'}
+        title={t('adminLive.title')}
+        subtitle={data ? t('adminLive.subtitle', { time: liveDuration(data.fetchedAt, now) }) : t('adminLive.subtitleLoading')}
         onBack={() => navigation.goBack()}
       >
         <Reanimated.View entering={enterCard(0)} style={styles.hero}>
@@ -193,20 +195,20 @@ export default function AdminLiveScreen({ navigation }) {
           </View>
           <View style={styles.heroTop}>
             <Ping size={7} color="#B9F6CA" />
-            <Text style={styles.heroEyebrow}>LIVE ON KINBECH</Text>
+            <Text style={styles.heroEyebrow}>{t('adminLive.eyebrow')}</Text>
           </View>
           <View style={styles.heroMain}>
             <CountUp value={summary.live || 0} style={styles.heroValue} />
-            <Text style={styles.heroLabel}>people in the app{'\n'}right now</Text>
+            <Text style={styles.heroLabel}>{t('adminLive.peopleNow')}</Text>
           </View>
           <View style={styles.heroStats}>
             {[
-              { icon: 'person', label: 'Signed in', value: summary.signedIn },
-              { icon: 'eye', label: 'Guests', value: summary.guests },
-              { icon: 'sparkles', label: 'New 5m', value: summary.newVisits },
-              { icon: 'hourglass', label: 'Avg min', value: summary.avgMinutes },
+              { id: 'signedIn', icon: 'person', label: t('adminLive.hero.signedIn'), value: summary.signedIn },
+              { id: 'guests', icon: 'eye', label: t('adminLive.hero.guests'), value: summary.guests },
+              { id: 'new', icon: 'sparkles', label: t('adminLive.hero.new5m'), value: summary.newVisits },
+              { id: 'avg', icon: 'hourglass', label: t('adminLive.hero.avgMin'), value: summary.avgMinutes },
             ].map((s) => (
-              <View key={s.label} style={styles.heroStat}>
+              <View key={s.id} style={styles.heroStat}>
                 <Icon name={s.icon} size={12} color="rgba(255,255,255,0.8)" />
                 <CountUp value={s.value || 0} style={styles.heroStatValue} />
                 <Text style={styles.heroStatLabel}>{s.label}</Text>
@@ -219,10 +221,10 @@ export default function AdminLiveScreen({ navigation }) {
       <MiniStats
         style={styles.activeStrip}
         items={[
-          { label: 'Active 5 min', value: formatCount(summary.active5m), tone: 'success' },
-          { label: 'Active 1 hour', value: formatCount(summary.active1h) },
-          { label: 'Active today', value: formatCount(summary.activeToday) },
-          { label: 'Testers live', value: summary.testers || 0, tone: summary.testers ? 'warning' : undefined },
+          { label: t('adminLive.stats.active5m'), value: formatCount(summary.active5m), tone: 'success' },
+          { label: t('adminLive.stats.active1h'), value: formatCount(summary.active1h) },
+          { label: t('adminLive.stats.activeToday'), value: formatCount(summary.activeToday) },
+          { label: t('adminLive.stats.testersLive'), value: summary.testers || 0, tone: summary.testers ? 'warning' : undefined },
         ]}
       />
 
@@ -230,10 +232,10 @@ export default function AdminLiveScreen({ navigation }) {
         <>
           <View style={styles.sectionRow}>
             <View style={styles.sectionIcon}>
-              <Icon name="map" size={13} color={colors.primary} />
+              <Icon name="map" size={13} color={colors.icon} />
             </View>
-            <Text style={styles.sectionTitle}>Where they are</Text>
-            <Text style={styles.sectionNote}>tap to filter</Text>
+            <Text style={styles.sectionTitle}>{t('adminLive.whereTheyAre')}</Text>
+            <Text style={styles.sectionNote}>{t('adminLive.tapToFilter')}</Text>
           </View>
           <View style={styles.panel}>
             {byScreen.map((s, i) => {
@@ -283,18 +285,18 @@ export default function AdminLiveScreen({ navigation }) {
 
       <AdminChips
         options={[
-          { value: 'all', label: 'All', icon: 'people', count: sessions.length },
-          { value: 'users', label: 'Signed in', icon: 'person', count: summary.signedIn },
-          { value: 'guests', label: 'Guests', icon: 'eye', count: summary.guests },
-          { value: 'testers', label: 'Testers', icon: 'flask', count: summary.testers },
+          { value: 'all', label: t('adminLive.filters.all'), icon: 'people', count: sessions.length },
+          { value: 'users', label: t('adminLive.filters.signedIn'), icon: 'person', count: summary.signedIn },
+          { value: 'guests', label: t('adminLive.filters.guests'), icon: 'eye', count: summary.guests },
+          { value: 'testers', label: t('adminLive.filters.testers'), icon: 'flask', count: summary.testers },
         ]}
         value={filter}
         onChange={setFilter}
       />
       {screenFilter ? (
         <Pressable onPress={() => setScreenFilter('')} style={styles.filterNote}>
-          <Icon name={screenInfo(screenFilter).icon} size={12} color={colors.primary} />
-          <Text style={styles.filterNoteText}>Only on {screenInfo(screenFilter).label}</Text>
+          <Icon name={screenInfo(screenFilter).icon} size={12} color={colors.icon} />
+          <Text style={styles.filterNoteText}>{t('adminLive.onlyOn', { screen: screenInfo(screenFilter).label })}</Text>
           <Icon name="close" size={12} color={colors.textMuted} />
         </Pressable>
       ) : null}
@@ -308,8 +310,8 @@ export default function AdminLiveScreen({ navigation }) {
         renderItem={renderItem}
         header={header}
         emptyIcon="moon"
-        emptyTitle={sessions.length ? 'Nobody matches this filter' : 'Nobody is in the app right now'}
-        emptyBody="People show up here within a few seconds of opening the app. Staff accounts are not counted."
+        emptyTitle={sessions.length ? t('adminLive.empty.filtered') : t('adminLive.empty.title')}
+        emptyBody={t('adminLive.empty.body')}
       />
       <LiveDetail
         session={selected}
@@ -328,6 +330,7 @@ export default function AdminLiveScreen({ navigation }) {
 }
 
 function LiveDetail({ session, gone, now, styles, colors, onClose, onOpenUser }) {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   if (!session) return null;
   const info = screenInfo(session.screen);
@@ -357,17 +360,17 @@ function LiveDetail({ session, gone, now, styles, colors, onClose, onOpenUser })
               )}
             </SoftPop>
             <View style={styles.flex1}>
-              <Text style={styles.sheetName} numberOfLines={1}>{session.guest ? 'Guest (not signed in)' : user?.name || 'User'}</Text>
+              <Text style={styles.sheetName} numberOfLines={1}>{session.guest ? t('adminLive.detail.guestNotSignedIn') : user?.name || t('adminLive.user')}</Text>
               <View style={styles.subRow}>
                 {gone ? (
                   <>
                     <View style={styles.idleDot} />
-                    <Text style={styles.sub}>Left the app · last seen {timeAgo(session.lastSeenAt)}</Text>
+                    <Text style={styles.sub}>{t('adminLive.detail.leftApp', { time: timeAgo(session.lastSeenAt) })}</Text>
                   </>
                 ) : (
                   <>
                     <Ping size={7} color={colors.success} />
-                    <Text style={styles.sub}>Live · last ping {liveDuration(session.lastSeenAt, now)} ago</Text>
+                    <Text style={styles.sub}>{t('adminLive.detail.lastPing', { time: liveDuration(session.lastSeenAt, now) })}</Text>
                   </>
                 )}
               </View>
@@ -382,10 +385,13 @@ function LiveDetail({ session, gone, now, styles, colors, onClose, onOpenUser })
               <Icon name={info.icon} size={20} color={tone.fg} />
             </Pulse>
             <View style={styles.flex1}>
-              <Text style={[styles.doingLabel, { color: tone.fg }]}>{gone ? 'LAST SCREEN' : 'RIGHT NOW'} · {info.label.toUpperCase()}</Text>
+              <Text style={[styles.doingLabel, { color: tone.fg }]}>{gone ? t('adminLive.detail.lastScreen') : t('adminLive.detail.rightNow')} · {info.label.toUpperCase()}</Text>
               <Text style={styles.nowText}>{liveDoing(session)}</Text>
               <Text style={styles.nowSub}>
-                On this screen {liveDuration(session.screenSince, gone ? new Date(session.lastSeenAt).getTime() : now)} · since {clock(session.screenSince)}
+                {t('adminLive.detail.onThisScreen', {
+                  time: liveDuration(session.screenSince, gone ? new Date(session.lastSeenAt).getTime() : now),
+                  since: clock(session.screenSince),
+                })}
               </Text>
             </View>
           </Reanimated.View>
@@ -393,29 +399,29 @@ function LiveDetail({ session, gone, now, styles, colors, onClose, onOpenUser })
           <MiniStats
             style={styles.sheetStats}
             items={[
-              { label: 'In app', value: liveDuration(session.startedAt, gone ? new Date(session.lastSeenAt).getTime() : now) },
-              { label: 'Screens', value: session.screensCount },
-              user ? { label: 'Sold', value: user.soldCount } : null,
-              user ? { label: 'Bought', value: user.boughtCount } : null,
+              { label: t('adminLive.detail.inApp'), value: liveDuration(session.startedAt, gone ? new Date(session.lastSeenAt).getTime() : now) },
+              { label: t('adminLive.detail.screens'), value: session.screensCount },
+              user ? { label: t('adminLive.detail.sold'), value: user.soldCount } : null,
+              user ? { label: t('adminLive.detail.bought'), value: user.boughtCount } : null,
             ]}
           />
 
           <MetaRow>
             {user?.phone ? <MetaChip icon="call" tone="info" label={user.phone} /> : null}
             {user?.location ? <MetaChip icon="location" label={user.location} /> : null}
-            {user?.joinedAt ? <MetaChip icon="calendar" label={`Joined ${timeAgo(user.joinedAt)}`} /> : null}
-            {user?.isTester ? <MetaChip icon="flask" tone="warning" label="Tester" /> : null}
-            {user?.status && user.status !== 'active' ? <MetaChip icon="ban" tone="error" label={user.status} /> : null}
-            <MetaChip icon={PLATFORM_ICON[session.platform] || 'phone-portrait'} label={session.deviceName || session.platform || 'Device'} />
-            {session.appVersion ? <MetaChip icon="cube" label={`App v${session.appVersion}`} /> : null}
+            {user?.joinedAt ? <MetaChip icon="calendar" label={t('adminLive.detail.joined', { time: timeAgo(user.joinedAt) })} /> : null}
+            {user?.isTester ? <MetaChip icon="flask" tone="warning" label={t('adminLive.tester')} /> : null}
+            {user?.status && user.status !== 'active' ? <MetaChip icon="ban" tone="error" label={t(`adminKit.status.${user.status}`, { defaultValue: user.status })} /> : null}
+            <MetaChip icon={PLATFORM_ICON[session.platform] || 'phone-portrait'} label={session.deviceName || session.platform || t('adminLive.detail.device')} />
+            {session.appVersion ? <MetaChip icon="cube" label={t('adminLive.detail.appVersion', { version: session.appVersion })} /> : null}
             {session.ip ? <MetaChip icon="globe" label={session.ip} /> : null}
-            <MetaChip icon="time" label={`Opened ${clock(session.startedAt)}`} />
+            <MetaChip icon="time" label={t('adminLive.detail.opened', { time: clock(session.startedAt) })} />
           </MetaRow>
 
           <View style={styles.sheetSection}>
-            <Icon name="git-branch" size={14} color={colors.primary} />
-            <Text style={styles.sheetSectionTitle}>Journey this visit</Text>
-            <Text style={styles.sectionNote}>{trail.length} step{trail.length === 1 ? '' : 's'}</Text>
+            <Icon name="git-branch" size={14} color={colors.icon} />
+            <Text style={styles.sheetSectionTitle}>{t('adminLive.detail.journey')}</Text>
+            <Text style={styles.sectionNote}>{t('adminLive.detail.steps', { count: trail.length })}</Text>
           </View>
           {trail.map((step, i) => {
             const stepInfo = screenInfo(step.screen);
@@ -450,7 +456,7 @@ function LiveDetail({ session, gone, now, styles, colors, onClose, onOpenUser })
             <View style={styles.sheetActions}>
               <PressableScale onPress={() => onOpenUser(user)} style={styles.flex1} contentStyle={[styles.sheetBtn, clayGreen(colors)]}>
                 <Icon name="person" size={15} color={colors.white} />
-                <Text style={[styles.sheetBtnText, { color: colors.white }]}>Open user</Text>
+                <Text style={[styles.sheetBtnText, { color: colors.white }]}>{t('adminLive.detail.openUser')}</Text>
               </PressableScale>
               {user.phone ? (
                 <PressableScale
@@ -458,13 +464,13 @@ function LiveDetail({ session, gone, now, styles, colors, onClose, onOpenUser })
                   style={styles.flex1}
                   contentStyle={[styles.sheetBtn, styles.sheetBtnSoft]}
                 >
-                  <Icon name="call" size={15} color={colors.primary} />
-                  <Text style={[styles.sheetBtnText, { color: colors.primary }]}>Call</Text>
+                  <Icon name="call" size={15} color={colors.icon} />
+                  <Text style={[styles.sheetBtnText, { color: colors.primary }]}>{t('adminLive.detail.call')}</Text>
                 </PressableScale>
               ) : null}
             </View>
           ) : (
-            <Text style={styles.guestNote}>Guests have not signed in, so there is no profile to open.</Text>
+            <Text style={styles.guestNote}>{t('adminLive.detail.guestNote')}</Text>
           )}
         </ScrollView>
       </View>

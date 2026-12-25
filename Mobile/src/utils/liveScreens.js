@@ -1,66 +1,74 @@
+import i18n from 'i18next';
 import { formatNpr } from './admin';
 
-/** App route name -> what an admin sees on the Live screen. `kind` groups screens by intent. */
+/** App route name -> what an admin sees on the Live screen; labels live under `liveScreens.screens.<route>`. `kind` groups screens by intent. */
 const SCREENS = {
-  Onboarding: { label: 'Onboarding', icon: 'sparkles', kind: 'start' },
-  Login: { label: 'Login', icon: 'log-in', kind: 'start' },
-  ProfileSetup: { label: 'Profile setup', icon: 'person-add', kind: 'start' },
-  Home: { label: 'Home', icon: 'home', kind: 'browse' },
-  Explore: { label: 'Explore', icon: 'compass', kind: 'browse' },
-  AllCategories: { label: 'Categories', icon: 'grid', kind: 'browse' },
-  SearchResults: { label: 'Search', icon: 'search', kind: 'browse' },
-  ItemDetail: { label: 'Item detail', icon: 'pricetag', kind: 'browse' },
-  SellerProfile: { label: 'Seller profile', icon: 'person', kind: 'browse' },
-  ShopProfile: { label: 'Shop page', icon: 'storefront', kind: 'browse' },
-  RecentlyViewed: { label: 'Recently viewed', icon: 'time', kind: 'browse' },
-  Wishlist: { label: 'Wishlist', icon: 'heart', kind: 'browse' },
-  Post: { label: 'Sell tab', icon: 'add-circle', kind: 'sell' },
-  PostListing: { label: 'Posting an ad', icon: 'add-circle', kind: 'sell' },
-  SellerTypeSelection: { label: 'Choosing seller type', icon: 'swap-horizontal', kind: 'sell' },
-  StoreCategorySelection: { label: 'Choosing shop category', icon: 'grid', kind: 'sell' },
-  IndividualPostListing: { label: 'Posting an ad', icon: 'create', kind: 'sell' },
-  ShopPostListing: { label: 'Posting a shop ad', icon: 'create', kind: 'sell' },
-  ListingSuccess: { label: 'Ad posted', icon: 'checkmark-circle', kind: 'sell' },
-  EditListing: { label: 'Editing an ad', icon: 'create', kind: 'sell' },
-  MyListings: { label: 'My listings', icon: 'pricetags', kind: 'sell' },
-  CreateShop: { label: 'Creating a shop', icon: 'storefront', kind: 'sell' },
-  ShopVerification: { label: 'Shop verification', icon: 'shield-checkmark', kind: 'sell' },
-  ShopDashboard: { label: 'Shop dashboard', icon: 'analytics', kind: 'sell' },
-  ShopStorefrontQr: { label: 'Shop QR', icon: 'qr-code', kind: 'sell' },
-  EditShop: { label: 'Editing shop', icon: 'create', kind: 'sell' },
-  Chats: { label: 'Chat list', icon: 'chatbubbles', kind: 'chat' },
-  Chat: { label: 'Chatting', icon: 'chatbubble-ellipses', kind: 'chat' },
-  Call: { label: 'On a call', icon: 'call', kind: 'chat' },
-  RateReview: { label: 'Writing a review', icon: 'star', kind: 'chat' },
-  ReportBlockUser: { label: 'Reporting a user', icon: 'flag', kind: 'chat' },
-  MyPurchases: { label: 'My purchases', icon: 'bag-check', kind: 'account' },
-  Profile: { label: 'Profile tab', icon: 'person-circle', kind: 'account' },
-  EditProfile: { label: 'Editing profile', icon: 'create', kind: 'account' },
-  Settings: { label: 'Settings', icon: 'settings', kind: 'account' },
-  Notifications: { label: 'Notifications', icon: 'notifications', kind: 'account' },
-  InviteFriends: { label: 'Invite friends', icon: 'gift', kind: 'account' },
-  Wallet: { label: 'Wallet', icon: 'wallet', kind: 'account' },
-  Subscription: { label: 'Plans', icon: 'diamond', kind: 'account' },
-  PaymentHistory: { label: 'Payment history', icon: 'receipt', kind: 'account' },
-  PaymentMethods: { label: 'Payment methods', icon: 'card', kind: 'account' },
-  SavedAddresses: { label: 'Saved addresses', icon: 'location', kind: 'account' },
-  HelpSupport: { label: 'Help & support', icon: 'help-circle', kind: 'account' },
-  ContactUs: { label: 'Contact us', icon: 'mail', kind: 'account' },
-  TesterMode: { label: 'Tester mode', icon: 'flask', kind: 'account' },
-  Privacy: { label: 'Privacy', icon: 'lock-closed', kind: 'account' },
-  LanguageSelect: { label: 'Language', icon: 'globe', kind: 'account' },
-  CurrencySelect: { label: 'Currency', icon: 'cash', kind: 'account' },
-  Info: { label: 'Info', icon: 'information-circle', kind: 'account' },
-  Terms: { label: 'Terms', icon: 'document-text', kind: 'account' },
-  PrivacyPolicy: { label: 'Privacy policy', icon: 'document-text', kind: 'account' },
-  LegalHub: { label: 'Legal', icon: 'document-text', kind: 'account' },
-  LegalDocument: { label: 'Legal document', icon: 'document-text', kind: 'account' },
+  Onboarding: { icon: 'sparkles', kind: 'start' },
+  Login: { icon: 'log-in', kind: 'start' },
+  ProfileSetup: { icon: 'person-add', kind: 'start' },
+  Home: { icon: 'home', kind: 'browse' },
+  Explore: { icon: 'compass', kind: 'browse' },
+  AllCategories: { icon: 'grid', kind: 'browse' },
+  SearchResults: { icon: 'search', kind: 'browse' },
+  ItemDetail: { icon: 'pricetag', kind: 'browse' },
+  SellerProfile: { icon: 'person', kind: 'browse' },
+  ShopProfile: { icon: 'storefront', kind: 'browse' },
+  RecentlyViewed: { icon: 'time', kind: 'browse' },
+  Wishlist: { icon: 'heart', kind: 'browse' },
+  Post: { icon: 'add-circle', kind: 'sell' },
+  PostListing: { icon: 'add-circle', kind: 'sell' },
+  SellerTypeSelection: { icon: 'swap-horizontal', kind: 'sell' },
+  StoreCategorySelection: { icon: 'grid', kind: 'sell' },
+  IndividualPostListing: { icon: 'create', kind: 'sell' },
+  ShopPostListing: { icon: 'create', kind: 'sell' },
+  ListingSuccess: { icon: 'checkmark-circle', kind: 'sell' },
+  EditListing: { icon: 'create', kind: 'sell' },
+  MyListings: { icon: 'pricetags', kind: 'sell' },
+  CreateShop: { icon: 'storefront', kind: 'sell' },
+  ShopVerification: { icon: 'shield-checkmark', kind: 'sell' },
+  ShopDashboard: { icon: 'analytics', kind: 'sell' },
+  ShopStorefrontQr: { icon: 'qr-code', kind: 'sell' },
+  ShopCheckInQr: { icon: 'qr-code', kind: 'sell' },
+  CheckIn: { icon: 'scan', kind: 'browse' },
+  Leaderboard: { icon: 'podium', kind: 'browse' },
+  SafeMeetupSpots: { icon: 'shield-checkmark', kind: 'chat' },
+  Badges: { icon: 'ribbon', kind: 'browse' },
+  EditShop: { icon: 'create', kind: 'sell' },
+  Chats: { icon: 'chatbubbles', kind: 'chat' },
+  Chat: { icon: 'chatbubble-ellipses', kind: 'chat' },
+  Call: { icon: 'call', kind: 'chat' },
+  RateReview: { icon: 'star', kind: 'chat' },
+  ReportBlockUser: { icon: 'flag', kind: 'chat' },
+  MyPurchases: { icon: 'bag-check', kind: 'account' },
+  Profile: { icon: 'person-circle', kind: 'account' },
+  EditProfile: { icon: 'create', kind: 'account' },
+  Settings: { icon: 'settings', kind: 'account' },
+  Notifications: { icon: 'notifications', kind: 'account' },
+  InviteFriends: { icon: 'gift', kind: 'account' },
+  Wallet: { icon: 'wallet', kind: 'account' },
+  Subscription: { icon: 'diamond', kind: 'account' },
+  PaymentHistory: { icon: 'receipt', kind: 'account' },
+  PaymentMethods: { icon: 'card', kind: 'account' },
+  SavedAddresses: { icon: 'location', kind: 'account' },
+  HelpSupport: { icon: 'help-circle', kind: 'account' },
+  ContactUs: { icon: 'mail', kind: 'account' },
+  TesterMode: { icon: 'flask', kind: 'account' },
+  Privacy: { icon: 'lock-closed', kind: 'account' },
+  LanguageSelect: { icon: 'globe', kind: 'account' },
+  CurrencySelect: { icon: 'cash', kind: 'account' },
+  Info: { icon: 'information-circle', kind: 'account' },
+  Terms: { icon: 'document-text', kind: 'account' },
+  PrivacyPolicy: { icon: 'document-text', kind: 'account' },
+  LegalHub: { icon: 'document-text', kind: 'account' },
+  LegalDocument: { icon: 'document-text', kind: 'account' },
 };
 
 export const KIND_TONE = { start: 'muted', browse: 'info', sell: 'success', chat: 'warning', account: 'muted' };
 
 export function screenInfo(name) {
-  return SCREENS[name] || { label: name || 'Unknown', icon: 'phone-portrait', kind: 'account' };
+  const known = SCREENS[name];
+  if (!known) return { label: name || i18n.t('liveScreens.unknown'), icon: 'phone-portrait', kind: 'account' };
+  return { ...known, label: i18n.t(`liveScreens.screens.${name}`) };
 }
 
 export function screenLabel(name) {
@@ -70,28 +78,32 @@ export function screenLabel(name) {
 /** One line of what they are doing, e.g. "Viewing iPhone 13 · Rs. 50,000". */
 export function liveDoing(session) {
   const { screen, params = {}, context = {} } = session;
-  const price = context.listingPrice != null ? ` · ${formatNpr(context.listingPrice)}` : '';
+  const title = context.listingTitle;
+  const name = context.personName;
   switch (screen) {
     case 'ItemDetail':
-      return context.listingTitle ? `Viewing ${context.listingTitle}${price}` : 'Viewing an item';
+      if (!title) return i18n.t('liveScreens.doing.viewingItem');
+      return context.listingPrice != null
+        ? i18n.t('liveScreens.doing.viewingWithPrice', { title, price: formatNpr(context.listingPrice) })
+        : i18n.t('liveScreens.doing.viewing', { title });
     case 'EditListing':
-      return context.listingTitle ? `Editing ${context.listingTitle}` : 'Editing an ad';
+      return title ? i18n.t('liveScreens.doing.editing', { title }) : i18n.t('liveScreens.doing.editingAd');
     case 'SellerProfile':
-      return context.personName ? `Looking at ${context.personName}'s profile` : 'Looking at a seller';
+      return name ? i18n.t('liveScreens.doing.lookingAtProfile', { name }) : i18n.t('liveScreens.doing.lookingAtSeller');
     case 'ShopProfile':
-      return context.shopName ? `Browsing ${context.shopName}` : 'Browsing a shop';
+      return context.shopName ? i18n.t('liveScreens.doing.browsing', { name: context.shopName }) : i18n.t('liveScreens.doing.browsingShop');
     case 'SearchResults':
-      if (params.query) return `Searching "${params.query}"`;
-      return params.category ? `Browsing ${params.category}` : 'Browsing results';
+      if (params.query) return i18n.t('liveScreens.doing.searching', { query: params.query });
+      return params.category ? i18n.t('liveScreens.doing.browsing', { name: params.category }) : i18n.t('liveScreens.doing.browsingResults');
     case 'Explore':
-      return params.category ? `Exploring ${params.category}` : 'Exploring';
+      return params.category ? i18n.t('liveScreens.doing.exploringCategory', { category: params.category }) : i18n.t('liveScreens.doing.exploring');
     case 'Chat':
-      if (context.personName && context.listingTitle) return `Chatting with ${context.personName} about ${context.listingTitle}`;
-      return context.personName ? `Chatting with ${context.personName}` : 'In a chat';
+      if (name && title) return i18n.t('liveScreens.doing.chattingAbout', { name, title });
+      return name ? i18n.t('liveScreens.doing.chattingWith', { name }) : i18n.t('liveScreens.doing.inChat');
     case 'Call':
-      return context.listingTitle ? `On a call about ${context.listingTitle}` : 'On a call';
+      return title ? i18n.t('liveScreens.doing.callAbout', { title }) : i18n.t('liveScreens.doing.onCall');
     default:
-      return `On ${screenLabel(screen)}`;
+      return i18n.t('liveScreens.doing.onScreen', { screen: screenLabel(screen) });
   }
 }
 

@@ -4,7 +4,9 @@ import { Dimensions, Pressable, Text, View, useWindowDimensions, Animated } from
 import { Shimmer } from './Motion';
 import { useWishlist } from '../context/WishlistContext';
 import { useTheme, useThemedStyles } from '../theme';
-import { cardPrice, thumbUrl } from '../utils/listing';
+import { cardPrice, conditionLabel, thumbUrl } from '../utils/listing';
+import i18n from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { useDisplayCurrency } from '../utils/currency';
 
 export const CARD_ROW_PADDING = 16;
@@ -280,21 +282,21 @@ function shortAgo(dateValue) {
   const then = new Date(dateValue).getTime();
   if (!Number.isFinite(then)) return '';
   const minutes = Math.max(0, Math.round((Date.now() - then) / 60000));
-  if (minutes < 1) return 'now';
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 1) return i18n.t('productCard.ago.now');
+  if (minutes < 60) return i18n.t('productCard.ago.minutes', { count: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return i18n.t('productCard.ago.hours', { count: hours });
   const days = Math.round(hours / 24);
-  if (days < 7) return `${days}d ago`;
-  if (days < 60) return `${Math.round(days / 7)}w ago`;
-  return `${Math.round(days / 30)}mo ago`;
+  if (days < 7) return i18n.t('productCard.ago.days', { count: days });
+  if (days < 60) return i18n.t('productCard.ago.weeks', { count: Math.round(days / 7) });
+  return i18n.t('productCard.ago.months', { count: Math.round(days / 30) });
 }
 
 function cityOnly(location) {
   const text = String(location || '').trim();
-  if (!text) return 'Location';
+  if (!text) return i18n.t('productCard.location');
   const city = text.split(',')[0].trim();
-  return city || 'Location';
+  return city || i18n.t('productCard.location');
 }
 
 const ProductCard = memo(function ProductCard({
@@ -325,6 +327,7 @@ const ProductCard = memo(function ProductCard({
   hideMeta = false,
 }) {
   useDisplayCurrency();
+  const { t } = useTranslation();
   const priceText = cardPrice({ listing, price });
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -454,7 +457,7 @@ const ProductCard = memo(function ProductCard({
             <View style={styles.featuredBadge}>
               <Shimmer duration={1600} pause={2400} color="rgba(255,255,255,0.45)" />
               <Icon name="sparkles" size={10} color="#fff" />
-              <Text style={styles.featuredBadgeText}>Featured</Text>
+              <Text style={styles.featuredBadgeText}>{t('productCard.featured')}</Text>
             </View>
           ) : null}
         </View>
@@ -477,7 +480,7 @@ const ProductCard = memo(function ProductCard({
               {condition ? (
                 <View style={[styles.conditionChip, { backgroundColor: `${conditionTone}22` }]}>
                   <Text style={[styles.conditionChipText, { color: conditionTone }]} numberOfLines={1}>
-                    {condition}
+                    {conditionLabel(condition)}
                   </Text>
                 </View>
               ) : <View />}

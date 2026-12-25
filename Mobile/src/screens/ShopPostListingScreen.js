@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../components/Icon';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
   Alert,
@@ -27,7 +28,8 @@ import {
   useCategories,
   withCategoryFirst,
 } from '../utils/categories';
-import { AlertModal, showErrorAlert, showImageSafetyAlert } from '../components/AlertModal';
+import { AlertModal, showErrorAlert, showImageSafetyAlert, showSuccessAlert } from '../components/AlertModal';
+import ScheduleListingPicker, { formatScheduleTime, isFutureSchedule } from '../components/ScheduleListingPicker';
 import ListingLiveModal from '../components/ListingLiveModal';
 import PublishConfirmModal from '../components/PublishConfirmModal';
 import AiItemCheckModal from '../components/AiItemCheckModal';
@@ -45,8 +47,28 @@ import {
   EXTRA_PHOTO_SLOTS,
   hydrateMediaSlotsFromUris,
   MAX_LISTING_PHOTOS,
+  MAX_LISTING_VIDEOS,
+  MAX_VIDEO_DURATION_SEC,
   pickListingPhoto,
+  recordListingVideo,
 } from '../utils/listingPhotos';
+
+const VIDEO_SLOT_INDEX = EXTRA_PHOTO_SLOTS + 1;
+const MAX_MEDIA_SLOTS = MAX_LISTING_PHOTOS + MAX_LISTING_VIDEOS;
+
+function countListingVideos(items) {
+  return (items || []).filter((item) => item?.type === 'video').length;
+}
+
+function assignVideoSlot(prev, videoItem) {
+  const withoutVideo = (prev || []).filter((item) => item?.type !== 'video');
+  const next = [...withoutVideo];
+  while (next.length < VIDEO_SLOT_INDEX) {
+    next.push(null);
+  }
+  next[VIDEO_SLOT_INDEX] = videoItem;
+  return next.slice(0, MAX_MEDIA_SLOTS);
+}
 import { resolveMediaUrl } from '../utils/listing';
 import { normalizeVariantsForApi } from '../utils/listingVariants';
 function resolveColor(colorRef, colors) {
@@ -132,6 +154,7 @@ function variantsFromListing(listing) {
 
 /** Pass `editListing` (a loaded listing) to reuse this form for editing. */
 export default function ShopPostListingScreen({ navigation, editListing = null }) {
+  const { t } = useTranslation();
   const listingId = editListing?.id || editListing?._id || null;
   const isEdit = Boolean(listingId);
   const { colors } = useTheme();
@@ -164,7 +187,7 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
   const [pickingIndex, setPickingIndex] = useState(null);
   const [photos, setPhotos] = useState(() =>
     isEdit
-      ? hydrateMediaSlotsFromUris(editListing.photos || [], { includeVideoSlot: false }).filter(Boolean)
+      ? hydrateMediaSlotsFromUris(editListing.photos || [], { includeVideoSlot: true })
       : []
   );
   const [submitting, setSubmitting] = useState(false);
@@ -200,6 +223,10 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
   const [variantOptions, setVariantOptions] = useState(editListing?.variantOptions || []);
   const [variants, setVariants] = useState(() => variantsFromListing(editListing));
   const [markSold, setMarkSold] = useState(editListing?.status === 'sold');
+  const canSchedule = !isEdit || editListing?.status === 'scheduled';
+  const [scheduleAt, setScheduleAt] = useState(() =>
+    editListing?.status === 'scheduled' && editListing.scheduledAt ? new Date(editListing.scheduledAt) : null
+  );
   const { quota, blocked: quotaBlocked, reload: reloadQuota, setQuota, minPrice } = usePostQuota('shop', {
     shopId: selectedShopId,
     enabled: !isEdit && !loadingShop && Boolean(selectedShopId),
@@ -301,8 +328,9 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
     if (navigation.canGoBack()) navigation.goBack();
   };
 
-  const mainPhoto = photos[0]?.uri ?? null;
+  const mainPhoto = photos[0]?.type !== 'video' ? photos[0]?.uri ?? null : null;
   const extraPhotos = photos.slice(1);
+  const videoCount = countListingVideos(photos);
 
   const repeatCheck = useOwnDuplicateCheck();
   const uploadedRef = useRef(null);
@@ -331,7 +359,7 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
     onTitleFilled: () => clearFieldError('title'),
     onRemoveFlaggedPhoto: (flaggedUri) => {
       setPhotos((prev) => prev.filter((item) => item?.uri !== flaggedUri));
-      setFieldErrors((current) => ({ ...current, photo: 'Choose another photo' }));
+      setFieldErrors((current) => ({ ...current, photo: t('postListing.chooseAnother') }));
     },
     setAlertConfig,
   });
@@ -361,9 +389,9 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
     };
     return {
       type: 'warning',
-      title: 'Sent for manual review',
-      message: `${String(reason || '').replace(/\s*Held for manual review\.?\s*$/i, '').trim()}\n\nYour product will go live after our team checks it.`.trim(),
-      primaryButton: { text: 'OK' },
+      title: t('postListing.manualReviewTitle'),
+      message: `${String(reason || '').replace(/\s*Held for manual review\.?\s*$/i, '').trim()}\n\n${t('postListing.manualReviewProduct')}`.trim(),
+      primaryButton: { text: t('postListing.ok') },
       onClose: done,
     };
   };
@@ -371,7 +399,7 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
   const requireCover = () => {
     if (mainPhoto) return true;
     Keyboard.dismiss();
-    setFieldErrors((current) => ({ ...current, photo: 'Add a cover photo first' }));
+    setFieldErrors((current) => ({ ...current, photo: t('postListing.coverFirst') }));
     revealField(photoAnchorRef);
     return false;
   };
@@ -392,14 +420,14 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
       setPhotos((prev) => {
         const next = [...prev];
         next[index] = { id: `${Date.now()}-${index}`, uri, type: 'image' };
-        return next.slice(0, MAX_LISTING_PHOTOS);
+        return next.slice(0, MAX_MEDIA_SLOTS);
       });
     } catch (error) {
       console.error('Error picking photo:', error);
       setAlertConfig(
         showErrorAlert({
-          title: 'Photo selection failed',
-          message: 'Could not select photo. Please try again.',
+          title: t('postListing.photoFailedTitle'),
+          message: t('postListing.photoFailedBody'),
           onConfirm: () => setAlertConfig(null),
         })
       );
@@ -438,13 +466,35 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
     }
   };
 
+  const pickVideo = async (index) => {
+    setPickingIndex(index);
+    try {
+      const result = await recordListingVideo();
+      if (!result) return;
+      setPhotos((prev) =>
+        assignVideoSlot(prev, {
+          id: `${Date.now()}-${VIDEO_SLOT_INDEX}`,
+          uri: result.uri,
+          duration: result.duration,
+          type: 'video',
+        }),
+      );
+    } finally {
+      setPickingIndex(null);
+    }
+  };
+
   const removePhoto = (index) => {
     // Details come from the cover, so a new post starts over without it.
     if (index === 0 && !isEdit) {
       resetForm();
       return;
     }
-    setPhotos((prev) => prev.filter((_, i) => i !== index));
+    setPhotos((prev) => {
+      const next = [...(prev || [])];
+      next[index] = null;
+      return next;
+    });
   };
 
   const formDirty = Boolean(
@@ -488,18 +538,18 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
 
   const validateStep1 = () => {
     if (loadingShop) {
-      Alert.alert('One moment', 'Your shop is still loading. Try again in a second.');
+      Alert.alert(t('postListing.oneMomentTitle'), t('postListing.oneMomentBody'));
       return false;
     }
     if (!userShop) {
-      Alert.alert('No Shop Found', 'You need to create a shop first to post shop products.', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Create Shop', onPress: () => navigation.navigate(ROUTES.CREATE_SHOP) },
+      Alert.alert(t('postListing.noShopTitle'), t('postListing.noShopBody'), [
+        { text: t('postListing.cancel'), style: 'cancel' },
+        { text: t('postListing.createShop'), onPress: () => navigation.navigate(ROUTES.CREATE_SHOP) },
       ]);
       return false;
     }
     if (!mainPhoto) {
-      setFieldErrors((current) => ({ ...current, photo: 'Add a cover photo' }));
+      setFieldErrors((current) => ({ ...current, photo: t('postListing.coverRequired') }));
       Keyboard.dismiss();
       revealField(photoAnchorRef);
       return false;
@@ -527,14 +577,14 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
     if (await checkPostLimit()) return;
     if (!validateStep1()) return;
     const next = {};
-    if (!title.trim()) next.title = 'Enter a title';
-    if (!price.trim()) next.price = 'Enter a price';
-    else if (minPrice > 0 && Number(String(price).replace(/[^\d]/g, '')) < minPrice) next.price = `Minimum price is NPR ${minPrice}`;
+    if (!title.trim()) next.title = t('postListing.enterTitle');
+    if (!price.trim()) next.price = t('postListing.enterPrice');
+    else if (minPrice > 0 && Number(String(price).replace(/[^\d]/g, '')) < minPrice) next.price = t('postListing.minPrice', { min: minPrice });
     if (hasVariants) {
       const totalStock = variants.reduce((sum, variant) => sum + (Number(variant.stock) || 0), 0);
-      if (!variants.length || totalStock < 1) next.variants = 'Add variant stock';
+      if (!variants.length || totalStock < 1) next.variants = t('postListing.addVariantStock');
     } else if (!stock || Number(stock) < 1) {
-      next.stock = 'Enter stock';
+      next.stock = t('postListing.enterStock');
     }
     setFieldErrors((current) => ({ ...current, title: '', price: '', stock: '', variants: '', ...next }));
     if (next.title) {
@@ -564,6 +614,16 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
 
   const submitListing = async () => {
     setConfirmOpen(false);
+    if (scheduleAt && !isFutureSchedule(scheduleAt)) {
+      setAlertConfig(
+        showErrorAlert({
+          title: t('scheduleListing.pastTitle'),
+          message: t('scheduleListing.pastBody'),
+          onConfirm: () => setAlertConfig(null),
+        })
+      );
+      return;
+    }
     setSubmitting(true);
 
     const localPhotos = photos.map((photo) => photo?.uri).filter(Boolean);
@@ -583,7 +643,7 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
               onConfirm: () => setAlertConfig(null),
             })
           : showErrorAlert({
-              title: 'Photo Upload Failed',
+              title: t('postListing.uploadFailed'),
               message: uploaded.error,
               onConfirm: () => setAlertConfig(null),
             })
@@ -609,6 +669,7 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
       ...(imageFlag ? { imageFlag } : {}),
       aiPhotoKeys: ai.sessionPhotoKeys(),
       ...(repeatCheck.duplicate && !isEdit ? { confirmDuplicate: true } : {}),
+      ...(canSchedule && (scheduleAt || isEdit) ? { scheduledAt: scheduleAt ? scheduleAt.toISOString() : null } : {}),
     };
 
     if (hasVariants) {
@@ -625,7 +686,7 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
       if (error) {
         setAlertConfig(
           showErrorAlert({
-            title: 'Could not save',
+            title: t('postListing.couldNotSave'),
             message: error,
             onConfirm: () => setAlertConfig(null),
           })
@@ -661,9 +722,9 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
       const isProhibited = /prohibited|weapon|gun|restricted/i.test(String(error));
       setAlertConfig(
         showErrorAlert({
-          title: isProhibited ? 'Product not allowed' : 'Could not post product',
+          title: isProhibited ? t('postListing.productNotAllowed') : t('postListing.couldNotPostProduct'),
           message: isProhibited
-            ? `${error}\n\nWeapons, adult content, and other prohibited items cannot be listed on KinBech.`
+            ? `${error}\n\n${t('postListing.prohibitedNote')}`
             : error,
           onConfirm: () => setAlertConfig(null),
         })
@@ -673,6 +734,27 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
     noteUserListedCategory(category);
     refreshUserCategoryRank({ force: true }).catch(() => {});
     reloadQuota();
+    if (data.listing?.status === 'scheduled') {
+      const openScheduled = () => {
+        setAlertConfig(null);
+        navigation.reset({
+          index: 1,
+          routes: [
+            { name: ROUTES.MAIN_TABS, params: { screen: ROUTES.HOME } },
+            { name: ROUTES.MY_LISTINGS, params: { initialTab: 'scheduled' } },
+          ],
+        });
+      };
+      setAlertConfig({
+        ...showSuccessAlert({
+          title: t('scheduleListing.scheduledTitle'),
+          message: t('scheduleListing.scheduledBody', { when: formatScheduleTime(data.listing.scheduledAt) }),
+          onConfirm: openScheduled,
+        }),
+        onClose: openScheduled,
+      });
+      return;
+    }
     const inReview = data.moderation?.status === 'pending' || data.listing?.status === 'pending';
     const openMyListings = () =>
       navigation.reset({
@@ -704,25 +786,25 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
       live: true,
       inReview,
       listing,
-      title: inReview ? 'Sent for review' : 'Product is live!',
+      title: inReview ? t('postListing.sentForReview') : t('postListing.productLive'),
       message: inReview
-        ? 'It goes live after a quick check. You can see it in My Listings.'
-        : 'Buyers nearby can see it now. You can manage it in My Listings.',
+        ? t('postListing.reviewMessage')
+        : t('postListing.liveMessage'),
       onClose: done,
     };
   };
 
   const handleDelete = () => {
     if (!listingId) return;
-    Alert.alert('Delete product', 'Remove this product permanently?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('postListing.deleteProductTitle'), t('postListing.deleteProductBody'), [
+      { text: t('postListing.cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: t('postListing.delete'),
         style: 'destructive',
         onPress: async () => {
           const { error } = await api.deleteListing(listingId);
           if (error) {
-            Alert.alert('Could not delete', error);
+            Alert.alert(t('postListing.couldNotDelete'), error);
             return;
           }
           navigation.goBack();
@@ -741,7 +823,7 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
         onBack={handleBack}
         colors={colors}
         styles={styles}
-        title={isEdit ? 'Edit product' : 'Sell product'}
+        title={isEdit ? t('postListing.headerEditProduct') : t('postListing.headerSellProduct')}
       />
 
       <View style={styles.flex}>
@@ -752,11 +834,11 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
           {loadingShop && !userShop ? (
             <View style={styles.shopInfoCard}>
               <ActivityIndicator size="small" color={colors.primary} />
-              <Text style={styles.shopInfoText} numberOfLines={1}>Loading your shop…</Text>
+              <Text style={styles.shopInfoText} numberOfLines={1}>{t('postListing.loadingShop')}</Text>
             </View>
           ) : userShop ? (
             <View style={styles.shopInfoCard}>
-              <Icon name="storefront" size={16} color={colors.primary} />
+              <Icon name="storefront" size={16} color={colors.icon} />
               <Text style={styles.shopInfoText} numberOfLines={1}>
                 {userShop.name}
               </Text>
@@ -767,7 +849,7 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
               onPress={() => navigation.navigate(ROUTES.CREATE_SHOP)}
             >
               <Icon name="alert-circle-outline" size={16} color={colors.warning} />
-              <Text style={styles.shopMissingText}>Create a shop first</Text>
+              <Text style={styles.shopMissingText}>{t('postListing.createShopFirst')}</Text>
               <Icon name="chevron-forward" size={16} color={colors.textSecondary} />
             </Pressable>
           )}
@@ -777,10 +859,10 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
 
           <View style={styles.sectionHeaderRow}>
             <View style={styles.sectionTitleRow}>
-              <Text style={styles.sectionTitle}>Photos</Text>
+              <Text style={styles.sectionTitle}>{t('postListing.photos')}</Text>
               {!isEdit && formDirty ? (
                 <Pressable onPress={resetForm} hitSlop={10}>
-                  <Text style={styles.clearText}>Clear</Text>
+                  <Text style={styles.clearText}>{t('postListing.clear')}</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -808,7 +890,7 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
                 <>
                   <Image source={{ uri: resolveMediaUrl(mainPhoto) }} style={styles.slotImage} />
                   <View style={styles.coverBadge} pointerEvents="none">
-                    <Text style={styles.coverBadgeText}>Cover</Text>
+                    <Text style={styles.coverBadgeText}>{t('postListing.cover')}</Text>
                   </View>
                   <Pressable style={styles.removeBadge} onPress={() => removePhoto(0)} hitSlop={6}>
                     <Icon name="close" size={12} color="#fff" />
@@ -818,21 +900,28 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
                 <ActivityIndicator color={colors.primary} />
               ) : (
                 <>
-                  <Icon name="camera" size={20} color={colors.primary} />
-                  <Text style={styles.slotLabel}>Cover</Text>
+                  <Icon name="camera" size={20} color={colors.icon} />
+                  <Text style={styles.slotLabel}>{t('postListing.cover')}</Text>
                 </>
               )}
             </Pressable>
 
-            {Array.from({ length: EXTRA_PHOTO_SLOTS }).map((_, index) => {
+            {Array.from({ length: EXTRA_PHOTO_SLOTS + 1 }).map((_, index) => {
+              const isVideoSlot = index === EXTRA_PHOTO_SLOTS;
               const photo = extraPhotos[index];
               const slotIndex = index + 1;
               const loading = pickingIndex === slotIndex;
               return (
-                <View key={index} style={styles.photoSlot}>
-                  {photo ? (
+                <View key={index} style={[styles.photoSlot, isVideoSlot && styles.photoSlotVideo]}>
+                  {photo?.uri ? (
                     <>
-                      <Image source={{ uri: resolveMediaUrl(photo.uri) }} style={styles.slotImage} />
+                      {photo.type === 'video' ? (
+                        <View style={styles.videoFill}>
+                          <Icon name="play" size={16} color="#fff" />
+                        </View>
+                      ) : (
+                        <Image source={{ uri: resolveMediaUrl(photo.uri) }} style={styles.slotImage} />
+                      )}
                       <Pressable
                         style={styles.removeBadge}
                         onPress={() => removePhoto(slotIndex)}
@@ -842,10 +931,31 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
                       </Pressable>
                     </>
                   ) : loading ? (
-                    <ActivityIndicator size="small" color={colors.primary} />
+                    <ActivityIndicator size="small" color={isVideoSlot ? '#E53935' : colors.primary} />
+                  ) : isVideoSlot ? (
+                    <Pressable
+                      style={styles.slotFill}
+                      onPress={() => {
+                        if (videoCount >= MAX_LISTING_VIDEOS) {
+                          setAlertConfig(
+                            showErrorAlert({
+                              title: t('postListing.videoLimitTitle'),
+                              message: t('postListing.videoLimitBody', { count: MAX_LISTING_VIDEOS }),
+                              onConfirm: () => setAlertConfig(null),
+                            })
+                          );
+                          return;
+                        }
+                        if (!requireCover()) return;
+                        pickVideo(slotIndex);
+                      }}
+                    >
+                      <Icon name="videocam" size={16} color="#E53935" />
+                      <Text style={styles.videoLabel}>{t('postListing.videoSeconds', { count: MAX_VIDEO_DURATION_SEC })}</Text>
+                    </Pressable>
                   ) : (
                     <Pressable style={styles.slotFill} onPress={() => pickPhoto(slotIndex)}>
-                      <Icon name="add" size={18} color={colors.primary} />
+                      <Icon name="add" size={18} color={colors.icon} />
                     </Pressable>
                   )}
                 </View>
@@ -858,13 +968,13 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
           <View style={styles.pairRow}>
             <View style={styles.pairGrow}>
               <FloatingField
-                label="Product title"
+                label={t('postListing.productTitle')}
                 value={title}
                 onChangeText={(text) => {
                   setTitle(text);
                   clearFieldError('title');
                 }}
-                placeholder="Product name"
+                placeholder={t('postListing.productName')}
                 colors={colors}
                 styles={styles}
                 inputRef={titleRef}
@@ -875,13 +985,13 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
             </View>
             <View style={styles.pairPrice}>
               <FloatingField
-                label="Price (NPR)"
+                label={t('postListing.priceNpr')}
                 value={price}
                 onChangeText={(text) => {
                   setPrice(text);
                   clearFieldError('price');
                 }}
-                placeholder="Price"
+                placeholder={t('postListing.price')}
                 keyboardType="numeric"
                 colors={colors}
                 styles={styles}
@@ -894,10 +1004,10 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
           </View>
 
           <FloatingField
-            label="Description"
+            label={t('postListing.description')}
             value={description}
             onChangeText={setDescription}
-            placeholder="Describe your product"
+            placeholder={t('postListing.descProductPlaceholder')}
             multiline
             colors={colors}
             styles={styles}
@@ -906,11 +1016,11 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
             onFocus={focusField}
           />
 
-          <Text style={styles.fieldLabel}>Category</Text>
+          <Text style={styles.fieldLabel}>{t('postListing.category')}</Text>
           {shopCategoriesLoading && !shopCategories ? (
             <View style={styles.categoryHintRow}>
               <ActivityIndicator size="small" color={colors.primary} />
-              <Text style={styles.categoryHint}>Finding categories for your store…</Text>
+              <Text style={styles.categoryHint}>{t('postListing.findingCategories')}</Text>
             </View>
           ) : null}
           <ScrollView
@@ -963,7 +1073,7 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
                   color={colors.textSecondary}
                 />
                 <Text style={styles.categoryChipText}>
-                  {showAllCategories ? 'Store only' : 'More'}
+                  {showAllCategories ? t('postListing.storeOnly') : t('postListing.more')}
                 </Text>
               </Pressable>
             ) : null}
@@ -971,7 +1081,7 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
 
           <View style={styles.pairRow}>
             <View style={[styles.pairGrow, styles.floatingWrap]}>
-              <Text style={styles.floatingLabel}>Condition</Text>
+              <Text style={styles.floatingLabel}>{t('postListing.condition')}</Text>
               <View style={styles.segmentRow}>
                 {CONDITIONS.map((cond) => {
                   const active = condition === cond;
@@ -981,7 +1091,9 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
                       style={[styles.segment, active && styles.segmentActive]}
                       onPress={() => setCondition(cond)}
                     >
-                      <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{cond}</Text>
+                      <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                        {t(`postListing.conditions.${cond}`)}
+                      </Text>
                     </Pressable>
                   );
                 })}
@@ -990,13 +1102,13 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
             {!hasVariants ? (
               <View style={styles.pairPrice}>
                 <FloatingField
-                  label="Stock"
+                  label={t('postListing.stock')}
                   value={stock}
                   onChangeText={(text) => {
                     setStock(text);
                     clearFieldError('stock');
                   }}
-                  placeholder="Qty"
+                  placeholder={t('postListing.qty')}
                   keyboardType="numeric"
                   colors={colors}
                   styles={styles}
@@ -1037,10 +1149,10 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
           <View style={styles.priceRow}>
             <View style={styles.priceCol}>
               <FloatingField
-                label="Original price"
+                label={t('postListing.originalPrice')}
                 value={originalPrice}
                 onChangeText={setOriginalPrice}
-                placeholder="Optional"
+                placeholder={t('postListing.optional')}
                 keyboardType="numeric"
                 colors={colors}
                 styles={styles}
@@ -1050,10 +1162,10 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
             </View>
             <View style={styles.priceCol}>
               <FloatingField
-                label="Brand"
+                label={t('postListing.brand')}
                 value={brand}
                 onChangeText={setBrand}
-                placeholder="Optional"
+                placeholder={t('postListing.optional')}
                 colors={colors}
                 styles={styles}
                 inputRef={brandRef}
@@ -1066,10 +1178,10 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
           <View style={styles.pairRow}>
             <View style={styles.pairGrow}>
               <FloatingField
-                label="SKU / product code"
+                label={t('postListing.sku')}
                 value={sku}
                 onChangeText={setSku}
-                placeholder="Optional"
+                placeholder={t('postListing.optional')}
                 colors={colors}
                 styles={styles}
                 inputRef={skuRef}
@@ -1078,7 +1190,7 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
               />
             </View>
             <View style={[styles.pairPrice, styles.floatingWrap]}>
-              <Text style={styles.floatingLabel}>On sale</Text>
+              <Text style={styles.floatingLabel}>{t('postListing.onSale')}</Text>
               <View style={styles.switchBox}>
                 <Switch
                   value={isOnSale}
@@ -1091,10 +1203,14 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
             </View>
           </View>
 
+          {canSchedule ? (
+            <ScheduleListingPicker value={scheduleAt} onChange={setScheduleAt} editing={isEdit} />
+          ) : null}
+
           {isEdit ? (
             <View style={styles.editActions}>
               <View style={styles.soldRow}>
-                <Text style={styles.toggleLabel}>Mark as sold</Text>
+                <Text style={styles.toggleLabel}>{t('postListing.markSold')}</Text>
                 <Switch
                   value={markSold}
                   onValueChange={setMarkSold}
@@ -1104,7 +1220,7 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
               </View>
               <Pressable style={styles.deleteBtn} onPress={handleDelete} hitSlop={6}>
                 <Icon name="trash-outline" size={15} color={FORM_ERROR_COLOR} />
-                <Text style={styles.deleteText}>Delete</Text>
+                <Text style={styles.deleteText}>{t('postListing.delete')}</Text>
               </Pressable>
             </View>
           ) : null}
@@ -1113,7 +1229,7 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
             {submitting ? (
               <ActivityIndicator color={colors.onPrimary} />
             ) : (
-              <Text style={styles.continueBtnText}>{isEdit ? 'Save changes' : 'Publish'}</Text>
+              <Text style={styles.continueBtnText}>{isEdit ? t('postListing.saveChanges') : scheduleAt ? t('scheduleListing.scheduleBtn') : t('postListing.publish')}</Text>
             )}
           </Pressable>
         </FormScroll>
@@ -1147,16 +1263,23 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
         price={price}
         description={description.trim()}
         details={[
-          { icon: 'pricetag-outline', label: 'Category', value: category },
-          { icon: 'sparkles-outline', label: 'Condition', value: condition },
+          { icon: 'pricetag-outline', label: t('postListing.category'), value: category },
+          {
+            icon: 'sparkles-outline',
+            label: t('postListing.condition'),
+            value: t(`postListing.conditions.${condition}`, { defaultValue: condition }),
+          },
           {
             icon: 'cube-outline',
-            label: 'Stock',
+            label: t('postListing.stock'),
             value: String(hasVariants
               ? variants.reduce((sum, variant) => sum + (Number(variant.stock) || 0), 0)
               : Number(stock) || 0),
           },
-          { icon: 'storefront-outline', label: 'Brand', value: brand.trim() },
+          { icon: 'storefront-outline', label: t('postListing.brand'), value: brand.trim() },
+          ...(scheduleAt
+            ? [{ icon: 'calendar-outline', label: t('scheduleListing.goesLiveLabel'), value: formatScheduleTime(scheduleAt) }]
+            : []),
         ]}
         onEdit={() => setConfirmOpen(false)}
         onConfirm={submitListing}
@@ -1330,6 +1453,25 @@ const createStyles = (colors) => ({
     borderWidth: 2,
     borderColor: FORM_ERROR_COLOR,
     backgroundColor: 'rgba(229, 57, 53, 0.08)',
+  },
+  photoSlotVideo: {
+    borderColor: 'rgba(229, 57, 53, 0.35)',
+    backgroundColor: 'rgba(229, 57, 53, 0.06)',
+  },
+  videoFill: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  videoLabel: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: '#E53935',
   },
   slotImage: {
     width: '100%',

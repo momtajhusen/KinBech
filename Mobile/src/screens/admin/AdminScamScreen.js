@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import Icon from '../../components/Icon';
 import {
   AdminActions,
@@ -22,19 +23,14 @@ import { useAdminStyles as useThemedStyles, useAdminTheme as useTheme } from '..
 import { formatDateTime, formatNpr, timeAgo, titleCase } from '../../utils/admin';
 
 const FILTERS = [
-  { value: 'open', label: 'Open', icon: 'warning' },
-  { value: 'actioned', label: 'Actioned', icon: 'checkmark-circle' },
-  { value: 'dismissed', label: 'False alarm', icon: 'close-circle' },
-  { value: 'all', label: 'All', icon: 'apps' },
+  { value: 'open', labelKey: 'adminScam.filters.open', icon: 'warning' },
+  { value: 'actioned', labelKey: 'adminScam.filters.actioned', icon: 'checkmark-circle' },
+  { value: 'dismissed', labelKey: 'adminScam.filters.dismissed', icon: 'close-circle' },
+  { value: 'all', labelKey: 'adminScam.filters.all', icon: 'apps' },
 ];
 
-const ACTION_COPY = {
-  warn: { title: 'Warn sender', confirm: 'Send warning', placeholder: 'e.g. Asking for advance payment outside KinBech' },
-  restrict_chat: { title: 'Restrict sender chat', confirm: 'Restrict chat', placeholder: 'Reason (the user sees this)' },
-  strike: { title: 'Add a strike', confirm: 'Add strike', placeholder: 'Reason for the strike' },
-};
-
 export default function AdminScamScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [status, setStatus] = useState('open');
@@ -57,17 +53,17 @@ export default function AdminScamScreen({ navigation }) {
   const summary = list.extra || {};
 
   const act = async (flag, action) => {
-    const copy = ACTION_COPY[action];
+    const copyKey = `adminScam.actionCopy.${action}`;
     const answer = await ask({
-      title: copy.title,
-      message: `All open flags from ${flag.sender?.name || 'this sender'} are closed as actioned.`,
-      placeholder: copy.placeholder,
+      title: t(`${copyKey}.title`),
+      message: t('adminScam.actMessage', { name: flag.sender?.name || t('adminScam.thisSender') }),
+      placeholder: t(`${copyKey}.placeholder`),
       required: true,
       destructive: action !== 'warn',
-      confirmText: copy.confirm,
+      confirmText: t(`${copyKey}.confirm`),
       maxLength: 300,
       ...(action === 'restrict_chat'
-        ? { choices: [1, 3, 7, 30].map((d) => ({ value: d, label: `${d} day${d === 1 ? '' : 's'}` })), choiceInitial: 3 }
+        ? { choices: [1, 3, 7, 30].map((d) => ({ value: d, label: t('adminCommon.days', { count: d }) })), choiceInitial: 3 }
         : {}),
     });
     if (answer === null) return;
@@ -109,19 +105,19 @@ export default function AdminScamScreen({ navigation }) {
               numberOfLines={1}
               onPress={sender.id ? () => navigation.navigate('AdminUserDetail', { userId: sender.id, name: sender.name }) : undefined}
             >
-              {sender.name || 'Unknown'} <Text style={styles.arrow}>→ {item.recipient?.name || 'someone'}</Text>
+              {sender.name || t('adminCommon.unknown')} <Text style={styles.arrow}>→ {item.recipient?.name || t('adminScam.someone')}</Text>
             </Text>
             <View style={styles.timeRow}>
               <Icon name="time-outline" size={11} color={colors.textMuted} />
               <Text style={styles.time}>{timeAgo(item.createdAt)}</Text>
             </View>
           </View>
-          <StatusPill status={reviewed === 'actioned' ? 'resolved' : reviewed === 'dismissed' ? 'dismissed' : 'pending'} label={reviewed ? titleCase(reviewed) : 'Open'} />
+          <StatusPill status={reviewed === 'actioned' ? 'resolved' : reviewed === 'dismissed' ? 'dismissed' : 'pending'} label={reviewed ? t(`adminScam.reviewStatus.${reviewed}`, { defaultValue: titleCase(reviewed) }) : t('adminCommon.open')} />
         </View>
 
         <View style={styles.bubble}>
           <Icon name="chatbubble-ellipses-outline" size={13} color={colors.textMuted} />
-          <Text style={styles.message} selectable>{item.text || '(no text)'}</Text>
+          <Text style={styles.message} selectable>{item.text || t('adminScam.noText')}</Text>
         </View>
 
         {item.matches?.length ? (
@@ -131,7 +127,7 @@ export default function AdminScamScreen({ navigation }) {
                 key={m.category}
                 icon="alert-circle"
                 tone="error"
-                label={`${titleCase(m.category)}${m.phrases?.length ? `: ${m.phrases.slice(0, 3).join(', ')}` : ''}`}
+                label={`${t(`adminScam.category.${m.category}`, { defaultValue: titleCase(m.category) })}${m.phrases?.length ? `: ${m.phrases.slice(0, 3).join(', ')}` : ''}`}
               />
             ))}
           </MetaRow>
@@ -139,21 +135,25 @@ export default function AdminScamScreen({ navigation }) {
 
         <MetaRow>
           {item.listing ? <MetaChip icon="pricetag" label={`${item.listing.title} · ${formatNpr(item.listing.price)}`} /> : null}
-          {sender.strikes ? <MetaChip icon="warning" tone="warning" label={`${sender.strikes} strike${sender.strikes === 1 ? '' : 's'}`} /> : null}
-          {sender.chatRestricted ? <MetaChip icon="lock-closed" tone="error" label="Chat restricted" /> : null}
+          {sender.strikes ? <MetaChip icon="warning" tone="warning" label={t('adminCommon.strikeCount', { count: sender.strikes })} /> : null}
+          {sender.chatRestricted ? <MetaChip icon="lock-closed" tone="error" label={t('adminCommon.chatRestricted')} /> : null}
           <MetaChip icon="calendar" label={formatDateTime(item.createdAt)} />
         </MetaRow>
-        {item.review?.note ? <Text style={styles.note}>Note: {item.review.note}{item.review.by ? ` (${item.review.by})` : ''}</Text> : null}
+        {item.review?.note ? (
+          <Text style={styles.note}>
+            {t('adminCommon.note', { note: item.review.note })}{item.review.by ? ` (${item.review.by})` : ''}
+          </Text>
+        ) : null}
 
         <AdminActions
           actions={
             reviewed
-              ? [{ label: 'Reopen', icon: 'refresh', tone: 'warning', onPress: () => review(item, '') }]
+              ? [{ label: t('adminCommon.reopen'), icon: 'refresh', tone: 'warning', onPress: () => review(item, '') }]
               : [
-                  { label: 'Warn', icon: 'notifications', tone: 'warning', solid: true, onPress: () => act(item, 'warn') },
-                  { label: 'Restrict', icon: 'chatbubbles', tone: 'error', onPress: () => act(item, 'restrict_chat') },
-                  { label: 'Strike', icon: 'ban', tone: 'error', onPress: () => act(item, 'strike') },
-                  { label: 'False alarm', icon: 'checkmark', tone: 'muted', onPress: () => review(item, 'dismissed') },
+                  { label: t('adminScam.warn'), icon: 'notifications', tone: 'warning', solid: true, onPress: () => act(item, 'warn') },
+                  { label: t('adminScam.restrict'), icon: 'chatbubbles', tone: 'error', onPress: () => act(item, 'restrict_chat') },
+                  { label: t('adminScam.strike'), icon: 'ban', tone: 'error', onPress: () => act(item, 'strike') },
+                  { label: t('adminScam.falseAlarm'), icon: 'checkmark', tone: 'muted', onPress: () => review(item, 'dismissed') },
                 ]
           }
         />
@@ -167,18 +167,18 @@ export default function AdminScamScreen({ navigation }) {
         list={list}
         renderItem={renderItem}
         emptyIcon="shield-checkmark"
-        emptyTitle={status === 'open' ? 'No open scam flags' : 'Nothing here'}
-        emptyBody="Chat messages with scam words (advance payment, OTP, outside links) show up here."
+        emptyTitle={status === 'open' ? t('adminScam.emptyOpen') : t('adminScam.emptyOther')}
+        emptyBody={t('adminScam.emptyBody')}
         header={
           <>
             <AdminHeader
               icon="warning"
-              title="Scam monitor"
-              subtitle={`${summary.open ?? 0} open · ${summary.last24h ?? 0} in last 24h · last 30 days`}
+              title={t('adminScam.title')}
+              subtitle={t('adminScam.subtitle', { open: summary.open ?? 0, last24h: summary.last24h ?? 0 })}
               onBack={() => navigation.goBack()}
             />
-            <AdminSearch value={query} onChangeText={setQuery} placeholder="Search sender name or phone" />
-            <AdminChips options={FILTERS} value={status} onChange={setStatus} />
+            <AdminSearch value={query} onChangeText={setQuery} placeholder={t('adminScam.search')} />
+            <AdminChips options={FILTERS.map((f) => ({ ...f, label: t(f.labelKey) }))} value={status} onChange={setStatus} />
           </>
         }
       />

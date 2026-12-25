@@ -8,15 +8,16 @@ import {
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTranslation } from 'react-i18next';
 import { FadeIn, FadeInDown, withSpring, withTiming } from 'react-native-reanimated';
 import Icon from './Icon';
 import { PressableScale, Pulse, Reanimated, Shimmer } from './Motion';
 import { useTheme, useThemedStyles } from '../theme';
 
 const TIPS = [
-  { icon: 'sunny-outline', label: 'Good light' },
-  { icon: 'square-outline', label: 'Plain background' },
-  { icon: 'scan-outline', label: 'Whole item' },
+  { icon: 'sunny-outline', labelKey: 'photoSource.tipLight' },
+  { icon: 'square-outline', labelKey: 'photoSource.tipBackground' },
+  { icon: 'scan-outline', labelKey: 'photoSource.tipWholeItem' },
 ];
 
 let opener = null;
@@ -80,6 +81,7 @@ function cardIn() {
 }
 
 function PhotoSourceSheet({ visible, slot, onSelect }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { width } = useWindowDimensions();
@@ -103,8 +105,8 @@ function PhotoSourceSheet({ visible, slot, onSelect }) {
                 <Icon name={cover ? 'image' : 'images'} size={20} color="#FFFFFF" />
               </LinearGradient>
               <View style={styles.headerText}>
-                <Text style={styles.headerTitle}>{cover ? 'Add cover photo' : 'Add a photo'}</Text>
-                <Text style={styles.headerSubtitle}>Clear photos sell faster</Text>
+                <Text style={styles.headerTitle}>{cover ? t('photoSource.addCover') : t('photoSource.addPhoto')}</Text>
+                <Text style={styles.headerSubtitle}>{t('photoSource.subtitle')}</Text>
               </View>
               <Pressable style={styles.closeBtn} onPress={() => onSelect(null)} hitSlop={12}>
                 <Icon name="close" size={20} color={colors.textSecondary} />
@@ -113,8 +115,8 @@ function PhotoSourceSheet({ visible, slot, onSelect }) {
 
             {cover ? (
               <Reanimated.View entering={FadeInDown.delay(80).duration(260)} style={styles.aiNote}>
-                <Icon name="sparkles" size={14} color={colors.primary} />
-                <Text style={styles.aiNoteText}>AI reads this photo and fills the title, category and price for you.</Text>
+                <Icon name="sparkles" size={14} color={colors.icon} />
+                <Text style={styles.aiNoteText}>{t('photoSource.aiNote')}</Text>
               </Reanimated.View>
             ) : null}
 
@@ -124,38 +126,38 @@ function PhotoSourceSheet({ visible, slot, onSelect }) {
                   <Shimmer />
                   <View style={styles.badge}>
                     <Icon name="star" size={9} color={colors.gradientStart} />
-                    <Text style={styles.badgeText}>Best</Text>
+                    <Text style={styles.badgeText}>{t('photoSource.best')}</Text>
                   </View>
                   <Pulse to={1.1} pause={1600} style={styles.heroIcon}>
                     <Icon name="camera" size={26} color="#FFFFFF" />
                   </Pulse>
-                  <Text style={styles.heroTitle}>Camera</Text>
-                  <Text style={styles.heroSubtitle}>Take a new photo</Text>
+                  <Text style={styles.heroTitle}>{t('photoSource.camera')}</Text>
+                  <Text style={styles.heroSubtitle}>{t('photoSource.cameraSub')}</Text>
                 </LinearGradient>
               </PressableScale>
 
               <PressableScale style={styles.optionWrapPlain} scaleTo={0.96} onPress={() => onSelect('gallery')}>
                 <View style={styles.option}>
                   <View style={styles.optionIcon}>
-                    <Icon name="images" size={26} color={colors.primary} />
+                    <Icon name="images" size={26} color={colors.icon} />
                   </View>
-                  <Text style={styles.optionTitle}>Gallery</Text>
-                  <Text style={styles.optionSubtitle}>Choose a saved photo</Text>
+                  <Text style={styles.optionTitle}>{t('photoSource.gallery')}</Text>
+                  <Text style={styles.optionSubtitle}>{t('photoSource.gallerySub')}</Text>
                 </View>
               </PressableScale>
             </View>
 
             <View style={styles.tips}>
               {TIPS.map((tip, index) => (
-                <Reanimated.View key={tip.label} entering={FadeInDown.delay(140 + index * 60).duration(260)} style={styles.tip}>
-                  <Icon name={tip.icon} size={13} color={colors.primary} />
-                  <Text style={styles.tipText} numberOfLines={1}>{tip.label}</Text>
+                <Reanimated.View key={tip.labelKey} entering={FadeInDown.delay(140 + index * 60).duration(260)} style={styles.tip}>
+                  <Icon name={tip.icon} size={13} color={colors.icon} />
+                  <Text style={styles.tipText} numberOfLines={1}>{t(tip.labelKey)}</Text>
                 </Reanimated.View>
               ))}
             </View>
 
             <Pressable style={({ pressed }) => [styles.cancel, pressed && styles.pressed]} onPress={() => onSelect(null)}>
-              <Text style={styles.cancelText}>Cancel</Text>
+              <Text style={styles.cancelText}>{t('photoSource.cancel')}</Text>
             </Pressable>
           </Reanimated.View>
         </Reanimated.View>

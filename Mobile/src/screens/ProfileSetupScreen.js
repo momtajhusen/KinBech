@@ -3,6 +3,7 @@ import Icon from '../components/Icon';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import GradientButton from '../components/GradientButton';
@@ -23,16 +24,16 @@ const SELL_TYPES = [
   {
     id: 'individual',
     icon: 'person',
-    title: 'Individual',
-    desc: 'Sell your own items',
-    perks: ['Free', 'Post in seconds', 'Chat with buyers'],
+    title: 'profileSetup.types.individual.title',
+    desc: 'profileSetup.types.individual.desc',
+    perks: ['profileSetup.types.individual.perk1', 'profileSetup.types.individual.perk2', 'profileSetup.types.individual.perk3'],
   },
   {
     id: 'shop',
     icon: 'storefront',
-    title: 'Store',
-    desc: 'Run your shop online',
-    perks: ['Store page', 'Sales analytics', 'Verified badge'],
+    title: 'profileSetup.types.shop.title',
+    desc: 'profileSetup.types.shop.desc',
+    perks: ['profileSetup.types.shop.perk1', 'profileSetup.types.shop.perk2', 'profileSetup.types.shop.perk3'],
   },
 ];
 
@@ -494,6 +495,7 @@ const createStyles = (colors) => ({
 });
 
 export default function ProfileSetupScreen({ navigation }) {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -520,22 +522,22 @@ export default function ProfileSetupScreen({ navigation }) {
   const isShop = sellerTypePreference === 'shop';
 
   const steps = [
-    { label: 'Photo', done: Boolean(avatarUri) },
-    { label: 'Name', done: Boolean(name.trim()) },
-    { label: 'Location', done: Boolean(location.trim()) },
+    { label: t('profileSetup.steps.photo'), done: Boolean(avatarUri) },
+    { label: t('profileSetup.steps.name'), done: Boolean(name.trim()) },
+    { label: t('profileSetup.steps.location'), done: Boolean(location.trim()) },
     ...(isShop
       ? [
-          { label: 'Store name', done: Boolean(shopName.trim()) },
-          { label: 'Category', done: Boolean(shopCategory) },
+          { label: t('profileSetup.steps.storeName'), done: Boolean(shopName.trim()) },
+          { label: t('profileSetup.steps.category'), done: Boolean(shopCategory) },
         ]
       : []),
   ];
   const doneCount = steps.filter((step) => step.done).length;
   const pct = Math.round((doneCount / steps.length) * 100);
 
-  const nameError = submitted && !name.trim() ? 'Please enter your name' : '';
-  const locationError = submitted && !location.trim() ? 'Please add your city or area' : '';
-  const shopNameError = submitted && isShop && !shopName.trim() ? 'Please enter your store name' : '';
+  const nameError = submitted && !name.trim() ? t('profileSetup.nameError') : '';
+  const locationError = submitted && !location.trim() ? t('profileSetup.locationError') : '';
+  const shopNameError = submitted && isShop && !shopName.trim() ? t('profileSetup.shopNameError') : '';
   const categoryError = submitted && isShop && !shopCategory;
 
   const showError = (title, message) =>
@@ -549,10 +551,10 @@ export default function ProfileSetupScreen({ navigation }) {
         : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
         showError(
-          'Permission Required',
+          t('profileSetup.permissionTitle'),
           fromCamera
-            ? 'Please allow camera access to take a profile photo.'
-            : 'Please grant camera roll permissions to upload a profile photo.'
+            ? t('profileSetup.cameraPermission')
+            : t('profileSetup.libraryPermission')
         );
         return;
       }
@@ -566,7 +568,7 @@ export default function ProfileSetupScreen({ navigation }) {
         setAvatarUri(result.assets[0].uri);
       }
     } catch {
-      showError('Error', 'Failed to pick image. Please try again.');
+      showError(t('profileSetup.errorTitle'), t('profileSetup.pickFailed'));
     }
   };
 
@@ -577,7 +579,7 @@ export default function ProfileSetupScreen({ navigation }) {
       if (status !== 'granted') {
         setLocationLoading(false);
         if (!silent) {
-          showError('Permission Required', 'Please grant location permissions to set your current location.');
+          showError(t('profileSetup.permissionTitle'), t('profileSetup.locationPermission'));
         }
         return;
       }
@@ -593,7 +595,7 @@ export default function ProfileSetupScreen({ navigation }) {
     } catch {
       setLocationLoading(false);
       if (!silent) {
-        showError('Location Error', 'Failed to get your location. Please enter it manually.');
+        showError(t('profileSetup.locationErrorTitle'), t('profileSetup.locationFailed'));
       }
     }
   };
@@ -612,11 +614,11 @@ export default function ProfileSetupScreen({ navigation }) {
       event.preventDefault();
       setAlertConfig({
         type: 'warning',
-        title: 'Finish setting up',
-        message: 'Choose Individual or Store and tap Complete Profile to start using KinBech.',
-        primaryButton: { text: 'Continue setup', onPress: () => setAlertConfig(null) },
+        title: t('profileSetup.finishTitle'),
+        message: t('profileSetup.finishMessage'),
+        primaryButton: { text: t('profileSetup.continueSetup'), onPress: () => setAlertConfig(null) },
         secondaryButton: {
-          text: 'Log out',
+          text: t('profileSetup.logout'),
           onPress: async () => {
             leavingRef.current = true;
             setAlertConfig(null);
@@ -626,26 +628,26 @@ export default function ProfileSetupScreen({ navigation }) {
         },
       });
     });
-  }, [navigation, isLoggedIn, logout]);
+  }, [navigation, isLoggedIn, logout, t]);
 
   const completeProfile = async () => {
     setSubmitted(true);
     if (!name.trim()) {
-      showError('Name Required', 'Please enter your name to continue.');
+      showError(t('profileSetup.nameRequiredTitle'), t('profileSetup.nameRequired'));
       return;
     }
     if (!location.trim()) {
-      showError('Location Required', 'Please enter your location to continue.');
+      showError(t('profileSetup.locationRequiredTitle'), t('profileSetup.locationRequired'));
       return;
     }
 
     if (isShop) {
       if (!shopName.trim()) {
-        showError('Store name required', 'Please enter your store name to continue as a shop owner.');
+        showError(t('profileSetup.storeNameRequiredTitle'), t('profileSetup.storeNameRequired'));
         return;
       }
       if (!shopCategory) {
-        showError('Store category required', 'Please choose what your store sells.');
+        showError(t('profileSetup.categoryRequiredTitle'), t('profileSetup.categoryRequired'));
         return;
       }
     }
@@ -667,7 +669,7 @@ export default function ProfileSetupScreen({ navigation }) {
                   onConfirm: () => setAlertConfig(null),
                 })
               : showErrorAlert({
-                  title: 'Photo Upload Failed',
+                  title: t('profileSetup.photoUploadFailed'),
                   message: uploaded.error,
                   onConfirm: () => setAlertConfig(null),
                 })
@@ -721,7 +723,7 @@ export default function ProfileSetupScreen({ navigation }) {
         });
         if (shopRes.error && !String(shopRes.error).toLowerCase().includes('already')) {
           setLoading(false);
-          showError('Store details', shopRes.error);
+          showError(t('profileSetup.storeDetails'), shopRes.error);
           return;
         }
         ({ data, error } = await api.updateProfile({ sellerTypePreference }));
@@ -738,7 +740,7 @@ export default function ProfileSetupScreen({ navigation }) {
       finishLogin(navigation);
     } catch {
       setLoading(false);
-      showError('Error', 'Failed to complete profile. Please try again.');
+      showError(t('profileSetup.errorTitle'), t('profileSetup.completeFailed'));
     }
   };
 
@@ -764,12 +766,12 @@ export default function ProfileSetupScreen({ navigation }) {
           <View style={styles.headerTop}>
             <View style={styles.headerBadge}>
               <Icon name="sparkles" size={12} color={colors.onGradient} />
-              <Text style={styles.headerBadgeText}>WELCOME TO KINBECH</Text>
+              <Text style={styles.headerBadgeText}>{t('profileSetup.badge')}</Text>
             </View>
-            <Text style={styles.headerPct}>{pct}% done</Text>
+            <Text style={styles.headerPct}>{t('profileSetup.pctDone', { pct })}</Text>
           </View>
-          <Text style={styles.welcome}>Set up your profile</Text>
-          <Text style={styles.subtitle}>A complete profile gets more trust and faster replies from buyers nearby.</Text>
+          <Text style={styles.welcome}>{t('profileSetup.title')}</Text>
+          <Text style={styles.subtitle}>{t('profileSetup.subtitle')}</Text>
           <View style={styles.progressTrack}>
             {steps.map((step) => (
               <View key={step.label} style={[styles.progressSeg, step.done && styles.progressSegDone]} />
@@ -790,7 +792,7 @@ export default function ProfileSetupScreen({ navigation }) {
         </LinearGradient>
 
         <View style={styles.typePicker}>
-          <Text style={styles.typePickerLabel}>I want to sell as</Text>
+          <Text style={styles.typePickerLabel}>{t('profileSetup.sellAs')}</Text>
           <View style={styles.typeRow}>
             {SELL_TYPES.map((type) => {
               const active = sellerTypePreference === type.id;
@@ -808,8 +810,8 @@ export default function ProfileSetupScreen({ navigation }) {
                       {active ? <Icon name="checkmark" size={11} color={colors.onPrimary} /> : null}
                     </View>
                   </View>
-                  <Text style={[styles.typeTitle, active && styles.typeTitleActive]}>{type.title}</Text>
-                  <Text style={styles.typeDesc} numberOfLines={1}>{type.desc}</Text>
+                  <Text style={[styles.typeTitle, active && styles.typeTitleActive]}>{t(type.title)}</Text>
+                  <Text style={styles.typeDesc} numberOfLines={1}>{t(type.desc)}</Text>
                 </Pressable>
               );
             })}
@@ -817,8 +819,8 @@ export default function ProfileSetupScreen({ navigation }) {
           <View style={styles.perkRow}>
             {(SELL_TYPES.find((type) => type.id === sellerTypePreference) || SELL_TYPES[0]).perks.map((perk) => (
               <View key={perk} style={styles.perk}>
-                <Icon name="checkmark-circle" size={12} color={colors.primary} />
-                <Text style={styles.perkText}>{perk}</Text>
+                <Icon name="checkmark-circle" size={12} color={colors.icon} />
+                <Text style={styles.perkText}>{t(perk)}</Text>
               </View>
             ))}
           </View>
@@ -847,10 +849,10 @@ export default function ProfileSetupScreen({ navigation }) {
             </Pressable>
             <View style={styles.previewCopy}>
               <Text style={styles.previewEyebrow}>
-                {isShop ? 'Your store preview' : 'How others see you'}
+                {isShop ? t('profileSetup.storePreview') : t('profileSetup.howOthersSee')}
               </Text>
               <Text style={[styles.previewName, !previewName && styles.previewPlaceholder]} numberOfLines={1}>
-                {previewName || (isShop ? 'Your store name' : 'Your name')}
+                {previewName || (isShop ? t('profileSetup.yourStoreName') : t('profileSetup.yourName'))}
               </Text>
               <View style={styles.previewMeta}>
                 <Icon
@@ -861,29 +863,29 @@ export default function ProfileSetupScreen({ navigation }) {
                 <Text style={styles.previewMetaText} numberOfLines={1}>
                   {isShop && shopCategory
                     ? `${shopCategory}${location ? ` · ${location}` : ''}`
-                    : location || 'Add your location'}
+                    : location || t('profileSetup.addLocation')}
                 </Text>
               </View>
               <View style={styles.previewPills}>
                 <View style={[styles.pill, { backgroundColor: `${colors.success}1F` }]}>
                   <Icon name="shield-checkmark" size={10} color={colors.success} />
-                  <Text style={[styles.pillText, { color: colors.success }]}>Phone verified</Text>
+                  <Text style={[styles.pillText, { color: colors.success }]}>{t('profileSetup.phoneVerified')}</Text>
                 </View>
                 <View style={[styles.pill, { backgroundColor: `${colors.primary}1A` }]}>
-                  <Icon name={isShop ? 'storefront' : 'person'} size={10} color={colors.primary} />
-                  <Text style={[styles.pillText, { color: colors.primary }]}>{isShop ? 'Store' : 'Individual'}</Text>
+                  <Icon name={isShop ? 'storefront' : 'person'} size={10} color={colors.icon} />
+                  <Text style={[styles.pillText, { color: colors.primary }]}>{isShop ? t('profileSetup.types.shop.title') : t('profileSetup.types.individual.title')}</Text>
                 </View>
               </View>
             </View>
           </View>
           <View style={styles.photoActions}>
             <Pressable style={styles.photoBtn} onPress={() => pickImage('library')}>
-              <Icon name="images-outline" size={16} color={colors.primary} />
-              <Text style={styles.photoBtnText}>{avatarSrc ? 'Change' : isShop ? 'Upload logo' : 'Upload photo'}</Text>
+              <Icon name="images-outline" size={16} color={colors.icon} />
+              <Text style={styles.photoBtnText}>{avatarSrc ? t('profileSetup.change') : isShop ? t('profileSetup.uploadLogo') : t('profileSetup.uploadPhoto')}</Text>
             </Pressable>
             <Pressable style={styles.photoBtn} onPress={() => pickImage('camera')}>
-              <Icon name="camera-outline" size={16} color={colors.primary} />
-              <Text style={styles.photoBtnText}>Camera</Text>
+              <Icon name="camera-outline" size={16} color={colors.icon} />
+              <Text style={styles.photoBtnText}>{t('profileSetup.camera')}</Text>
             </Pressable>
             {avatarSrc ? (
               <Pressable style={[styles.photoBtn, styles.photoBtnIconOnly]} onPress={() => setAvatarUri('')} hitSlop={4}>
@@ -895,15 +897,15 @@ export default function ProfileSetupScreen({ navigation }) {
 
         <EditSection
           icon="person-circle-outline"
-          title="Personal details"
-          subtitle={isShop ? 'The owner behind the store' : 'Shown on your listings and chats'}
+          title={t('profileSetup.personalDetails')}
+          subtitle={isShop ? t('profileSetup.ownerSub') : t('profileSetup.personalSub')}
         >
           <EditField
-            label={isShop ? 'Owner name' : 'Full name'}
+            label={isShop ? t('profileSetup.ownerName') : t('profileSetup.fullName')}
             icon="person-outline"
             value={name}
             onChangeText={setName}
-            placeholder="Enter your name"
+            placeholder={t('profileSetup.namePlaceholder')}
             autoCapitalize="words"
             maxLength={60}
             error={nameError}
@@ -911,39 +913,39 @@ export default function ProfileSetupScreen({ navigation }) {
           />
           {accountEmail || user?.phone ? (
             <EditField
-              label={accountEmail ? 'Email' : 'Phone number'}
+              label={accountEmail ? t('profileSetup.email') : t('profileSetup.phone')}
               icon={accountEmail ? 'mail-outline' : 'call-outline'}
               value={accountEmail || user.phone}
               editable={false}
-              hint={accountEmail ? 'From your Google account, used to sign in' : 'Verified and used to sign in'}
+              hint={accountEmail ? t('profileSetup.emailHint') : t('profileSetup.phoneHint')}
               right={
                 <View style={styles.verifiedTag}>
                   <Icon name="shield-checkmark" size={11} color={colors.success} />
-                  <Text style={styles.verifiedTagText}>Verified</Text>
+                  <Text style={styles.verifiedTagText}>{t('profileSetup.verified')}</Text>
                 </View>
               }
             />
           ) : null}
           <EditField
-            label="Location"
+            label={t('profileSetup.location')}
             icon="location-outline"
             value={location}
             onChangeText={(text) => {
               setLocation(text);
               setCoordinates(null);
             }}
-            placeholder="City or area, e.g. Barahathawa"
+            placeholder={t('profileSetup.locationPlaceholder')}
             autoCapitalize="words"
             error={locationError}
-            hint={coordinates ? 'Detected from your GPS — shows you to nearby buyers' : 'Type your city or tap Detect'}
+            hint={coordinates ? t('profileSetup.gpsHint') : t('profileSetup.detectHint')}
             right={
               <Pressable onPress={() => getCurrentLocation()} style={styles.gpsBtn} disabled={locationLoading}>
                 {locationLoading ? (
                   <ActivityIndicator size="small" color={colors.primary} />
                 ) : (
-                  <Icon name={coordinates ? 'locate' : 'navigate'} size={13} color={colors.primary} />
+                  <Icon name={coordinates ? 'locate' : 'navigate'} size={13} color={colors.icon} />
                 )}
-                <Text style={styles.gpsBtnText}>{coordinates ? 'GPS' : 'Detect'}</Text>
+                <Text style={styles.gpsBtnText}>{coordinates ? t('profileSetup.gps') : t('profileSetup.detect')}</Text>
               </Pressable>
             }
           />
@@ -952,15 +954,15 @@ export default function ProfileSetupScreen({ navigation }) {
         {isShop ? (
           <EditSection
             icon="storefront-outline"
-            title="Store details"
-            subtitle="Helps buyers find your shop on Explore"
+            title={t('profileSetup.storeDetails')}
+            subtitle={t('profileSetup.storeDetailsSub')}
           >
             <EditField
-              label="Store name"
+              label={t('profileSetup.storeName')}
               icon="storefront-outline"
               value={shopName}
               onChangeText={setShopName}
-              placeholder="e.g. Mobile Hub"
+              placeholder={t('profileSetup.storeNamePlaceholder')}
               autoCapitalize="words"
               maxLength={60}
               error={shopNameError}
@@ -968,8 +970,8 @@ export default function ProfileSetupScreen({ navigation }) {
 
             <View>
               <View style={styles.labelRow}>
-                <Text style={styles.label}>What does your store sell?</Text>
-                {categoryError ? <Text style={styles.labelError}>Pick a category</Text> : null}
+                <Text style={styles.label}>{t('profileSetup.whatSell')}</Text>
+                {categoryError ? <Text style={styles.labelError}>{t('profileSetup.pickCategory')}</Text> : null}
               </View>
               <View style={styles.catGrid}>
                 {shopCategories.map((cat) => {
@@ -1000,29 +1002,29 @@ export default function ProfileSetupScreen({ navigation }) {
             </View>
 
             <EditField
-              label="Store address"
+              label={t('profileSetup.storeAddress')}
               icon="map-outline"
               value={shopAddress}
               onChangeText={setShopAddress}
-              placeholder={location ? `Street, ${location}` : 'Street, city'}
-              hint="Leave empty to use your location"
+              placeholder={location ? t('profileSetup.streetIn', { location }) : t('profileSetup.streetCity')}
+              hint={t('profileSetup.storeAddressHint')}
             />
 
             {!user?.phone ? (
               <EditField
-                label="Store phone (optional)"
+                label={t('profileSetup.storePhone')}
                 icon="call-outline"
                 value={phone}
                 onChangeText={(value) => setPhone(value.replace(/[^\d+]/g, '').slice(0, 14))}
                 placeholder="98XXXXXXXX"
                 keyboardType="phone-pad"
-                hint="Hidden from buyers until you turn on Show phone number in Privacy"
+                hint={t('profileSetup.storePhoneHint')}
               />
             ) : null}
 
             <View>
               <EditField
-                label="Opening hours"
+                label={t('profileSetup.openingHours')}
                 icon="time-outline"
                 value={openingHours}
                 onChangeText={setOpeningHours}
@@ -1037,7 +1039,7 @@ export default function ProfileSetupScreen({ navigation }) {
                       onPress={() => setOpeningHours(preset)}
                       style={[styles.preset, active && styles.presetActive]}
                     >
-                      <Text style={[styles.presetText, active && styles.presetTextActive]}>{preset}</Text>
+                      <Text style={[styles.presetText, active && styles.presetTextActive]}>{preset === 'Open 24 hours' ? t('profileSetup.open24') : preset}</Text>
                     </Pressable>
                   );
                 })}
@@ -1047,13 +1049,13 @@ export default function ProfileSetupScreen({ navigation }) {
             <View style={styles.taxHead}>
               <Icon name="ribbon-outline" size={18} color={colors.warning} />
               <View style={styles.previewCopy}>
-                <Text style={styles.taxTitle}>Tax details (optional)</Text>
-                <Text style={styles.taxHint}>Add PAN or VAT now or later to get a verified store badge</Text>
+                <Text style={styles.taxTitle}>{t('profileSetup.taxTitle')}</Text>
+                <Text style={styles.taxHint}>{t('profileSetup.taxHint')}</Text>
               </View>
             </View>
             <FieldRow>
               <EditField
-                label="PAN number"
+                label={t('profileSetup.pan')}
                 icon="card-outline"
                 value={panNumber}
                 onChangeText={setPanNumber}
@@ -1062,11 +1064,11 @@ export default function ProfileSetupScreen({ navigation }) {
                 autoCapitalize="characters"
               />
               <EditField
-                label="VAT number"
+                label={t('profileSetup.vat')}
                 icon="receipt-outline"
                 value={vatNumber}
                 onChangeText={setVatNumber}
-                placeholder="Optional"
+                placeholder={t('profileSetup.optional')}
                 autoCapitalize="characters"
               />
             </FieldRow>
@@ -1076,21 +1078,21 @@ export default function ProfileSetupScreen({ navigation }) {
         <View style={styles.noteCard}>
           <Icon name="information-circle" size={20} color={colors.info} />
           <Text style={styles.noteText}>
-            You can edit everything later from Profile → Edit profile{isShop ? ', including your banner and store hours.' : '.'}
+            {isShop ? t('profileSetup.editLaterShop') : t('profileSetup.editLater')}
           </Text>
         </View>
 
         <View style={styles.submitWrap}>
           <GradientButton
-            title={loading ? 'Setting up...' : isShop ? 'Create my store' : 'Complete profile'}
+            title={loading ? t('profileSetup.settingUp') : isShop ? t('profileSetup.createStore') : t('profileSetup.complete')}
             icon={loading ? undefined : 'arrow-forward'}
             disabled={loading}
             onPress={completeProfile}
           />
           <Text style={styles.submitHint}>
             {doneCount === steps.length
-              ? 'All set — you are ready to go!'
-              : `${steps.length - doneCount} step${steps.length - doneCount === 1 ? '' : 's'} left${avatarUri ? '' : ' · photo is optional'}`}
+              ? t('profileSetup.allSet')
+              : `${t('profileSetup.stepsLeft', { count: steps.length - doneCount })}${avatarUri ? '' : ` · ${t('profileSetup.photoOptional')}`}`}
           </Text>
         </View>
       </FormScroll>

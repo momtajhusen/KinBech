@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
 import { useAuth } from '../context/AuthContext';
 import { resolveMediaUrl } from '../utils/listing';
 import { useTheme, useThemedStyles } from '../theme';
 
 export default function LogoutConfirmModal({ visible, onCancel, onConfirm, userName }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -15,7 +17,7 @@ export default function LogoutConfirmModal({ visible, onCancel, onConfirm, userN
   const [busy, setBusy] = useState(false);
   const slide = useRef(new Animated.Value(0)).current;
 
-  const name = userName || user?.name || 'Your account';
+  const name = userName || user?.name || t('logoutConfirm.yourAccount');
   const subtitle = user?.email || user?.phone || '';
   const initial = String(name).trim().charAt(0).toUpperCase() || 'K';
 
@@ -50,7 +52,7 @@ export default function LogoutConfirmModal({ visible, onCancel, onConfirm, userN
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={close}>
       <View style={styles.overlay}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('logoutConfirm.close')} />
         <Animated.View
           style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 12) + 16, transform: [{ translateY }] }]}
         >
@@ -60,7 +62,7 @@ export default function LogoutConfirmModal({ visible, onCancel, onConfirm, userN
             pointerEvents="none"
           />
           <View style={styles.handle} />
-          <Pressable style={styles.closeBtn} onPress={close} hitSlop={12} accessibilityLabel="Close">
+          <Pressable style={styles.closeBtn} onPress={close} hitSlop={12} accessibilityLabel={t('logoutConfirm.close')}>
             <Icon name="close" size={20} color={colors.textSecondary} />
           </Pressable>
 
@@ -79,16 +81,16 @@ export default function LogoutConfirmModal({ visible, onCancel, onConfirm, userN
             </View>
           </View>
 
-          <Text style={styles.title}>Log out?</Text>
+          <Text style={styles.title}>{t('logoutConfirm.title')}</Text>
           <Text style={styles.name} numberOfLines={1}>{name}</Text>
           {subtitle ? <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text> : null}
-          <Text style={styles.message}>You can sign back in anytime with your Google account.</Text>
+          <Text style={styles.message}>{t('logoutConfirm.message')}</Text>
 
           <Pressable
             onPress={confirm}
             disabled={busy}
             accessibilityRole="button"
-            accessibilityLabel="Log out"
+            accessibilityLabel={t('logoutConfirm.logout')}
             style={({ pressed }) => [styles.logoutBtn, pressed && !busy && styles.pressed]}
           >
             {busy ? (
@@ -96,7 +98,7 @@ export default function LogoutConfirmModal({ visible, onCancel, onConfirm, userN
             ) : (
               <>
                 <Icon name="log-out-outline" size={19} color="#FFFFFF" />
-                <Text style={styles.logoutText}>Log out</Text>
+                <Text style={styles.logoutText}>{t('logoutConfirm.logout')}</Text>
               </>
             )}
           </Pressable>

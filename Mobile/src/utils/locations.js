@@ -1,3 +1,5 @@
+import i18n from 'i18next';
+
 export const NEPAL_LOCATIONS = [
   { name: 'Kathmandu, Bagmati', lat: 27.7172, lng: 85.3240 },
   { name: 'Lalitpur, Bagmati', lat: 27.6728, lng: 85.3116 },
@@ -130,8 +132,8 @@ export function formatCityDistrict(addr, emptyFallback = '') {
 
 export function formatDistanceKm(km) {
   if (km == null || !Number.isFinite(km)) return '';
-  if (km < 1) return `${Math.round(km * 1000)} m away`;
-  if (km < 50) return `${km.toFixed(1)} km away`;
+  if (km < 1) return i18n.t('locationsUtils.away', { distance: `${Math.round(km * 1000)} m` });
+  if (km < 50) return i18n.t('locationsUtils.away', { distance: `${km.toFixed(1)} km` });
   return '';
 }
 

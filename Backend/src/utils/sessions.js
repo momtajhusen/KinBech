@@ -1,7 +1,9 @@
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const Session = require('../models/Session');
+const User = require('../models/User');
 const { signUserToken } = require('./token');
+const { clearDevicesUpdate, removeInstall } = require('./pushDevices');
 
 const TOUCH_EVERY_MS = 5 * 60 * 1000;
 /** Two refreshes this close together are a client race (e.g. two tabs), not token theft. */
@@ -209,17 +211,33 @@ async function listSessions(userId, currentId) {
 
 async function revokeSession(userId, sessionId) {
   if (!mongoose.isValidObjectId(sessionId)) return false;
-  const result = await Session.updateOne(
+  const session = await Session.findOneAndUpdate(
     { _id: sessionId, user: userId, revokedAt: null },
-    { $set: { revokedAt: new Date() } }
-  );
-  return result.modifiedCount > 0;
+    { $set: { revokedAt: new Date() } },
+    { projection: { installId: 1 } }
+  ).lean();
+  if (!session) return false;
+  // A signed-out phone stops getting this account's pushes.
+  await removeInstall(userId, session.installId).catch(() => {});
+  return true;
 }
 
 async function revokeAllSessions(userId, exceptId = null) {
   const filter = { user: userId, revokedAt: null };
-  if (exceptId && mongoose.isValidObjectId(exceptId)) filter._id = { $ne: exceptId };
+  const keep = exceptId && mongoose.isValidObjectId(exceptId);
+  if (keep) filter._id = { $ne: exceptId };
+  const [revoked, kept] = await Promise.all([
+    Session.find(filter).select('installId').lean(),
+    keep ? Session.findById(exceptId).select('installId').lean() : null,
+  ]);
   const result = await Session.updateMany(filter, { $set: { revokedAt: new Date() } });
+  if (!keep) {
+    await User.updateOne({ _id: userId }, { $set: clearDevicesUpdate() }).catch(() => {});
+  } else {
+    const installs = new Set(revoked.map((row) => row.installId).filter(Boolean));
+    if (kept?.installId) installs.delete(kept.installId);
+    for (const install of installs) await removeInstall(userId, install).catch(() => {});
+  }
   return result.modifiedCount || 0;
 }
 

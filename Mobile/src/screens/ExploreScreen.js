@@ -14,6 +14,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { navigateToTab, openItemDetail, ROUTES, TABS } from '../navigation/helpers';
 import { api, getAuthToken } from '../services/api';
@@ -36,6 +37,7 @@ import {
 } from '../utils/homeListingsCache';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 import { usePullRefresh, refreshControl } from '../hooks/usePullRefresh';
+import { useOnReconnect } from '../services/connectivity';
 import { useCategories, mergeSidebarCategories, refreshCategories } from '../utils/categories';
 import SellerProfileCard from '../components/SellerProfileCard';
 import SearchBar from '../components/SearchBar';
@@ -71,12 +73,12 @@ const CATEGORY_PAGE = 40;
 
 const DEFAULT_SORT = 'forYou';
 const SORT_OPTIONS = [
-  { key: 'forYou', label: 'For you', icon: 'sparkles-outline', activeIcon: 'sparkles' },
-  { key: 'newest', label: 'Newest', icon: 'star-outline', activeIcon: 'star' },
-  { key: 'nearby', label: 'Nearest', icon: 'navigate-outline' },
-  { key: 'priceLow', label: 'Price ↑', icon: 'trending-up-outline' },
-  { key: 'priceHigh', label: 'Price ↓', icon: 'trending-down-outline' },
-  { key: 'topRated', label: 'Popular', icon: 'flame-outline' },
+  { key: 'forYou', labelKey: 'exploreScreen.sort.forYou', icon: 'sparkles-outline', activeIcon: 'sparkles' },
+  { key: 'newest', labelKey: 'exploreScreen.sort.newest', icon: 'star-outline', activeIcon: 'star' },
+  { key: 'nearby', labelKey: 'exploreScreen.sort.nearby', icon: 'navigate-outline' },
+  { key: 'priceLow', labelKey: 'exploreScreen.sort.priceLow', icon: 'trending-up-outline' },
+  { key: 'priceHigh', labelKey: 'exploreScreen.sort.priceHigh', icon: 'trending-down-outline' },
+  { key: 'topRated', labelKey: 'exploreScreen.sort.topRated', icon: 'flame-outline' },
 ];
 
 const PRICE_SORTS = ['priceLow', 'priceHigh'];
@@ -521,12 +523,13 @@ const GridCard = memo(function GridCard({ item, width, onOpen, onSave }) {
 const TAB_SLIDE = { duration: 240, easing: Easing.bezier(0.22, 1, 0.36, 1) };
 
 const ExploreTabs = memo(function ExploreTabs({ styles, colors, activeTab, onChange }) {
+  const { t } = useTranslation();
   const [selected, setSelected] = useState(activeTab);
   const [tabWidth, setTabWidth] = useState(0);
   const offset = useSharedValue(0);
   const tabs = [
-    { key: 'products', label: 'Products', icon: 'cube-outline' },
-    { key: 'sellers', label: 'Sellers', icon: 'storefront-outline' },
+    { key: 'products', label: t('exploreScreen.tabProducts'), icon: 'cube-outline' },
+    { key: 'sellers', label: t('exploreScreen.tabSellers'), icon: 'storefront-outline' },
   ];
   const indexOf = (key) => Math.max(0, tabs.findIndex((tab) => tab.key === key));
 
@@ -595,6 +598,7 @@ function SectionTitle({ styles, icon, tint, title, subtitle, count }) {
 }
 
 export default function ExploreScreen({ navigation, route }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const requireLogin = useRequireLogin();
   const styles = useThemedStyles(createStyles);
@@ -881,6 +885,8 @@ export default function ExploreScreen({ navigation, route }) {
     }, [fetchSellers, loadLiveCounts])
   );
 
+  const [reconnectTick, setReconnectTick] = useState(0);
+
   // Load the selected category from API so sidebar filter shows correct items, then shuffle
   useEffect(() => {
     if (!activeCategory || activeCategory === 'All' || activeTab !== 'products' || searchQuery) {
@@ -906,7 +912,7 @@ export default function ExploreScreen({ navigation, route }) {
     return () => {
       cancelled = true;
     };
-  }, [activeCategory, activeTab, searchQuery, userCoords, mergeProducts]);
+  }, [activeCategory, activeTab, searchQuery, userCoords, mergeProducts, reconnectTick]);
 
   const loadMoreProducts = useCallback(async () => {
     if (loadingMoreRef.current) return;
@@ -1006,6 +1012,16 @@ export default function ExploreScreen({ navigation, route }) {
     return Promise.all([fetchSellers({ silent: true, force: true }), loadLiveCounts()]);
   });
 
+  useOnReconnect(() => {
+    if (searchQueryRef.current) {
+      runSearch(searchQueryRef.current, selectedFiltersRef.current);
+      return;
+    }
+    fetchSellers({ silent: true, force: true });
+    loadLiveCounts();
+    setReconnectTick((tick) => tick + 1);
+  });
+
   const handleSellerPress = useCallback((seller) => {
     if (seller?.sellerType === 'shop' || seller?.shopId) {
       navigation.navigate(ROUTES.SHOP_PROFILE, {
@@ -1074,9 +1090,10 @@ export default function ExploreScreen({ navigation, route }) {
     });
   }, [searchActive, searchSellers, uniqueSellers]);
 
-  const sortOptions = activeTab === 'products'
+  const sortOptions = (activeTab === 'products'
     ? SORT_OPTIONS
-    : SORT_OPTIONS.filter((o) => !PRICE_SORTS.includes(o.key));
+    : SORT_OPTIONS.filter((o) => !PRICE_SORTS.includes(o.key))
+  ).map((o) => ({ ...o, label: t(o.labelKey) }));
 
   const activeFilterCount = countActiveFilters(selectedFilters, sortBy, DEFAULT_SORT);
 
@@ -1479,8 +1496,8 @@ export default function ExploreScreen({ navigation, route }) {
       key: 'search',
       icon: 'search',
       tint: colors.primary,
-      title: 'Matching sellers',
-      subtitle: `Results for “${searchQuery}”`,
+      title: t('exploreScreen.matchingSellers'),
+      subtitle: t('exploreScreen.resultsFor', { query: searchQuery }),
       list: sellerSections.all,
     },
   ].filter((block) => block.list.length > 0) : !isAll ? [
@@ -1488,8 +1505,8 @@ export default function ExploreScreen({ navigation, route }) {
       key: `cat-${activeCategory}`,
       icon: activeMeta?.icon || 'storefront',
       tint: activeTint,
-      title: `${activeCategory} sellers`,
-      subtitle: 'Shops and people selling in this category',
+      title: t('exploreScreen.categorySellers', { category: activeCategory }),
+      subtitle: t('exploreScreen.categorySellersSub'),
       list: sellerSections.all,
     },
   ].filter((block) => block.list.length > 0) : [
@@ -1497,8 +1514,8 @@ export default function ExploreScreen({ navigation, route }) {
       key: 'pinned',
       icon: 'bookmark',
       tint: colors.primary,
-      title: 'My pinned stores',
-      subtitle: 'Quick access to your favourites',
+      title: t('exploreScreen.pinnedTitle'),
+      subtitle: t('exploreScreen.pinnedSub'),
       list: sellerSections.pinned,
       isPinned: true,
     },
@@ -1506,8 +1523,8 @@ export default function ExploreScreen({ navigation, route }) {
       key: 'all',
       icon: 'storefront',
       tint: colors.secondary || colors.primary,
-      title: 'All Stores',
-      subtitle: 'Browse all available sellers',
+      title: t('exploreScreen.allStores'),
+      subtitle: t('exploreScreen.allStoresSub'),
       list: sellerSections.all,
     },
   ].filter((block) => block && block.list && block.list.length > 0);
@@ -1525,11 +1542,11 @@ export default function ExploreScreen({ navigation, route }) {
         >
           <View style={styles.headerTop}>
             <View style={styles.headerCopy}>
-              <Text style={styles.exploreTitle}>Explore</Text>
+              <Text style={styles.exploreTitle}>{t('tabs.explore')}</Text>
               <View style={styles.headerMeta}>
                 <Ping size={7} color="#4ADE80" />
                 <Text style={styles.exploreSubtitle} numberOfLines={1}>
-                  {products.length} items · {uniqueSellers.length} sellers near you
+                  {t('home.itemCount', { count: products.length })} · {t('exploreScreen.sellersNearYou', { count: uniqueSellers.length })}
                 </Text>
               </View>
             </View>
@@ -1541,7 +1558,7 @@ export default function ExploreScreen({ navigation, route }) {
 
         <View style={styles.searchWrap}>
           <SearchBar
-            placeholder="Search sellers, stores or products..."
+            placeholder={t('exploreScreen.searchPlaceholder')}
             value={searchText}
             onChangeText={setSearchText}
             onSubmitEditing={() => applySearch(searchText)}
@@ -1612,7 +1629,7 @@ export default function ExploreScreen({ navigation, route }) {
                           )}
                         </SoftPop>
                         <Text numberOfLines={2} style={[styles.sideLabel, isActive && styles.sideLabelActive]}>
-                          {cat.label}
+                          {index === 0 && cat.label === 'All' ? t('exploreScreen.all') : cat.label}
                         </Text>
                       </Pressable>
                     </Animated.View>
@@ -1650,19 +1667,22 @@ export default function ExploreScreen({ navigation, route }) {
               {searchActive && !searchBusy ? (
                 <View style={styles.resultsBar}>
                   <Text style={styles.resultsTitle} numberOfLines={1}>
-                    {activeTab === 'products' ? filteredProducts.length : sellerSections.all.length} results for “{searchQuery}”
+                    {t('exploreScreen.resultsCountFor', {
+                      count: activeTab === 'products' ? filteredProducts.length : sellerSections.all.length,
+                      query: searchQuery,
+                    })}
                   </Text>
                   <Pressable style={styles.clearLink} onPress={clearSearch} hitSlop={8}>
                     <Icon name="close-circle" size={14} color="#10B981" />
-                    <Text style={styles.clearLinkText}>Clear</Text>
+                    <Text style={styles.clearLinkText}>{t('exploreScreen.clear')}</Text>
                   </Pressable>
                 </View>
               ) : activeFilterCount > 0 && !searchBusy ? (
                 <View style={styles.resultsBar}>
-                  <Text style={styles.resultsTitle}>{filteredProducts.length} results</Text>
+                  <Text style={styles.resultsTitle}>{t('exploreScreen.resultsCount', { count: filteredProducts.length })}</Text>
                   <Pressable style={styles.clearLink} onPress={clearFilters} hitSlop={8}>
                     <Icon name="close-circle" size={14} color="#10B981" />
-                    <Text style={styles.clearLinkText}>Clear filters</Text>
+                    <Text style={styles.clearLinkText}>{t('exploreScreen.clearFilters')}</Text>
                   </Pressable>
                 </View>
               ) : null}
@@ -1696,7 +1716,7 @@ export default function ExploreScreen({ navigation, route }) {
                     <View style={styles.searchingRow}>
                       <ActivityIndicator size="small" color={colors.primary} />
                       <Text style={styles.searchingText} numberOfLines={1}>
-                        Searching “{searchQuery || cleanSearch}”...
+                        {t('exploreScreen.searching', { query: searchQuery || cleanSearch })}
                       </Text>
                     </View>
                     <View style={styles.productGrid}>
@@ -1711,11 +1731,11 @@ export default function ExploreScreen({ navigation, route }) {
                   <EmptyState
                     compact
                     icon="search-outline"
-                    title={`No results for “${searchQuery}”`}
+                    title={t('exploreScreen.noResultsTitle', { query: searchQuery })}
                     body={isAll
-                      ? 'Try a different word or check the spelling.'
-                      : `Nothing in ${activeCategory}. Try All categories.`}
-                    buttonLabel={isAll ? 'Clear search' : 'Show all'}
+                      ? t('exploreScreen.noResultsBody')
+                      : t('exploreScreen.nothingInCategory', { category: activeCategory })}
+                    buttonLabel={isAll ? t('exploreScreen.clearSearch') : t('exploreScreen.showAll')}
                     onButtonPress={isAll ? clearSearch : () => handleCategoryChange('All')}
                   />
                 ) : activeTab === 'products' ? (
@@ -1765,9 +1785,9 @@ export default function ExploreScreen({ navigation, route }) {
                       <EmptyState
                         compact
                         icon={activeMeta?.icon || 'cube-outline'}
-                        title={isAll ? 'No products yet' : `No ${activeCategory} yet`}
-                        body="Be the first to post an item in this category."
-                        buttonLabel="Sell an item"
+                        title={isAll ? t('exploreScreen.noProducts') : t('exploreScreen.noCategoryProducts', { category: activeCategory })}
+                        body={t('exploreScreen.noProductsBody')}
+                        buttonLabel={t('exploreScreen.sellItem')}
                         onButtonPress={() => requireLogin('sell', () => navigateToTab(navigation, TABS.POST))}
                       />
                     )}
@@ -1812,8 +1832,8 @@ export default function ExploreScreen({ navigation, route }) {
                   <EmptyState
                     compact
                     icon="storefront-outline"
-                    title={isAll ? 'No sellers nearby yet' : `No ${activeCategory} sellers yet`}
-                    body="Try another category or pull down to refresh."
+                    title={isAll ? t('exploreScreen.noSellers') : t('exploreScreen.noCategorySellers', { category: activeCategory })}
+                    body={t('exploreScreen.noSellersBody')}
                   />
                 )}
               </ScrollView>

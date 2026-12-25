@@ -4,52 +4,35 @@ import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Linking, Pressable, Share, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import ScreenLoader from '../components/ScreenLoader';
 import { FormScroll } from '../components/FormScroll';
 import { AlertModal, showErrorAlert, showSuccessAlert } from '../components/AlertModal';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
+import { getPendingReferral, referralLinkFor } from '../services/referralLink';
 import { ROUTES } from '../navigation/helpers';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 
 const STEPS = [
-  {
-    icon: 'share-social',
-    title: 'Share your code',
-    body: 'Send it to friends on WhatsApp, Viber, Messenger or SMS.',
-  },
-  {
-    icon: 'person-add',
-    title: 'Friend enters it',
-    body: 'After signing up, they open Profile → Invite and type your code once.',
-  },
-  {
-    icon: 'flash',
-    title: 'You get 1 free boost',
-    body: 'Each friend who joins gives you 1 boost credit. There is no limit.',
-  },
+  { key: 'share', icon: 'share-social' },
+  { key: 'enter', icon: 'person-add' },
+  { key: 'reward', icon: 'flash' },
 ];
 
-const FAQ = [
-  {
-    q: 'What does a boost do?',
-    a: 'A boosted listing is marked Featured and shown higher to nearby buyers for 24 hours.',
-  },
-  {
-    q: 'How do I use my credit?',
-    a: 'Open My Listings and tap Boost on any live listing, or tap Boost on the "Listing is live!" screen right after posting. Each boost uses one credit.',
-  },
-  {
-    q: 'Can my friend use more than one code?',
-    a: 'No. Each person can enter only one invite code, and you cannot use your own code.',
-  },
-  {
-    q: 'Do credits expire?',
-    a: 'No. Your credits stay in your account until you use them.',
-  },
-];
+const FAQ = ['boost', 'useCredit', 'oneCode', 'limit', 'expire'];
+
+function formatDate(value, locale) {
+  if (!value) return '';
+  try {
+    return new Date(value).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+  } catch {
+    return '';
+  }
+}
 
 export default function InviteFriendsScreen({ navigation }) {
+  const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -60,9 +43,14 @@ export default function InviteFriendsScreen({ navigation }) {
   const [featuredCredits, setFeaturedCredits] = useState(user?.featuredCredits || 0);
   const [invitedCount, setInvitedCount] = useState(0);
   const [shareMessage, setShareMessage] = useState('');
+  const [referralLink, setReferralLink] = useState('');
+  const [history, setHistory] = useState([]);
+  const [totals, setTotals] = useState({ completedCount: 0, creditsEarned: 0 });
+  const [rules, setRules] = useState({ milestone: 'listing', referrerCredits: 1, inviteeCredits: 1, monthlyCap: 10 });
   const [applyCode, setApplyCode] = useState('');
   const [applying, setApplying] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [openFaq, setOpenFaq] = useState(null);
   const [alertConfig, setAlertConfig] = useState(null);
   const copiedTimer = useRef(null);
@@ -74,7 +62,7 @@ export default function InviteFriendsScreen({ navigation }) {
     if (error) {
       setAlertConfig(
         showErrorAlert({
-          title: 'Could not load invite',
+          title: t('invite.alert.loadError'),
           message: error,
           onConfirm: () => setAlertConfig(null),
         })
@@ -85,14 +73,21 @@ export default function InviteFriendsScreen({ navigation }) {
     setFeaturedCredits(data.featuredCredits || 0);
     setInvitedCount(data.invitedCount || 0);
     setShareMessage(data.shareMessage || '');
+    setReferralLink(data.referralLink || referralLinkFor(data.referralCode));
+    setHistory(Array.isArray(data.history) ? data.history : []);
+    setTotals({ completedCount: data.completedCount || 0, creditsEarned: data.creditsEarned || 0 });
+    if (data.rules) setRules((prev) => ({ ...prev, ...data.rules }));
   }, []);
 
   useEffect(() => {
     load();
+    getPendingReferral().then((code) => code && setApplyCode((prev) => prev || code));
     return () => clearTimeout(copiedTimer.current);
   }, [load]);
 
-  const message = shareMessage || `Join KinBech with my code ${referralCode} and start buying & selling nearby.`;
+  const link = referralLink || referralLinkFor(referralCode);
+  const message = referralCode ? t('invite.shareMessage', { code: referralCode, link }) : shareMessage;
+  const goal = t(`invite.goal.${rules.milestone}`, { defaultValue: t('invite.goal.listing') });
 
   const copyCode = async () => {
     if (!referralCode) return;
@@ -102,9 +97,17 @@ export default function InviteFriendsScreen({ navigation }) {
     copiedTimer.current = setTimeout(() => setCopied(false), 2000);
   };
 
+  const copyLink = async () => {
+    if (!link) return;
+    await Clipboard.setStringAsync(link);
+    setLinkCopied(true);
+    clearTimeout(copiedTimer.current);
+    copiedTimer.current = setTimeout(() => setLinkCopied(false), 2000);
+  };
+
   const shareInvite = async () => {
     try {
-      await Share.share({ message });
+      await Share.share({ message, url: link || undefined });
     } catch {
       /* ignore cancel */
     }
@@ -131,8 +134,8 @@ export default function InviteFriendsScreen({ navigation }) {
     if (!code) {
       setAlertConfig(
         showErrorAlert({
-          title: 'Enter a code',
-          message: 'Ask your friend for their KinBech invite code.',
+          title: t('invite.alert.enterCodeTitle'),
+          message: t('invite.alert.enterCodeMsg'),
           onConfirm: () => setAlertConfig(null),
         })
       );
@@ -144,7 +147,7 @@ export default function InviteFriendsScreen({ navigation }) {
     if (error) {
       setAlertConfig(
         showErrorAlert({
-          title: 'Could not apply code',
+          title: t('invite.alert.applyError'),
           message: error,
           onConfirm: () => setAlertConfig(null),
         })
@@ -155,8 +158,8 @@ export default function InviteFriendsScreen({ navigation }) {
     setApplyCode('');
     setAlertConfig(
       showSuccessAlert({
-        title: 'Code applied',
-        message: 'Thanks for joining with a friend. Your friend just earned a free boost.',
+        title: t('invite.alert.appliedTitle'),
+        message: t('invite.alert.appliedMsg'),
         onConfirm: () => setAlertConfig(null),
       })
     );
@@ -171,8 +174,8 @@ export default function InviteFriendsScreen({ navigation }) {
           <Icon name="chevron-back" size={22} color={colors.text} />
         </Pressable>
         <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerTitle}>Invite & earn</Text>
-          <Text style={styles.headerSubtitle}>Free boosts for every friend</Text>
+          <Text style={styles.headerTitle}>{t('invite.title')}</Text>
+          <Text style={styles.headerSubtitle}>{t('invite.subtitle')}</Text>
         </View>
       </View>
 
@@ -187,8 +190,8 @@ export default function InviteFriendsScreen({ navigation }) {
           <View style={styles.heroCircleSm} pointerEvents="none" />
           <View style={styles.heroTop}>
             <View style={styles.heroCopy}>
-              <Text style={styles.heroTitle}>Invite friends,{'\n'}get free boosts</Text>
-              <Text style={styles.heroText}>1 friend joins = 1 day Featured for your listing.</Text>
+              <Text style={styles.heroTitle}>{t('invite.heroTitle')}</Text>
+              <Text style={styles.heroText}>{t('invite.heroText', { goal })}</Text>
             </View>
             <View style={styles.giftWrap}>
               <Icon name="gift" size={34} color="#F59E0B" />
@@ -197,23 +200,23 @@ export default function InviteFriendsScreen({ navigation }) {
           <View style={styles.heroStats}>
             <View style={styles.heroStat}>
               <Text style={styles.heroStatValue}>{invitedCount}</Text>
-              <Text style={styles.heroStatLabel}>Friends joined</Text>
+              <Text style={styles.heroStatLabel}>{t('invite.stat.friends')}</Text>
             </View>
             <View style={styles.heroStatDivider} />
             <View style={styles.heroStat}>
               <Text style={styles.heroStatValue}>{featuredCredits}</Text>
-              <Text style={styles.heroStatLabel}>Boost credits</Text>
+              <Text style={styles.heroStatLabel}>{t('invite.stat.credits')}</Text>
             </View>
             <View style={styles.heroStatDivider} />
             <View style={styles.heroStat}>
-              <Text style={styles.heroStatValue}>{featuredCredits * 24}h</Text>
-              <Text style={styles.heroStatLabel}>Featured time</Text>
+              <Text style={styles.heroStatValue}>{t('invite.hoursShort', { count: featuredCredits * 24 })}</Text>
+              <Text style={styles.heroStatLabel}>{t('invite.stat.featuredTime')}</Text>
             </View>
           </View>
         </LinearGradient>
 
         <View style={styles.card}>
-          <Text style={styles.cardLabel}>Your invite code</Text>
+          <Text style={styles.cardLabel}>{t('invite.yourCode')}</Text>
           <View style={styles.ticket}>
             <View style={[styles.ticketNotch, styles.ticketNotchLeft]} />
             <View style={[styles.ticketNotch, styles.ticketNotchRight]} />
@@ -225,13 +228,21 @@ export default function InviteFriendsScreen({ navigation }) {
               style={({ pressed }) => [styles.copyBtn, copied && styles.copyBtnDone, pressed && styles.pressed]}
             >
               <Icon name={copied ? 'checkmark' : 'copy-outline'} size={15} color={copied ? colors.white : colors.gradientStart} />
-              <Text style={[styles.copyText, copied && styles.copyTextDone]}>{copied ? 'Copied' : 'Copy'}</Text>
+              <Text style={[styles.copyText, copied && styles.copyTextDone]}>{copied ? t('invite.copied') : t('invite.copy')}</Text>
             </Pressable>
           </View>
 
+          {link ? (
+            <Pressable onPress={copyLink} style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}>
+              <Icon name="link" size={14} color={colors.textMuted} />
+              <Text style={styles.linkText} numberOfLines={1}>{link}</Text>
+              <Text style={styles.linkCopy}>{linkCopied ? t('invite.copied') : t('invite.copyLink')}</Text>
+            </Pressable>
+          ) : null}
+
           <Pressable style={({ pressed }) => [styles.shareMain, pressed && styles.pressed]} onPress={shareInvite}>
             <Icon name="share-social" size={18} color={colors.white} />
-            <Text style={styles.shareMainText}>Share invite</Text>
+            <Text style={styles.shareMainText}>{t('invite.shareInvite')}</Text>
           </Pressable>
 
           <View style={styles.shareRow}>
@@ -247,26 +258,75 @@ export default function InviteFriendsScreen({ navigation }) {
               </View>
               <Text style={styles.shareOptionText}>SMS</Text>
             </Pressable>
-            <Pressable style={({ pressed }) => [styles.shareOption, pressed && styles.pressed]} onPress={copyCode}>
+            <Pressable style={({ pressed }) => [styles.shareOption, pressed && styles.pressed]} onPress={copyLink}>
               <View style={[styles.shareIcon, { backgroundColor: `${colors.warning}22` }]}>
                 <Icon name="link" size={18} color={colors.warning} />
               </View>
-              <Text style={styles.shareOptionText}>Copy code</Text>
+              <Text style={styles.shareOptionText}>{t('invite.copyLink')}</Text>
             </Pressable>
             <Pressable style={({ pressed }) => [styles.shareOption, pressed && styles.pressed]} onPress={shareInvite}>
               <View style={[styles.shareIcon, { backgroundColor: colors.iconBackground }]}>
                 <Icon name="ellipsis-horizontal" size={18} color={colors.textSecondary} />
               </View>
-              <Text style={styles.shareOptionText}>More</Text>
+              <Text style={styles.shareOptionText}>{t('invite.more')}</Text>
             </Pressable>
           </View>
         </View>
 
         <View>
-          <Text style={styles.sectionTitle}>How it works</Text>
+          <View style={styles.sectionHead}>
+            <Text style={[styles.sectionTitle, styles.sectionTitleFlat]}>{t('invite.history.title')}</Text>
+            {history.length ? (
+              <Text style={styles.sectionMeta}>
+                {t('invite.history.summary', { done: totals.completedCount, credits: totals.creditsEarned })}
+              </Text>
+            ) : null}
+          </View>
+          <View style={styles.card}>
+            {history.length ? (
+              history.map((row, index) => {
+                const done = row.status === 'completed';
+                return (
+                  <View key={row.id} style={[styles.historyRow, index < history.length - 1 && styles.faqRowBorder]}>
+                    <View style={[styles.historyAvatar, done && styles.historyAvatarDone]}>
+                      <Icon name={done ? 'checkmark' : 'time-outline'} size={16} color={done ? colors.white : colors.textMuted} />
+                    </View>
+                    <View style={styles.historyCopy}>
+                      <Text style={styles.historyName} numberOfLines={1}>{row.name}</Text>
+                      <Text style={styles.historyMeta}>
+                        {done
+                          ? t('invite.history.completedOn', { date: formatDate(row.completedAt, i18n.language) })
+                          : t('invite.history.joinedOn', { date: formatDate(row.joinedAt, i18n.language) })}
+                      </Text>
+                    </View>
+                    <View style={styles.historyRight}>
+                      <View style={[styles.historyChip, done ? styles.historyChipDone : styles.historyChipPending]}>
+                        <Text style={[styles.historyChipText, done ? styles.historyChipTextDone : styles.historyChipTextPending]}>
+                          {done ? t('invite.history.completed') : t('invite.history.pending')}
+                        </Text>
+                      </View>
+                      <Text style={styles.historyCredits}>
+                        {done
+                          ? row.capped
+                            ? t('invite.history.capped')
+                            : t('invite.history.credits', { count: row.creditsEarned })
+                          : t('invite.history.waiting', { goal })}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })
+            ) : (
+              <Text style={styles.applyHint}>{t('invite.history.empty', { goal })}</Text>
+            )}
+          </View>
+        </View>
+
+        <View>
+          <Text style={styles.sectionTitle}>{t('invite.howItWorks')}</Text>
           <View style={styles.card}>
             {STEPS.map((step, index) => (
-              <View key={step.title} style={styles.step}>
+              <View key={step.key} style={styles.step}>
                 <View style={styles.stepRail}>
                   <View style={styles.stepIcon}>
                     <Icon name={step.icon} size={16} color={colors.white} />
@@ -274,9 +334,13 @@ export default function InviteFriendsScreen({ navigation }) {
                   {index < STEPS.length - 1 ? <View style={styles.stepLine} /> : null}
                 </View>
                 <View style={styles.stepCopy}>
-                  <Text style={styles.stepNumber}>Step {index + 1}</Text>
-                  <Text style={styles.stepTitle}>{step.title}</Text>
-                  <Text style={styles.stepBody}>{step.body}</Text>
+                  <Text style={styles.stepNumber}>{t('invite.stepNumber', { n: index + 1 })}</Text>
+                  <Text style={styles.stepTitle}>
+                    {t(`invite.steps.${step.key}.title`, { count: rules.referrerCredits })}
+                  </Text>
+                  <Text style={styles.stepBody}>
+                    {t(`invite.steps.${step.key}.body`, { goal, cap: rules.monthlyCap })}
+                  </Text>
                 </View>
               </View>
             ))}
@@ -290,13 +354,13 @@ export default function InviteFriendsScreen({ navigation }) {
           <View style={styles.boostCopy}>
             <Text style={styles.boostTitle}>
               {featuredCredits > 0
-                ? `You have ${featuredCredits} boost ${featuredCredits === 1 ? 'credit' : 'credits'} ready`
-                : 'No boost credits yet'}
+                ? t('invite.boost.ready', { count: featuredCredits })
+                : t('invite.boost.none')}
             </Text>
             <Text style={styles.boostText}>
               {featuredCredits > 0
-                ? 'Open My Listings and tap Boost on a live listing.'
-                : 'Share your code above. You get a credit as soon as a friend joins.'}
+                ? t('invite.boost.readyHint')
+                : t('invite.boost.noneHint', { goal })}
             </Text>
           </View>
           {featuredCredits > 0 ? (
@@ -304,25 +368,23 @@ export default function InviteFriendsScreen({ navigation }) {
               style={styles.boostBtn}
               onPress={() => navigation.navigate(ROUTES.MY_LISTINGS, { initialTab: 'active' })}
             >
-              <Text style={styles.boostBtnText}>Use</Text>
+              <Text style={styles.boostBtnText}>{t('invite.use')}</Text>
             </Pressable>
           ) : null}
         </View>
 
         {!user?.referredBy ? (
           <View>
-            <Text style={styles.sectionTitle}>Got a friend’s code?</Text>
+            <Text style={styles.sectionTitle}>{t('invite.apply.title')}</Text>
             <View style={styles.card}>
-              <Text style={styles.applyHint}>
-                Enter it once to support the friend who invited you. They get a free boost.
-              </Text>
+              <Text style={styles.applyHint}>{t('invite.apply.hint', { goal })}</Text>
               <View style={styles.applyRow}>
                 <View style={styles.applyInputWrap}>
                   <Icon name="ticket-outline" size={17} color={colors.textMuted} />
                   <TextInput
                     value={applyCode}
                     onChangeText={(text) => setApplyCode(text.toUpperCase())}
-                    placeholder="e.g. KB12AB34"
+                    placeholder={t('invite.apply.placeholder', { example: 'KB12AB34' })}
                     placeholderTextColor={colors.textMuted}
                     autoCapitalize="characters"
                     autoCorrect={false}
@@ -336,7 +398,7 @@ export default function InviteFriendsScreen({ navigation }) {
                   onPress={handleApply}
                   disabled={!applyCode.trim() || applying}
                 >
-                  <Text style={styles.applyBtnText}>{applying ? 'Applying…' : 'Apply'}</Text>
+                  <Text style={styles.applyBtnText}>{applying ? t('invite.apply.applying') : t('invite.apply.apply')}</Text>
                 </Pressable>
               </View>
             </View>
@@ -344,26 +406,28 @@ export default function InviteFriendsScreen({ navigation }) {
         ) : (
           <View style={styles.joinedCard}>
             <Icon name="checkmark-circle" size={18} color={colors.statusActive} />
-            <Text style={styles.joinedText}>You joined with a friend’s invite code.</Text>
+            <Text style={styles.joinedText}>{t('invite.joined')}</Text>
           </View>
         )}
 
         <View>
-          <Text style={styles.sectionTitle}>Questions</Text>
+          <Text style={styles.sectionTitle}>{t('invite.questions')}</Text>
           <View style={styles.card}>
-            {FAQ.map((item, index) => {
+            {FAQ.map((faqKey, index) => {
               const open = openFaq === index;
               return (
                 <Pressable
-                  key={item.q}
+                  key={faqKey}
                   onPress={() => setOpenFaq(open ? null : index)}
                   style={[styles.faqRow, index < FAQ.length - 1 && styles.faqRowBorder]}
                 >
                   <View style={styles.faqHead}>
-                    <Text style={styles.faqQ}>{item.q}</Text>
+                    <Text style={styles.faqQ}>{t(`invite.faq.${faqKey}.q`)}</Text>
                     <Icon name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
                   </View>
-                  {open ? <Text style={styles.faqA}>{item.a}</Text> : null}
+                  {open ? (
+                    <Text style={styles.faqA}>{t(`invite.faq.${faqKey}.a`, { goal, cap: rules.monthlyCap })}</Text>
+                  ) : null}
                 </Pressable>
               );
             })}
@@ -372,7 +436,7 @@ export default function InviteFriendsScreen({ navigation }) {
       </FormScroll>
 
       <AlertModal visible={!!alertConfig} onClose={() => setAlertConfig(null)} {...(alertConfig || {})} />
-      {loading && !shareMessage ? <ScreenLoader overlay label="Loading invite" /> : null}
+      {loading && !shareMessage ? <ScreenLoader overlay label={t('invite.loading')} /> : null}
     </View>
   );
 }
@@ -519,6 +583,44 @@ const createStyles = (colors) => ({
   shareIcon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   shareOptionText: { fontSize: 11, fontWeight: '600', color: colors.textSecondary },
   sectionTitle: { fontSize: 16, fontWeight: '800', color: colors.text, marginBottom: 10 },
+  sectionTitleFlat: { marginBottom: 0 },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 },
+  sectionMeta: { fontSize: 12, fontWeight: '700', color: colors.textSecondary },
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 10,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  linkText: { flex: 1, fontSize: 12.5, color: colors.textSecondary },
+  linkCopy: { fontSize: 12, fontWeight: '800', color: colors.gradientStart },
+  historyRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  historyAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.iconBackground,
+  },
+  historyAvatarDone: { backgroundColor: colors.statusActive },
+  historyCopy: { flex: 1, gap: 2 },
+  historyName: { fontSize: 13.5, fontWeight: '700', color: colors.text },
+  historyMeta: { fontSize: 11.5, color: colors.textMuted },
+  historyRight: { alignItems: 'flex-end', gap: 4, maxWidth: '45%' },
+  historyChip: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
+  historyChipDone: { backgroundColor: colors.statusSuccessBg },
+  historyChipPending: { backgroundColor: `${colors.warning}22` },
+  historyChipText: { fontSize: 11, fontWeight: '800' },
+  historyChipTextDone: { color: colors.statusActive },
+  historyChipTextPending: { color: colors.warning },
+  historyCredits: { fontSize: 11, color: colors.textSecondary, textAlign: 'right' },
   step: { flexDirection: 'row', gap: 12 },
   stepRail: { alignItems: 'center', width: 34 },
   stepIcon: {

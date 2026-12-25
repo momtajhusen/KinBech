@@ -14,6 +14,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import { openItemDetail, ROUTES } from '../navigation/helpers';
 import { api } from '../services/api';
 import EmptyState from '../components/EmptyState';
@@ -28,18 +29,25 @@ import { useAuth } from '../context/AuthContext';
 import { useRequireLogin } from '../components/LoginPrompt';
 import { usePullRefresh, refreshControl } from '../hooks/usePullRefresh';
 import pinnedStoresUtils from '../utils/pinnedStores';
+import BadgeRow from '../components/BadgeRow';
 
 const STATUS_TABS = [
-  { key: 'active', label: 'Active' },
-  { key: 'sold', label: 'Sold' },
-  { key: 'all', label: 'All' },
+  { key: 'active', labelKey: 'sellerProfileScreen.tab.active' },
+  { key: 'sold', labelKey: 'sellerProfileScreen.tab.sold' },
+  { key: 'all', labelKey: 'sellerProfileScreen.tab.all' },
 ];
 
 const SORTS = [
-  { key: 'newest', label: 'Newest' },
-  { key: 'price_low', label: 'Price ↑' },
-  { key: 'price_high', label: 'Price ↓' },
+  { key: 'newest', labelKey: 'sellerProfileScreen.sort.newest' },
+  { key: 'price_low', labelKey: 'sellerProfileScreen.sort.priceLow' },
+  { key: 'price_high', labelKey: 'sellerProfileScreen.sort.priceHigh' },
 ];
+
+const EMPTY_KEYS = {
+  active: 'sellerProfileScreen.emptyActive',
+  sold: 'sellerProfileScreen.emptySold',
+  all: 'sellerProfileScreen.emptyAll',
+};
 
 const SELLER_PAGE = 30;
 
@@ -60,6 +68,7 @@ function mergeById(prev, incoming) {
 }
 
 export default function SellerProfileScreen({ navigation, route }) {
+  const { t } = useTranslation();
   const lazyScroll = useLazyScroll();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -190,7 +199,7 @@ export default function SellerProfileScreen({ navigation, route }) {
             <Icon name="chevron-back" size={22} color={colors.text} />
           </Pressable>
         </View>
-        <EmptyState compact icon="person-outline" title="Seller not found" body="This profile is unavailable right now." />
+        <EmptyState compact icon="person-outline" title={t('sellerProfileScreen.notFoundTitle')} body={t('sellerProfileScreen.notFoundBody')} />
       </View>
     );
   }
@@ -215,7 +224,7 @@ export default function SellerProfileScreen({ navigation, route }) {
     const { data, error } = await api.createChat({ userId });
     setChatBusy(false);
     if (error) {
-      Alert.alert('Chat failed', error);
+      Alert.alert(t('sellerProfileScreen.chatFailed'), error);
       return;
     }
     navigation.navigate(ROUTES.CHAT, {
@@ -228,9 +237,9 @@ export default function SellerProfileScreen({ navigation, route }) {
   const startChat = () => requireLogin('chat', openChat);
 
   const stats = [
-    { label: 'Active', value: activeCount, icon: 'grid-outline' },
-    { label: 'Sold', value: soldCount, icon: 'bag-check-outline' },
-    { label: 'Member since', value: sinceYear || '–', icon: 'calendar-outline' },
+    { key: 'active', label: t('sellerProfileScreen.tab.active'), value: activeCount, icon: 'grid-outline' },
+    { key: 'sold', label: t('sellerProfileScreen.tab.sold'), value: soldCount, icon: 'bag-check-outline' },
+    { key: 'since', label: t('sellerProfileScreen.memberSince'), value: sinceYear || '–', icon: 'calendar-outline' },
   ];
 
   return (
@@ -258,21 +267,21 @@ export default function SellerProfileScreen({ navigation, route }) {
             {seller?.avatarUrl ? (
               <Image source={{ uri: resolveMediaUrl(seller.avatarUrl) }} style={styles.fillImage} />
             ) : (
-              <Icon name="person" size={22} color={colors.primary} />
+              <Icon name="person" size={22} color={colors.icon} />
             )}
           </View>
           <View style={styles.flex1}>
             <View style={styles.nameRow}>
               <Text style={styles.name} numberOfLines={1}>
-                {seller?.name || 'Seller'}
+                {seller?.name || t('sellerProfileCard.seller')}
               </Text>
-              {verified ? <Icon name="shield-checkmark" size={16} color={colors.primary} /> : null}
+              {verified ? <Icon name="shield-checkmark" size={16} color={colors.icon} /> : null}
             </View>
             <View style={styles.badges}>
               <View style={styles.badge}>
-                <Text style={styles.badgeText}>INDIVIDUAL</Text>
+                <Text style={styles.badgeText}>{t('item.individual')}</Text>
               </View>
-              {verified ? <Text style={styles.verifiedText}>Phone verified</Text> : null}
+              {verified ? <Text style={styles.verifiedText}>{t('sellerProfileScreen.phoneVerified')}</Text> : null}
             </View>
             {placeText || distanceLabel ? (
               <View style={styles.locationRow}>
@@ -292,13 +301,13 @@ export default function SellerProfileScreen({ navigation, route }) {
           {isMe ? (
             <Pressable style={[styles.actionBtn, styles.actionPrimary]} onPress={() => navigation.navigate(ROUTES.EDIT_PROFILE)}>
               <Icon name="create-outline" size={18} color="#fff" />
-              <Text style={styles.actionPrimaryText}>Edit profile</Text>
+              <Text style={styles.actionPrimaryText}>{t('sellerProfileScreen.editProfile')}</Text>
             </Pressable>
           ) : (
             <>
               <Pressable style={[styles.actionBtn, styles.actionPrimary]} onPress={startChat}>
                 <Icon name="chatbubble-ellipses-outline" size={18} color="#fff" />
-                <Text style={styles.actionPrimaryText}>{chatBusy ? 'Opening…' : 'Chat'}</Text>
+                <Text style={styles.actionPrimaryText}>{chatBusy ? t('sellerProfileScreen.opening') : t('sellerProfileScreen.chat')}</Text>
               </Pressable>
               {seller?.phone ? (
                 <Pressable
@@ -306,11 +315,20 @@ export default function SellerProfileScreen({ navigation, route }) {
                   onPress={() => Linking.openURL(`tel:${seller.phone}`).catch(() => {})}
                 >
                   <Icon name="call-outline" size={18} color="#fff" />
-                  <Text style={styles.actionPrimaryText}>Call</Text>
+                  <Text style={styles.actionPrimaryText}>{t('sellerProfileScreen.call')}</Text>
                 </Pressable>
               ) : null}
             </>
           )}
+          {sellerId ? (
+            <Pressable
+              style={[styles.actionBtn, styles.actionPrimary]}
+              onPress={() => navigation.navigate(ROUTES.SHOWROOM, { sellerId })}
+            >
+              <Icon name="storefront-outline" size={18} color="#fff" />
+              <Text style={styles.actionPrimaryText}>{t('showroom.visitShop')}</Text>
+            </Pressable>
+          ) : null}
         </View>
       </View>
 
@@ -329,9 +347,15 @@ export default function SellerProfileScreen({ navigation, route }) {
         }}
       >
 
+        <BadgeRow
+          userId={userId}
+          onSeeAll={isMe ? () => navigation.navigate(ROUTES.BADGES) : undefined}
+          style={styles.badgeRow}
+        />
+
         <View style={styles.statsCard}>
           {stats.map((s, i) => (
-            <View key={s.label} style={[styles.stat, i > 0 && styles.statDivider]}>
+            <View key={s.key} style={[styles.stat, i > 0 && styles.statDivider]}>
               <View style={styles.statTop}>
                 <Icon name={s.icon} size={13} color={colors.menuBlue} />
                 <Text style={styles.statValue}>{s.value}</Text>
@@ -352,14 +376,14 @@ export default function SellerProfileScreen({ navigation, route }) {
 
           <View style={styles.listHeader}>
             <View style={styles.segment}>
-              {STATUS_TABS.map((t) => (
+              {STATUS_TABS.map((tab) => (
                 <Pressable
-                  key={t.key}
-                  style={[styles.segmentBtn, status === t.key && styles.segmentBtnActive]}
-                  onPress={() => setStatus(t.key)}
+                  key={tab.key}
+                  style={[styles.segmentBtn, status === tab.key && styles.segmentBtnActive]}
+                  onPress={() => setStatus(tab.key)}
                 >
-                  <Text style={[styles.segmentText, status === t.key && styles.segmentTextActive]}>
-                    {t.label}
+                  <Text style={[styles.segmentText, status === tab.key && styles.segmentTextActive]}>
+                    {t(tab.labelKey)}
                   </Text>
                 </Pressable>
               ))}
@@ -372,7 +396,7 @@ export default function SellerProfileScreen({ navigation, route }) {
               }}
             >
               <Icon name="swap-vertical" size={14} color={colors.menuBlue} />
-              <Text style={styles.sortText}>{SORTS.find((s) => s.key === sortKey)?.label}</Text>
+              <Text style={styles.sortText}>{t(SORTS.find((s) => s.key === sortKey)?.labelKey || SORTS[0].labelKey)}</Text>
             </Pressable>
           </View>
 
@@ -385,8 +409,8 @@ export default function SellerProfileScreen({ navigation, route }) {
           ) : visibleListings.length === 0 ? (
             <View style={styles.emptyBox}>
               <Icon name="cube-outline" size={22} color={colors.textMuted} />
-              <Text style={styles.emptyTitle}>No {status === 'all' ? '' : `${status} `}items</Text>
-              <Text style={styles.emptyBody}>Try another tab.</Text>
+              <Text style={styles.emptyTitle}>{t(EMPTY_KEYS[status] || EMPTY_KEYS.all)}</Text>
+              <Text style={styles.emptyBody}>{t('sellerProfileScreen.tryAnotherTab')}</Text>
             </View>
           ) : (
             <LazyList
@@ -533,6 +557,7 @@ const createStyles = (colors) => ({
     fontWeight: '700',
     color: colors.primary,
   },
+  badgeRow: { marginHorizontal: 14, marginTop: 12 },
   statsCard: {
     flexDirection: 'row',
     marginHorizontal: 14,

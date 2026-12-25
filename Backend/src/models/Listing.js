@@ -39,10 +39,12 @@ const listingSchema = new mongoose.Schema(
     status: {
       type: String,
       // hidden = auto-hidden by trust rules (see autoHidden); seller restores in one tap.
-      enum: ['active', 'pending', 'sold', 'removed', 'hidden'],
+      // scheduled = saved by the seller to go live at `scheduledAt` (utils/scheduledListings).
+      enum: ['active', 'pending', 'sold', 'removed', 'hidden', 'scheduled'],
       default: 'active',
       index: true,
     },
+    scheduledAt: { type: Date, default: null },
     /** single = one piece, stock = counted stock, always = service / made to order. null = by seller type. */
     listingKind: { type: String, enum: ['single', 'stock', 'always', null], default: null },
     lowStockLimit: { type: Number, default: 3, min: 0 },
@@ -105,8 +107,37 @@ const listingSchema = new mongoose.Schema(
     featuredEndNotifiedFor: { type: Date, default: null },
     featuredSource: {
       type: String,
-      enum: ['', 'referral', 'promo', 'manual'],
+      enum: ['', 'referral', 'promo', 'manual', 'paid'],
       default: '',
+    },
+    /** Paid boost (utils/paidBoost): tier bought, when, and the auto-refresh perk. */
+    boostPlan: { type: String, default: '' },
+    boostPurchasedAt: { type: Date, default: null },
+    /** Hours between automatic bumps to the top while the paid boost runs; 0 = off. */
+    autoRefreshHours: { type: Number, default: 0 },
+    lastRefreshedAt: { type: Date, default: null },
+    nextRefreshAt: { type: Date, default: null },
+    /** Original post time; createdAt moves on each bump so the listing sorts as new. */
+    firstPostedAt: { type: Date, default: null },
+    /** Live flash deal (utils/flashDeal); drives the Flash Deal badge and home rail. */
+    flashDeal: {
+      id: { type: mongoose.Schema.Types.ObjectId, ref: 'FlashDeal', default: null },
+      status: { type: String, enum: ['', 'active'], default: '' },
+      dealPrice: { type: Number, default: null },
+      originalPrice: { type: Number, default: null },
+      discountPercent: { type: Number, default: 0 },
+      startsAt: { type: Date, default: null },
+      endsAt: { type: Date, default: null },
+    },
+    /** Latest group buy on this listing (utils/groupBuy); drives the Group Buy badge. */
+    groupBuy: {
+      id: { type: mongoose.Schema.Types.ObjectId, ref: 'GroupBuy', default: null },
+      status: { type: String, enum: ['', 'forming', 'locked'], default: '' },
+      groupPrice: { type: Number, default: null },
+      originalPrice: { type: Number, default: null },
+      targetQty: { type: Number, default: 0 },
+      joinedCount: { type: Number, default: 0 },
+      endsAt: { type: Date, default: null },
     },
     // Shop-specific fields
     stock: { type: Number, default: 1, min: 0 },
@@ -145,6 +176,8 @@ const listingSchema = new mongoose.Schema(
 
 listingSchema.plugin(audiencePlugin);
 
+listingSchema.index({ nextRefreshAt: 1 }, { partialFilterExpression: { featuredSource: 'paid' } });
+listingSchema.index({ status: 1, scheduledAt: 1 }, { partialFilterExpression: { status: 'scheduled' } });
 listingSchema.index({ title: 'text', description: 'text', location: 'text' });
 listingSchema.index({ 'coordinates.lat': 1, 'coordinates.lng': 1 });
 listingSchema.index({ sellerType: 1, status: 1 });

@@ -13,6 +13,8 @@ const { isAdminRole } = require('../utils/adminScopes');
 const { notifyAdmins, whoLabel } = require('../utils/adminNotify');
 const { getEsewaSettings, canUseEsewa } = require('../utils/esewa');
 
+const { buildBoostOrder, activateBoost, boostTiers, REFRESH_CHOICES } = require('../utils/paidBoost');
+
 const DAY = 24 * 60 * 60 * 1000;
 const METHODS = ['esewa', 'khalti', 'ime', 'bank'];
 const METHOD_LABELS = { esewa: 'eSewa', khalti: 'Khalti', ime: 'IME Pay', bank: 'Bank transfer' };
@@ -66,8 +68,18 @@ function presentRequest(row) {
   return {
     id: String(row._id),
     receiptNo: receiptNo(row),
-    planId: String(row.plan?._id || row.plan),
+    kind: row.kind || 'plan',
+    planId: row.plan ? String(row.plan?._id || row.plan) : null,
     planName: row.planName,
+    boost: row.kind === 'boost' && row.boost
+      ? {
+          listingId: row.boost.listing ? String(row.boost.listing) : null,
+          listingTitle: row.boost.listingTitle || '',
+          tier: row.boost.tier || '',
+          hours: row.boost.hours || 0,
+          refreshHours: row.boost.refreshHours || 0,
+        }
+      : null,
     price: row.price,
     durationDays: row.durationDays,
     individualDailyListings: row.individualDailyListings ?? null,
@@ -244,6 +256,7 @@ async function notifyUser(userId, { title, body, icon }) {
  * days on top of the time left. Returns null when the user no longer exists.
  */
 async function activatePlan(row) {
+  if (row.kind === 'boost') return activateBoost(row);
   const user = await User.findById(row.user);
   if (!user) return null;
   const now = Date.now();
@@ -275,12 +288,35 @@ async function activatePlan(row) {
 
 // ---------- Seller ----------
 
+async function gatewaysFor(user) {
+  const esewa = await getEsewaSettings();
+  return {
+    esewa: canUseEsewa(esewa, user, { isStaff: isAdminRole(user.role) })
+      ? { enabled: true, mode: esewa.mode }
+      : { enabled: false, reason: esewa.enabled && esewa.mode === 'sandbox' ? 'testers_only' : 'off' },
+  };
+}
+
+/** GET /subscriptions/boosts: paid boost tiers and auto-refresh choices. */
+async function listBoostPlans(req, res, next) {
+  try {
+    const tiers = (await boostTiers()).filter((tier) => tier.active);
+    res.json({
+      tiers: tiers.map(({ id, hours, price }) => ({ id, hours, price })),
+      refreshChoices: REFRESH_CHOICES,
+      payment: await paymentDetails(),
+      gateways: await gatewaysFor(req.user),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 /** GET /subscriptions/plans */
 async function listPlans(req, res, next) {
   try {
-    const [plans, esewa, accountType] = await Promise.all([
+    const [plans, accountType] = await Promise.all([
       SubscriptionPlan.find({ active: true }).sort({ sortOrder: 1, price: 1 }).lean(),
-      getEsewaSettings(),
       sellerAccountType(req.user),
     ]);
     res.json({
@@ -288,11 +324,7 @@ async function listPlans(req, res, next) {
       accountType,
       payment: await paymentDetails(),
       screen: await screenTexts(),
-      gateways: {
-        esewa: canUseEsewa(esewa, req.user, { isStaff: isAdminRole(req.user.role) })
-          ? { enabled: true, mode: esewa.mode }
-          : { enabled: false, reason: esewa.enabled && esewa.mode === 'sandbox' ? 'testers_only' : 'off' },
-      },
+      gateways: await gatewaysFor(req.user),
     });
   } catch (error) {
     next(error);
@@ -322,13 +354,14 @@ async function getMine(req, res, next) {
       ownShop(req.user._id),
       SubscriptionRequest.find({ user: req.user._id, status: { $ne: 'initiated' } }).sort({ createdAt: -1 }).limit(10).lean(),
     ]);
+    const pendingPlan = requests.find((row) => row.status === 'pending' && row.kind !== 'boost');
     const [individual, shopQuota] = await Promise.all([
       postQuota(req.user, { sellerType: 'individual' }),
       shop ? postQuota(req.user, { sellerType: 'shop', shop }) : null,
     ]);
     res.json({
       subscription: presentSubscription(activeSubscription(req.user)),
-      pending: requests.find((row) => row.status === 'pending') ? presentRequest(requests.find((row) => row.status === 'pending')) : null,
+      pending: pendingPlan ? presentRequest(pendingPlan) : null,
       history: requests.map(presentRequest),
       quota: { individual, shop: shopQuota },
       hasShop: Boolean(shop),
@@ -339,25 +372,54 @@ async function getMine(req, res, next) {
   }
 }
 
-/** POST /subscriptions/requests { planId, method, reference, note } */
+/** Manual payment for a paid boost: an admin checks the reference, approval starts the boost. */
+async function createBoostRequest(req, res, { method, reference, note }) {
+  const order = await buildBoostOrder(req.user, req.body.boost);
+  if (!order.fields) return res.status(order.status).json({ message: order.message });
+  const open = await SubscriptionRequest.findOne({
+    user: req.user._id,
+    kind: 'boost',
+    status: 'pending',
+    'boost.listing': order.fields.boost.listing,
+  }).lean();
+  if (open) {
+    return res.status(409).json({
+      message: 'A boost payment for this listing is already waiting for review.',
+      request: presentRequest(open),
+    });
+  }
+  const row = await SubscriptionRequest.create({ user: req.user._id, ...order.fields, method, reference, note });
+  notifyAdmins({
+    scope: 'settings',
+    title: 'Payment to verify',
+    body: `${whoLabel(req.user)} paid NPR ${Number(row.price || 0).toLocaleString('en-IN')} for ${row.planName} via ${method} (ref ${reference})`,
+    icon: 'card-outline',
+    route: 'AdminPayments',
+    params: { requestId: String(row._id) },
+  });
+  return res.status(201).json({ request: presentRequest(row.toObject()) });
+}
+
+/** POST /subscriptions/requests { planId | boost, method, reference, note } */
 async function createRequest(req, res, next) {
   try {
     const { planId } = req.body || {};
     const method = String(req.body?.method || '');
     const reference = String(req.body?.reference || '').trim();
     const note = String(req.body?.note || '').trim().slice(0, 300);
-    if (!mongoose.isValidObjectId(planId)) return badRequest(res, 'Choose a plan');
+    if (!req.body?.boost && !mongoose.isValidObjectId(planId)) return badRequest(res, 'Choose a plan');
     if (!METHODS.includes(method)) return badRequest(res, 'Choose how you paid');
     if (reference.length < 4 || reference.length > 80) {
       return badRequest(res, 'Enter the transaction ID or reference from your payment receipt');
     }
+    if (req.body?.boost) return createBoostRequest(req, res, { method, reference, note });
     const plan = await SubscriptionPlan.findOne({ _id: planId, active: true }).lean();
     if (!plan) return res.status(404).json({ message: 'This plan is no longer available' });
     if (!planFitsAccount(plan, await sellerAccountType(req.user))) {
       return badRequest(res, 'This is a store plan. Open a store first to buy it.');
     }
 
-    const open = await SubscriptionRequest.findOne({ user: req.user._id, status: 'pending' }).lean();
+    const open = await SubscriptionRequest.findOne({ user: req.user._id, status: 'pending', kind: { $ne: 'boost' } }).lean();
     if (open) {
       return res.status(409).json({
         message: 'You already have a plan request waiting for review. Cancel it first to send a new one.',
@@ -647,6 +709,7 @@ async function adminReject(req, res, next) {
 
 module.exports = {
   activatePlan,
+  listBoostPlans,
   presentRequest,
   presentSubscription,
   paidTotals,

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTranslation } from 'react-i18next';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
@@ -18,9 +19,9 @@ import KinBechSecurity from '../../modules/kinbech-security';
 
 const AMBER = '#F59E0B';
 const STEPS = [
-  { icon: 'cog-outline', text: 'Tap "Open Developer Settings" below' },
-  { icon: 'toggle-switch-off-outline', text: 'Turn off the "Developer options" switch at the top' },
-  { icon: 'keyboard-return', text: 'Come back to KinBech, it opens by itself' },
+  { icon: 'cog-outline', text: 'developerOptions.step1' },
+  { icon: 'toggle-switch-off-outline', text: 'developerOptions.step2' },
+  { icon: 'keyboard-return', text: 'developerOptions.step3' },
 ];
 
 const isDeveloperOptionsOn = () => {
@@ -125,6 +126,7 @@ function Rise({ delay, children, style }) {
 }
 
 export default function DeveloperOptionsScreen({ onRecheck }) {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [stillOn, setStillOn] = useState(false);
   const shake = useSharedValue(0);
@@ -157,11 +159,10 @@ export default function DeveloperOptionsScreen({ onRecheck }) {
         <Badge />
 
         <Rise delay={200} style={styles.center}>
-          <Text style={styles.kicker}>SECURITY CHECK</Text>
-          <Text style={styles.title}>Turn off Developer Options</Text>
+          <Text style={styles.kicker}>{t('developerOptions.kicker')}</Text>
+          <Text style={styles.title}>{t('developerOptions.title')}</Text>
           <Text style={styles.body}>
-            Developer Options are on in this phone. To keep your account, chats and payments safe, KinBech
-            works only when they are off.
+            {t('developerOptions.body')}
           </Text>
         </Rise>
 
@@ -172,13 +173,13 @@ export default function DeveloperOptionsScreen({ onRecheck }) {
                 <View style={styles.stepNum}>
                   <Text style={styles.stepNumText}>{i + 1}</Text>
                 </View>
-                <Text style={styles.stepText}>{step.text}</Text>
+                <Text style={styles.stepText}>{t(step.text)}</Text>
                 <MaterialCommunityIcons name={step.icon} size={20} color="rgba(255,255,255,0.45)" />
               </View>
             ))}
           </Animated.View>
           {stillOn ? (
-            <Text style={styles.stillOn}>Developer Options are still on. Please switch them off.</Text>
+            <Text style={styles.stillOn}>{t('developerOptions.stillOn')}</Text>
           ) : null}
         </Rise>
 
@@ -192,7 +193,7 @@ export default function DeveloperOptionsScreen({ onRecheck }) {
           >
             <LinearGradient colors={['#10B981', '#047857']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.primaryFill}>
               <MaterialCommunityIcons name="cog" size={20} color="#FFFFFF" />
-              <Text style={styles.primaryText}>Open Developer Settings</Text>
+              <Text style={styles.primaryText}>{t('developerOptions.openSettings')}</Text>
             </LinearGradient>
           </Pressable>
           <Pressable
@@ -201,7 +202,7 @@ export default function DeveloperOptionsScreen({ onRecheck }) {
             accessibilityRole="button"
           >
             <MaterialCommunityIcons name="refresh" size={18} color="#A7F3D0" />
-            <Text style={styles.secondaryText}>I have turned it off</Text>
+            <Text style={styles.secondaryText}>{t('developerOptions.turnedOff')}</Text>
           </Pressable>
         </Rise>
       </View>

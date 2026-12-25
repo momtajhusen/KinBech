@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Trans, useTranslation } from 'react-i18next';
 import Icon from '../components/Icon';
 import BrandLogo from '../components/BrandLogo';
 import GoogleButton from '../components/GoogleButton';
@@ -14,8 +15,8 @@ import { ROUTES } from '../navigation/helpers';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 
 const PERKS = [
-  { icon: 'location', title: 'Deals near you', text: 'Buy and sell with people in your area' },
-  { icon: 'chatbubbles', title: 'Chat and meet safely', text: 'Talk, call and plan a meetup in the app' },
+  { icon: 'location', title: 'login.perkNearTitle', text: 'login.perkNearText' },
+  { icon: 'chatbubbles', title: 'login.perkSafeTitle', text: 'login.perkSafeText' },
 ];
 
 const SPARKS = [
@@ -234,6 +235,7 @@ const createStyles = (colors) => ({
 });
 
 export default function LoginScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { signIn, loading, error } = useGoogleLogin();
@@ -283,7 +285,7 @@ export default function LoginScreen({ navigation }) {
               style={[styles.closeBtn, { top: insets.top + 8 }]}
               onPress={() => navigation.goBack()}
               hitSlop={10}
-              accessibilityLabel="Close"
+              accessibilityLabel={t('login.close')}
             >
               <Icon name="close" size={22} color={colors.onGradient} />
             </Pressable>
@@ -307,8 +309,8 @@ export default function LoginScreen({ navigation }) {
           <Reanimated.Text entering={enterUp(1)} style={styles.brandTagline}>{BRAND_TAGLINE}</Reanimated.Text>
           <Reanimated.View entering={enterUp(2)} style={styles.trustRow}>
             {[
-              { icon: 'flash', label: 'One-tap sign in' },
-              { icon: 'pricetag', label: 'Free to sell' },
+              { icon: 'flash', label: t('login.oneTap') },
+              { icon: 'pricetag', label: t('login.freeToSell') },
             ].map((pill) => (
               <View key={pill.label} style={styles.trustPill}>
                 <Icon name={pill.icon} size={12} color={colors.onGradient} />
@@ -320,8 +322,8 @@ export default function LoginScreen({ navigation }) {
 
         <View style={styles.sheet}>
           <View style={styles.handle} />
-          <Reanimated.Text entering={enterUp(2)} style={styles.welcome}>Welcome back</Reanimated.Text>
-          <Reanimated.Text entering={enterUp(3)} style={styles.welcomeSub}>Sign in to continue</Reanimated.Text>
+          <Reanimated.Text entering={enterUp(2)} style={styles.welcome}>{t('login.welcomeBack')}</Reanimated.Text>
+          <Reanimated.Text entering={enterUp(3)} style={styles.welcomeSub}>{t('login.signInToContinue')}</Reanimated.Text>
 
           <View style={styles.perks}>
             {PERKS.map((perk, index) => (
@@ -330,10 +332,10 @@ export default function LoginScreen({ navigation }) {
                   <Icon name={perk.icon} size={19} color={colors.onGradient} />
                 </LinearGradient>
                 <View style={styles.perkCopy}>
-                  <Text style={styles.perkTitle}>{perk.title}</Text>
-                  <Text style={styles.perkText}>{perk.text}</Text>
+                  <Text style={styles.perkTitle}>{t(perk.title)}</Text>
+                  <Text style={styles.perkText}>{t(perk.text)}</Text>
                 </View>
-                <Icon name="checkmark-circle" size={18} color={colors.primary} />
+                <Icon name="checkmark-circle" size={18} color={colors.icon} />
               </Reanimated.View>
             ))}
           </View>
@@ -351,23 +353,23 @@ export default function LoginScreen({ navigation }) {
 
           <View style={styles.hintRow}>
             <Icon name="lock-closed" size={14} color={colors.textMuted} />
-            <Text style={styles.hintText}>Pick your Google account to sign in or sign up</Text>
+            <Text style={styles.hintText}>{t('login.hint')}</Text>
           </View>
 
           <Text style={styles.legalText}>
-            By continuing you agree to our{' '}
-            <Text style={styles.legalLink} onPress={() => navigation.navigate(ROUTES.TERMS)}>
-              Terms & Conditions
-            </Text>
-            ,{' '}
-            <Text style={styles.legalLink} onPress={() => navigation.navigate(ROUTES.PRIVACY_POLICY)}>
-              Privacy Policy
-            </Text>
-            , and{' '}
-            <Text style={styles.legalLink} onPress={() => navigation.navigate(ROUTES.LEGAL_DOCUMENT, { doc: 'permissions' })}>
-              App Permissions
-            </Text>
-            .
+            <Trans
+              i18nKey="login.legal"
+              components={{
+                terms: <Text style={styles.legalLink} onPress={() => navigation.navigate(ROUTES.TERMS)} />,
+                privacy: <Text style={styles.legalLink} onPress={() => navigation.navigate(ROUTES.PRIVACY_POLICY)} />,
+                permissions: (
+                  <Text
+                    style={styles.legalLink}
+                    onPress={() => navigation.navigate(ROUTES.LEGAL_DOCUMENT, { doc: 'permissions' })}
+                  />
+                ),
+              }}
+            />
           </Text>
         </View>
       </FormScroll>

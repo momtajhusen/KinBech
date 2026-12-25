@@ -1,0 +1,219 @@
+{
+  "common": {
+    "seeAll": "See all",
+    "post": "Post",
+    "goBack": "Go back",
+    "new": "New",
+    "pressBackToExit": "Press back again to exit"
+  },
+  "tabs": {
+    "home": "Home",
+    "explore": "Explore",
+    "sell": "Sell",
+    "chats": "Chats",
+    "profile": "Profile"
+  },
+  "home": {
+    "greetingMorning": "Good morning",
+    "greetingAfternoon": "Good afternoon",
+    "greetingEvening": "Good evening",
+    "headline": "What are you looking for today?",
+    "searchPlaceholder": "Search products, stores, sellers...",
+    "categories": "Categories",
+    "categoryCount_one": "{{count}} category",
+    "categoryCount_other": "{{count}} categories",
+    "itemCount_one": "{{count}} item",
+    "itemCount_other": "{{count}} items",
+    "urgentTitle": "Urgent Sell",
+    "urgentSubtitle": "Boosted by sellers who want to sell fast",
+    "urgentListSubtitle": "Boosted items near you",
+    "trendingTitle": "Trending near you",
+    "trendingSubtitle": "Most viewed items around you",
+    "trendingListSubtitle": "Most viewed around you",
+    "pickedTitle": "Picked for you",
+    "pickedSubtitle": "Based on what you browse and save",
+    "pickedListSubtitle": "Based on your interests",
+    "pinnedTitle": "Pinned sellers",
+    "pinnedSubtitle": "Your favourite sellers saved for quick access",
+    "popularTitle": "Popular categories",
+    "popularSubtitle": "What people near you are buying",
+    "freshTitle": "Just listed",
+    "freshSubtitle": "Fresh items posted recently",
+    "freshListSubtitle": "Freshest first",
+    "budgetTitle": "Under {{price}}",
+    "budgetSubtitle": "Budget-friendly picks near you",
+    "budgetListSubtitle": "Cheapest first",
+    "recentTitle": "Recently viewed",
+    "recentSubtitle": "Pick up where you left off",
+    "emptyTitle": "No items yet",
+    "emptyBody": "Be the first to list something. Your posts will show up here for buyers nearby.",
+    "emptyButton": "Post your first item",
+    "sellTitle": "Sell in 30 seconds",
+    "sellBody": "Snap a photo, set a price and reach buyers nearby.",
+    "perkFree": "Free",
+    "perkAiFill": "AI fill",
+    "perkLocalBuyers": "Local buyers",
+    "locationPermissionTitle": "Location permission",
+    "locationPermissionBody": "Allow location access to see items near you.",
+    "allCategories": "All",
+    "verified": "VERIFIED",
+    "storeLabel": "Store",
+    "individualLabel": "Individual"
+  },
+  "item": {
+    "notFoundTitle": "Item not found",
+    "notFoundBody": "This item may have been removed or is no longer available.",
+    "viewMap": "View map",
+    "chatNow": "Chat Now",
+    "individual": "INDIVIDUAL",
+    "store": "STORE",
+    "viewProfile": "View Profile",
+    "viewStore": "View Store",
+    "description": "Description",
+    "safetyTitle": "Stay Safe with Each Other",
+    "safetyBody": "Meet in public places and check the item before making payment.",
+    "related": "Related items",
+    "filters": {
+      "all": "All",
+      "nearest": "Nearest",
+      "cheapest": "Lowest price",
+      "cheaper": "Cheaper than this",
+      "new": "New",
+      "used": "Used",
+      "shop": "Shops",
+      "individual": "Individuals"
+    },
+    "fallbackTitle": "Listing",
+    "fallbackSeller": "Seller",
+    "fallbackLocation": "Location",
+    "fallbackShop": "Shop",
+    "dealCount_one": "{{count}} deal",
+    "dealCount_other": "{{count}} deals",
+    "lowStock": "Only a few left",
+    "outOfStock": "Out of stock",
+    "openNow": "Open now",
+    "closedNow": "Closed now",
+    "noLocationTitle": "Location not available",
+    "noLocationBody": "This listing has no location set.",
+    "mapFailedTitle": "Map failed",
+    "mapFailedBody": "Could not open a map app on this device.",
+    "ownListingTitle": "Your listing",
+    "ownListingBody": "You cannot chat with yourself on this item.",
+    "chatFailedTitle": "Chat failed",
+    "tapToViewVideo": "Tap to view video",
+    "videoPreview": "Video preview",
+    "noPreview": "No preview"
+  },
+  "settings": {
+    "title": "Settings",
+    "sectionAccount": "Account",
+    "sectionPreferences": "Preferences",
+    "sectionSupport": "Support",
+    "sectionLegal": "Legal & compliance",
+    "rows": {
+      "editProfile": {
+        "label": "Edit Profile",
+        "subtitle": "Update your personal information"
+      },
+      "privacy": {
+        "label": "Privacy & Security",
+        "subtitle": "Manage your privacy settings"
+      },
+      "addresses": {
+        "label": "Saved Addresses",
+        "subtitle": "Manage your saved locations"
+      },
+      "paymentMethods": {
+        "label": "Payment Methods",
+        "subtitle": "Manage your payment options"
+      },
+      "wallet": {
+        "label": "Wallet",
+        "subtitle": "Sales, purchases, and deal history"
+      },
+      "plans": {
+        "label": "Plans & Post Limits",
+        "subtitle": "Posts left today and seller plans"
+      },
+      "planBills": {
+        "label": "Plan Bills",
+        "subtitle": "Payment history and receipts"
+      },
+      "myListings": {
+        "label": "My Listings",
+        "subtitle": "View and manage your posted items"
+      },
+      "sellerPreference": {
+        "label": "Seller Preference",
+        "subtitle": "Choose how you want to sell"
+      },
+      "inviteFriends": {
+        "label": "Invite Friends",
+        "subtitle": "Earn a free 24-hour boost per friend"
+      },
+      "businessVerification": {
+        "label": "Business Verification",
+        "subtitle": "PAN/VAT & documents for verified badge"
+      },
+      "helpCenter": {
+        "label": "Help Center",
+        "subtitle": "Find answers to common questions"
+      },
+      "contactUs": {
+        "label": "Contact Us",
+        "subtitle": "Get in touch with our support team"
+      },
+      "legalHub": {
+        "label": "Legal & Policies",
+        "subtitle": "All Play Store required documents"
+      },
+      "privacyPolicy": {
+        "label": "Privacy Policy",
+        "subtitle": "Data collection & your rights"
+      },
+      "terms": {
+        "label": "Terms & Conditions",
+        "subtitle": "Marketplace rules & liability"
+      },
+      "permissions": {
+        "label": "App Permissions",
+        "subtitle": "What we access on your device"
+      },
+      "accountDeletion": {
+        "label": "Account Deletion",
+        "subtitle": "How to delete your data"
+      }
+    },
+    "notifications": "Notifications",
+    "notificationsSubtitle": "Manage your notification preferences",
+    "dailyUpdates": "Daily updates",
+    "dailyUpdatesSubtitle": "Your day's summary, nearby finds and tips, up to 3 a day",
+    "language": "Language",
+    "languageSubtitle": "Choose your preferred language",
+    "darkMode": "Dark Mode",
+    "darkModeSubtitle": "Switch between light and dark theme",
+    "currency": "Currency",
+    "currencySubtitle": "Select your preferred currency",
+    "logOut": "Log Out",
+    "logOutSubtitle": "Sign out from your account",
+    "logOutAll": "Log out of all devices",
+    "logOutAllSubtitle": "Use this if you lost a phone or shared your account",
+    "version": "Version {{version}}",
+    "logOutAllConfirmTitle": "Log out of all devices?",
+    "logOutAllConfirmBody": "You will be signed out on every phone, including this one. Log in again with your number to continue.",
+    "logOutAllConfirmButton": "Log out everywhere",
+    "logOutFailed": "Could not log out",
+    "cancel": "Cancel"
+  },
+  "language": {
+    "title": "Language",
+    "englishSubtitle": "Default language",
+    "nepaliSubtitle": "Nepali",
+    "hindiSubtitle": "Hindi",
+    "hint": "The app switches language right away. Your choice is also used for notifications and support messages."
+  },
+  "offline": {
+    "banner": "You're offline — showing saved listings",
+    "backOnline": "Back online — updating"
+  }
+}

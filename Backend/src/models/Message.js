@@ -5,7 +5,22 @@ const messageSchema = new mongoose.Schema(
     chat: { type: mongoose.Schema.Types.ObjectId, ref: 'Chat', required: true, index: true },
     sender: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     text: { type: String, required: true, trim: true },
-    kind: { type: String, enum: ['text', 'call', 'voice'], default: 'text' },
+    kind: { type: String, enum: ['text', 'call', 'voice', 'offer', 'spot'], default: 'text' },
+    /** Safe meetup spot shared in chat; a copy so the card still shows if the spot is later edited or removed. */
+    spot: {
+      id: { type: String, default: undefined },
+      name: { type: String, default: undefined },
+      area: { type: String, default: undefined },
+      address: { type: String, default: undefined },
+      lat: { type: Number, default: undefined },
+      lng: { type: Number, default: undefined },
+    },
+    /** Deal room step; `text` keeps an English copy for previews and pushes. */
+    offer: {
+      action: { type: String, enum: ['offer', 'counter', 'accept', 'reject'] },
+      amount: { type: Number, default: 0 },
+      by: { type: String, enum: ['buyer', 'seller'] },
+    },
     audio: {
       url: { type: String, default: '' },
       durationSec: { type: Number, default: 0, min: 0 },

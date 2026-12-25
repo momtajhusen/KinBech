@@ -240,7 +240,7 @@ async function getWallet(req, res, next) {
         net: salesTotal - purchaseTotal,
         soldCount: sold.length,
         purchaseCount: purchases.length,
-        inAppBalance: 0,
+        inAppBalance: Math.max(0, Number(req.user.walletCredit) || 0),
         featuredCredits: Math.max(0, Number(req.user.featuredCredits) || 0),
       },
       paymentMethods: (req.user.paymentMethods || []).map(mapPayment),

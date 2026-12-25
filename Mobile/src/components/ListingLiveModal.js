@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Image, Modal, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTranslation } from 'react-i18next';
 import {
   Easing,
   FadeIn,
@@ -30,7 +31,7 @@ const THEMES = {
     badge: ['#10B981', '#047857'],
     accent: '#047857',
     dot: '#EF4444',
-    pill: 'LIVE',
+    pillKey: 'listingLive.pillLive',
     icon: 'checkmark',
   },
   review: {
@@ -38,19 +39,19 @@ const THEMES = {
     badge: ['#F59E0B', '#B45309'],
     accent: '#B45309',
     dot: '#FDE68A',
-    pill: 'IN REVIEW',
+    pillKey: 'listingLive.pillReview',
     icon: 'time-outline',
   },
 };
 
 const PERKS = {
   live: [
-    { icon: 'eye-outline', text: 'Nearby buyers see it' },
-    { icon: 'chatbubbles-outline', text: 'Chats come to you' },
+    { icon: 'eye-outline', textKey: 'listingLive.perkNearby' },
+    { icon: 'chatbubbles-outline', textKey: 'listingLive.perkChats' },
   ],
   review: [
-    { icon: 'shield-checkmark-outline', text: 'Quick safety check' },
-    { icon: 'notifications-outline', text: 'We notify you' },
+    { icon: 'shield-checkmark-outline', textKey: 'listingLive.perkSafety' },
+    { icon: 'notifications-outline', textKey: 'listingLive.perkNotify' },
   ],
 };
 
@@ -149,6 +150,7 @@ function Badge({ theme }) {
 }
 
 function LiveContent({ inReview, title, message, listing, onClose }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const theme = inReview ? THEMES.review : THEMES.live;
@@ -183,7 +185,7 @@ function LiveContent({ inReview, title, message, listing, onClose }) {
           <Badge theme={theme} />
           <Reanimated.View entering={FadeInDown.delay(300).springify().damping(14)} style={styles.livePill}>
             <Ping size={8} color={theme.dot} />
-            <Text style={styles.livePillText}>{theme.pill}</Text>
+            <Text style={styles.livePillText}>{t(theme.pillKey)}</Text>
           </Reanimated.View>
         </LinearGradient>
 
@@ -214,7 +216,7 @@ function LiveContent({ inReview, title, message, listing, onClose }) {
               </View>
               <View style={[styles.status, { backgroundColor: `${theme.accent}1A` }]}>
                 <View style={[styles.statusDot, { backgroundColor: theme.accent }]} />
-                <Text style={[styles.statusText, { color: theme.accent }]}>{inReview ? 'Review' : 'Active'}</Text>
+                <Text style={[styles.statusText, { color: theme.accent }]}>{inReview ? t('listingLive.statusReview') : t('listingLive.statusActive')}</Text>
               </View>
             </Reanimated.View>
           ) : null}
@@ -230,7 +232,7 @@ function LiveContent({ inReview, title, message, listing, onClose }) {
                   <Icon name={perk.icon} size={14} color="#FFFFFF" />
                 </View>
                 <Text style={styles.perkText} numberOfLines={2}>
-                  {perk.text}
+                  {t(perk.textKey)}
                 </Text>
               </Reanimated.View>
             ))}
@@ -245,7 +247,7 @@ function LiveContent({ inReview, title, message, listing, onClose }) {
                 style={StyleSheet.absoluteFill}
               />
               <Shimmer duration={1800} pause={1400} />
-              <Text style={styles.primaryText}>View My Listings</Text>
+              <Text style={styles.primaryText}>{t('listingLive.viewMyListings')}</Text>
               <Icon name="arrow-forward" size={18} color="#FFFFFF" />
             </PressableScale>
           </Reanimated.View>

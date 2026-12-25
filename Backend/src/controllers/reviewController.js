@@ -7,6 +7,7 @@ const { evaluatePublicText, publicProhibitedBody } = require('../utils/listingMo
 const { emitActivity } = require('../utils/realtime');
 const { reviewActivityEvent } = require('../utils/activityEvents');
 const { sameAudienceUser } = require('../utils/audience');
+const { recordReview, removeReview } = require('../utils/leaderboard');
 
 /** Recomputes shop and seller averages from approved reviews only. */
 async function refreshRatings({ shopId, seller }) {
@@ -78,6 +79,7 @@ async function createReview(req, res, next) {
     });
     emitActivity(reviewActivityEvent(newReview));
     await refreshRatings({ shopId, seller: listing.seller });
+    recordReview(newReview).catch(() => {});
 
     res.status(201).json({
       message: 'Review submitted successfully',
@@ -198,6 +200,8 @@ async function updateReviewStatus(req, res, next) {
 
     if (oldStatus !== review.status) {
       await refreshRatings({ shopId: review.shopId, seller: review.seller });
+      if (review.status === 'approved') recordReview(review).catch(() => {});
+      else removeReview(review._id).catch(() => {});
     }
 
     res.json({ 

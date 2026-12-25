@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as ImageManipulator from 'expo-image-manipulator';
+import i18n from 'i18next';
 import { api } from '../services/api';
 import { showErrorAlert } from '../components/AlertModal';
 import { mergeSearchWords } from '../components/SearchWordsField';
 import { upsertCategoryMemory } from '../utils/categories';
 
-export const AI_LIMIT_MESSAGE = "Today's AI limit is used up. Please fill the details yourself.";
+export function aiLimitMessage() {
+  return i18n.t('aiFill.limitMessage');
+}
 
 // Gemini reads a photo at roughly 1000 px: a smaller copy blurs labels and model numbers,
 // a larger one only slows the upload.
@@ -47,10 +50,10 @@ function roundPrice(value) {
 }
 
 const ISSUE_LABELS = {
-  nudity: 'nudity or adult content',
-  violence: 'violence',
-  weapon: 'a weapon',
-  drugs: 'drugs',
+  nudity: 'aiFill.issueNudity',
+  violence: 'aiFill.issueViolence',
+  weapon: 'aiFill.issueWeapon',
+  drugs: 'aiFill.issueDrugs',
 };
 
 /**
@@ -218,7 +221,7 @@ export function useListingAiFill({
   const fill = async ({ photoUri, silent = false, onlyEmpty = false } = {}) => {
     if (filling) return 'skipped';
     if (!photoUri) {
-      if (!silent) showAlert('Add a photo first', 'AI needs a product photo to read the details from.');
+      if (!silent) showAlert(i18n.t('aiFill.addPhotoFirstTitle'), i18n.t('aiFill.addPhotoFirstBody'));
       return 'skipped';
     }
     const run = runRef.current;
@@ -228,7 +231,7 @@ export function useListingAiFill({
     setError('');
     try {
       const prepared = await photoForAi(photoUri);
-      if (!prepared?.base64) throw new Error('Could not read that photo');
+      if (!prepared?.base64) throw new Error(i18n.t('aiFill.couldNotReadPhoto'));
 
       const { data, error: apiError } = await api.suggestListingDetails({
         image: prepared.base64,
@@ -247,7 +250,7 @@ export function useListingAiFill({
         }
       }
       if (stale) return 'skipped';
-      if (apiError || !suggestion) throw new Error(apiError || 'AI could not read that photo');
+      if (apiError || !suggestion) throw new Error(apiError || i18n.t('aiFill.aiCouldNotReadPhoto'));
 
       if (suggestion.imageBlocked) {
         setAiPrice(null);
@@ -255,14 +258,18 @@ export function useListingAiFill({
         setAiNewPrice(null);
         const issue = ISSUE_LABELS[suggestion.blockIssue] ? suggestion.blockIssue : 'other';
         setImageFlag({ uri: photoUri, issue, reason: suggestion.blockReason || '' });
-        const label = ISSUE_LABELS[issue] || 'content that breaks KinBech rules';
+        const label = i18n.t(ISSUE_LABELS[issue] || 'aiFill.issueOther');
         setAlertConfig({
           type: 'warning',
-          title: 'Photo needs review',
-          message: `This photo may show ${label}.${suggestion.blockReason ? `\nReason: ${suggestion.blockReason}` : ''}\n\nIf you keep it, your listing will go to manual review and will go live only after our team approves it.`,
-          primaryButton: { text: 'Keep photo', onPress: () => setAlertConfig(null) },
+          title: i18n.t('aiFill.reviewTitle'),
+          message: [
+            i18n.t('aiFill.reviewMayShow', { label }),
+            suggestion.blockReason ? `\n${i18n.t('aiFill.reviewReason', { reason: suggestion.blockReason })}` : '',
+            `\n\n${i18n.t('aiFill.reviewBody')}`,
+          ].join(''),
+          primaryButton: { text: i18n.t('aiFill.keepPhoto'), onPress: () => setAlertConfig(null) },
           secondaryButton: {
-            text: 'Remove photo',
+            text: i18n.t('aiFill.removePhoto'),
             onPress: () => {
               setAlertConfig(null);
               setImageFlag(null);
@@ -297,15 +304,15 @@ export function useListingAiFill({
       if (run !== runRef.current) return 'skipped';
       const message = String(err?.message || '');
       if (/limit|quota|turned off/i.test(message)) {
-        const text = /turned off/i.test(message) ? message : AI_LIMIT_MESSAGE;
+        const text = /turned off/i.test(message) ? message : aiLimitMessage();
         setLimitReached(true);
         setError(text);
-        if (!silent) showAlert('AI not available', text);
+        if (!silent) showAlert(i18n.t('aiFill.notAvailable'), text);
         return 'failed';
       }
       // An automatic fill must never interrupt with a dialog.
-      if (silent) setError('AI could not read the photo. Tap the sparkle icon to retry.');
-      else showAlert('AI fill failed', message || 'Could not analyse the photo. Please try again.');
+      if (silent) setError(i18n.t('aiFill.silentError'));
+      else showAlert(i18n.t('aiFill.failedTitle'), message || i18n.t('aiFill.failedBody'));
       return 'failed';
     } finally {
       if (run === runRef.current) setFilling(false);
@@ -344,16 +351,16 @@ export function useListingAiFill({
   };
 }
 
-/** Short English warning when a price is 0 or far from the AI/market estimate. */
+/** Short warning when a price is 0 or far from the AI/market estimate. */
 export function priceWarning(price, estimate) {
   const text = String(price ?? '').trim();
   if (!text) return '';
   const value = Number(text.replace(/,/g, ''));
   if (!Number.isFinite(value)) return '';
-  if (value <= 0) return 'Price is NPR 0. This listing will go to manual review.';
+  if (value <= 0) return i18n.t('aiFill.priceZero');
   if (!(estimate > 0) || Math.abs(value - estimate) < 100) return '';
   const ratio = value / estimate;
-  if (ratio < 0.3) return 'Price looks too low for this item. It will go to manual review.';
-  if (ratio > 3) return 'Price looks too high for this item. It will go to manual review.';
+  if (ratio < 0.3) return i18n.t('aiFill.priceTooLow');
+  if (ratio > 3) return i18n.t('aiFill.priceTooHigh');
   return '';
 }

@@ -2,6 +2,7 @@ const admin = require('firebase-admin');
 const mongoose = require('mongoose');
 const User = require('../models/User');
 const Notification = require('../models/Notification');
+const { removeTokens, tokensOf } = require('./pushDevices');
 
 function messagingClient() {
   if (admin.apps.length) return admin.messaging();
@@ -29,10 +30,11 @@ const DEAD_TOKEN_CODES = new Set([
   'messaging/invalid-registration-token',
 ]);
 
-/** Sends one push and reports why it did not go out, instead of failing silently. */
+/** Sends one push to each of the user's phones and reports why it did not go out, instead of failing silently. */
 async function deliverPush({ userId, title, body, data, incomingCall = false, dataOnly = false, image = '', tag = '', channelId = '' }) {
-  const user = await User.findById(userId).select('fcmToken preferences').lean();
-  if (!user?.fcmToken) return { sent: false, reason: 'no_token' };
+  const user = await User.findById(userId).select('fcmToken pushDevices preferences').lean();
+  const tokens = tokensOf(user);
+  if (!tokens.length) return { sent: false, reason: 'no_token' };
   // The in-app notifications switch silences alerts, not calls.
   if (!incomingCall && user.preferences?.notifications === false) {
     return { sent: false, reason: 'notifications_off' };
@@ -62,7 +64,7 @@ async function deliverPush({ userId, title, body, data, incomingCall = false, da
         }
   );
   const message = {
-    token: user.fcmToken,
+    tokens,
     data: payload,
     android: incomingCall
       ? { priority: 'high', ttl: CALL_PUSH_TTL_MS, directBootOk: true }
@@ -87,20 +89,34 @@ async function deliverPush({ userId, title, body, data, incomingCall = false, da
     }
   }
 
+  let result;
   try {
-    await messaging.send(message);
-    if (payload.notificationId && mongoose.isValidObjectId(payload.notificationId)) {
-      Notification.updateOne({ _id: payload.notificationId }, { $set: { pushedAt: new Date() } }).catch(() => {});
-    }
-    return { sent: true, reason: 'sent' };
+    result = await messaging.sendEachForMulticast(message);
   } catch (error) {
     const code = error?.errorInfo?.code || error?.code || 'unknown';
     console.warn(`[push] ${incomingCall ? 'call' : 'alert'} push to ${userId} failed: ${code}`, error?.message || '');
-    if (DEAD_TOKEN_CODES.has(code)) {
-      await User.updateOne({ _id: userId, fcmToken: user.fcmToken }, { $set: { fcmToken: '' } }).catch(() => {});
-    }
     return { sent: false, reason: code };
   }
+
+  const dead = [];
+  let firstError = '';
+  (result.responses || []).forEach((response, index) => {
+    if (response.success) return;
+    const code = response.error?.errorInfo?.code || response.error?.code || 'unknown';
+    if (!firstError) firstError = code;
+    if (DEAD_TOKEN_CODES.has(code)) dead.push(tokens[index]);
+  });
+  // An uninstalled phone's token is dead; the user's other phones keep theirs.
+  if (dead.length) await removeTokens(dead, { onlyUser: userId }).catch(() => {});
+
+  if (!result.successCount) {
+    console.warn(`[push] ${incomingCall ? 'call' : 'alert'} push to ${userId} failed on ${tokens.length} device(s): ${firstError}`);
+    return { sent: false, reason: firstError || 'unknown' };
+  }
+  if (payload.notificationId && mongoose.isValidObjectId(payload.notificationId)) {
+    Notification.updateOne({ _id: payload.notificationId }, { $set: { pushedAt: new Date() } }).catch(() => {});
+  }
+  return { sent: true, reason: 'sent', devices: result.successCount };
 }
 
 async function sendUserPush(options) {

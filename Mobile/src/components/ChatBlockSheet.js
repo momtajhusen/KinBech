@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import i18n from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Modal, Pressable, Text, View } from 'react-native';
 import Icon from './Icon';
 
@@ -6,22 +8,22 @@ const CHOICES = [
   {
     id: 'messages',
     icon: 'chatbubble-ellipses-outline',
-    title: 'Block messages',
-    body: 'No texts or voice messages from them. They can still call.',
+    title: 'chatBlock.choices.messages.title',
+    body: 'chatBlock.choices.messages.body',
     flags: { messages: true, calls: false },
   },
   {
     id: 'calls',
     icon: 'call-outline',
-    title: 'Block calls',
-    body: 'Their calls will not ring your phone. They can still message.',
+    title: 'chatBlock.choices.calls.title',
+    body: 'chatBlock.choices.calls.body',
     flags: { messages: false, calls: true },
   },
   {
     id: 'both',
     icon: 'ban',
-    title: 'Block messages & calls',
-    body: 'Stop all contact from this person in KinBech.',
+    title: 'chatBlock.choices.both.title',
+    body: 'chatBlock.choices.both.body',
     flags: { messages: true, calls: true },
   },
 ];
@@ -34,9 +36,9 @@ function choiceFor(block) {
 }
 
 export function blockSummary(block) {
-  if (block?.messages && block?.calls) return 'Messages & calls blocked';
-  if (block?.messages) return 'Messages blocked';
-  if (block?.calls) return 'Calls blocked';
+  if (block?.messages && block?.calls) return i18n.t('chatBlock.summary.both');
+  if (block?.messages) return i18n.t('chatBlock.summary.messages');
+  if (block?.calls) return i18n.t('chatBlock.summary.calls');
   return '';
 }
 
@@ -52,10 +54,11 @@ export default function ChatBlockSheet({
   onUnblock,
   onReport,
 }) {
+  const { t } = useTranslation();
   const [mode, setMode] = useState(startMode);
   const [choice, setChoice] = useState(choiceFor(block));
   const isBlocked = Boolean(block?.messages || block?.calls);
-  const shownName = name || 'this person';
+  const shownName = name || t('chatBlock.thisPerson');
 
   useEffect(() => {
     if (!visible) return;
@@ -81,8 +84,8 @@ export default function ChatBlockSheet({
                   <Icon name="ban" size={18} color="#F87171" />
                 </View>
                 <View style={styles.rowCopy}>
-                  <Text style={styles.rowTitle}>{isBlocked ? 'Manage block' : 'Block'}</Text>
-                  <Text style={styles.rowBody}>Stop their messages, calls, or both</Text>
+                  <Text style={styles.rowTitle}>{isBlocked ? t('chatBlock.manageBlock') : t('chatBlock.block')}</Text>
+                  <Text style={styles.rowBody}>{t('chatBlock.blockHint')}</Text>
                 </View>
                 <Icon name="chevron-forward" size={18} color="#8696A0" />
               </Pressable>
@@ -91,8 +94,8 @@ export default function ChatBlockSheet({
                   <Icon name="flag-outline" size={18} color="#E9EDEF" />
                 </View>
                 <View style={styles.rowCopy}>
-                  <Text style={styles.rowTitle}>Report</Text>
-                  <Text style={styles.rowBody}>Tell KinBech about scams or harassment</Text>
+                  <Text style={styles.rowTitle}>{t('chatBlock.report')}</Text>
+                  <Text style={styles.rowBody}>{t('chatBlock.reportHint')}</Text>
                 </View>
                 <Icon name="chevron-forward" size={18} color="#8696A0" />
               </Pressable>
@@ -100,10 +103,10 @@ export default function ChatBlockSheet({
           ) : (
             <>
               <Text style={styles.sheetTitle} numberOfLines={1}>
-                {isBlocked ? `Manage block for ${shownName}` : `Block ${shownName}?`}
+                {isBlocked ? t('chatBlock.manageBlockFor', { name: shownName }) : t('chatBlock.blockName', { name: shownName })}
               </Text>
               <Text style={styles.sheetBody}>
-                Choose what to stop. If {shownName} tries to message or call you, they will see that you blocked them.
+                {t('chatBlock.chooseBody', { name: shownName })}
               </Text>
 
               {CHOICES.map((item) => {
@@ -119,8 +122,8 @@ export default function ChatBlockSheet({
                       <Icon name={item.icon} size={18} color={active ? '#F87171' : '#E9EDEF'} />
                     </View>
                     <View style={styles.rowCopy}>
-                      <Text style={styles.rowTitle}>{item.title}</Text>
-                      <Text style={styles.rowBody}>{item.body}</Text>
+                      <Text style={styles.rowTitle}>{t(item.title)}</Text>
+                      <Text style={styles.rowBody}>{t(item.body)}</Text>
                     </View>
                     <View style={[styles.radio, active && styles.radioActive]}>
                       {active ? <View style={styles.radioDot} /> : null}
@@ -137,16 +140,16 @@ export default function ChatBlockSheet({
                 {busy ? (
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.primaryText}>{isBlocked ? 'Update block' : selected.title}</Text>
+                  <Text style={styles.primaryText}>{isBlocked ? t('chatBlock.updateBlock') : t(selected.title)}</Text>
                 )}
               </Pressable>
               {isBlocked ? (
                 <Pressable style={styles.secondary} disabled={busy} onPress={onUnblock}>
-                  <Text style={styles.secondaryText}>Unblock {shownName}</Text>
+                  <Text style={styles.secondaryText}>{t('chatBlock.unblockName', { name: shownName })}</Text>
                 </Pressable>
               ) : (
                 <Pressable style={styles.secondary} disabled={busy} onPress={onClose}>
-                  <Text style={styles.cancelText}>Cancel</Text>
+                  <Text style={styles.cancelText}>{t('chatBlock.cancel')}</Text>
                 </Pressable>
               )}
             </>

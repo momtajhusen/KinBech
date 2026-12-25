@@ -3,6 +3,8 @@ import { ActivityIndicator, Alert, AppState, Modal, Pressable, StyleSheet, Text,
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 import { useIsFocused } from '@react-navigation/native';
+import i18n from 'i18next';
+import { useTranslation } from 'react-i18next';
 import Reanimated, {
   Easing,
   cancelAnimation,
@@ -45,14 +47,14 @@ const AREA_BY_ROUTE = {
 
 // The one line the card shows for each area.
 const AREA_TITLES = {
-  explore: 'What do you want to search?',
-  'search-results': 'What do you want to search?',
-  saved: 'What to find in your saved items?',
-  'my-listings': 'What to find in your listings?',
-  shop: 'What to find in this shop?',
-  help: 'What do you need help with?',
-  categories: 'Which category are you looking for?',
-  'store-categories': 'Which store category do you want?',
+  explore: 'voiceHost.areaTitle.explore',
+  'search-results': 'voiceHost.areaTitle.explore',
+  saved: 'voiceHost.areaTitle.saved',
+  'my-listings': 'voiceHost.areaTitle.myListings',
+  shop: 'voiceHost.areaTitle.shop',
+  help: 'voiceHost.areaTitle.help',
+  categories: 'voiceHost.areaTitle.categories',
+  'store-categories': 'voiceHost.areaTitle.storeCategories',
 };
 
 // The voice card is always dark green, on light and dark themes alike.
@@ -208,7 +210,7 @@ const VOICE_PLACES = {
     open: (act) => {
       const target = act.target;
       if (!target) {
-        Alert.alert('Voice', `No seller named "${act.name}" was found.`);
+        Alert.alert(i18n.t('voiceHost.voice'), i18n.t('voiceHost.sellerNotFound', { name: act.name }));
         return;
       }
       if (target.kind === 'shop') goToRoute(ROUTES.SHOP_PROFILE, { shopId: target.id });
@@ -319,6 +321,7 @@ function waveStyle(step, strength) {
  * voice while listening and sonar waves that run faster while it searches.
  */
 function VoiceOrb({ phase, level, onPress }) {
+  const { t } = useTranslation();
   const pulse = useSharedValue(0);
   const spin = useSharedValue(0);
   const wave = useSharedValue(0);
@@ -372,7 +375,7 @@ function VoiceOrb({ phase, level, onPress }) {
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole="button"
-      accessibilityLabel="Speak again"
+      accessibilityLabel={t('voiceHost.speakAgain')}
       style={styles.orbBox}
     >
       <Reanimated.View pointerEvents="none" style={[styles.wave, waveA]} />
@@ -403,6 +406,7 @@ function VoiceOrb({ phase, level, onPress }) {
 
 /** The centred voice search card: one line saying what to search, the orb, the live words, then "searching". */
 function VoiceSearchCard({ area, phase, heard, level, onListenAgain, onClose }) {
+  const { t } = useTranslation();
   const { width } = useWindowDimensions();
   const enter = useSharedValue(0);
 
@@ -417,14 +421,14 @@ function VoiceSearchCard({ area, phase, heard, level, onListenAgain, onClose }) 
   }));
 
   let status = '';
-  if (phase === 'listening') status = heard ? '' : 'Listening...';
-  else if (phase === 'searching') status = 'Searching...';
-  else if (phase === 'retry') status = 'Tap the mic to try again';
+  if (phase === 'listening') status = heard ? '' : t('voiceHost.listening');
+  else if (phase === 'searching') status = t('voiceHost.searching');
+  else if (phase === 'retry') status = t('voiceHost.tapToRetry');
 
   return (
     <View style={styles.center}>
       <Reanimated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close voice search" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t('voiceHost.closeVoiceSearch')} />
       </Reanimated.View>
       <Reanimated.View style={[styles.card, { width: Math.min(width - 40, 360) }, cardStyle]}>
         <LinearGradient colors={CARD_COLORS} start={{ x: 0, y: 0 }} end={{ x: 0.4, y: 1 }} style={StyleSheet.absoluteFill} />
@@ -437,11 +441,11 @@ function VoiceSearchCard({ area, phase, heard, level, onListenAgain, onClose }) 
           </Defs>
           <Ellipse cx="50%" cy="50%" rx="50%" ry="50%" fill="url(#voiceCardGlow)" />
         </Svg>
-        <Pressable onPress={onClose} hitSlop={10} style={styles.close} accessibilityRole="button" accessibilityLabel="Close">
+        <Pressable onPress={onClose} hitSlop={10} style={styles.close} accessibilityRole="button" accessibilityLabel={t('voiceHost.close')}>
           <Icon name="close" size={18} color={CARD_MUTED} />
         </Pressable>
 
-        <Text style={styles.title} numberOfLines={2}>{AREA_TITLES[area] || AREA_TITLES.explore}</Text>
+        <Text style={styles.title} numberOfLines={2}>{t(AREA_TITLES[area] || AREA_TITLES.explore)}</Text>
 
         <View style={styles.orbStage}>
           <View pointerEvents="none" style={styles.halo} />
@@ -506,9 +510,9 @@ export default function VoiceHost() {
   const onFail = useCallback((reason) => {
     setOpen(false);
     if (reason === 'mic') {
-      Alert.alert('Microphone', 'Allow the microphone so you can search by voice.');
+      Alert.alert(i18n.t('voiceHost.micTitle'), i18n.t('voiceHost.micBody'));
     } else {
-      Alert.alert('Voice search', 'The microphone stopped working. Tap the voice button to try again.');
+      Alert.alert(i18n.t('voiceHost.errorTitle'), i18n.t('voiceHost.errorBody'));
     }
   }, []);
 

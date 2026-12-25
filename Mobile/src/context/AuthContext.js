@@ -9,6 +9,7 @@ import { clearToken, readToken, writeToken } from '../services/tokenStorage';
 import { resetToLogin } from '../navigation/navigationRef';
 import { setDisplayCurrency } from '../utils/currency';
 import { setCacheAudience } from '../utils/homeListingsCache';
+import { clearOfflineCache } from '../services/offlineCache';
 
 const USER_KEY = 'kinbech_user';
 const ONBOARD_KEY = 'kinbech_onboarded';
@@ -109,6 +110,7 @@ export function AuthProvider({ children }) {
         clearToken().catch(() => {});
         closeParkedSessions().catch(() => {});
         AsyncStorage.removeItem(USER_KEY).catch(() => {});
+        clearOfflineCache().catch(() => {});
         resetToLogin();
       }),
     []
@@ -147,6 +149,7 @@ export function AuthProvider({ children }) {
         const next = await openLinkedAccount(user, target);
         if (next.cancelled) return next;
         await adoptSession(next.token, next.refreshToken);
+        clearOfflineCache().catch(() => {});
         forgetDeviceTokenSync();
         setToken(next.token);
         setUser(next.user);
@@ -169,6 +172,7 @@ export function AuthProvider({ children }) {
         setUser(null);
         await clearToken();
         await AsyncStorage.removeItem(USER_KEY);
+        clearOfflineCache().catch(() => {});
       },
       async completeOnboarding() {
         setOnboarded(true);

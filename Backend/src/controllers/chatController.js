@@ -19,12 +19,16 @@ const { recordCallMinutes, reportAccountFailure } = require('../utils/callSettin
 const { addCallSeconds, callAllowanceFor } = require('../utils/callAllowance');
 const { sendIncomingCallPush, sendUserPush } = require('../utils/callPush');
 const { scheduleDeal, noteChatMessage, recordDealOutcome } = require('../utils/deals');
+const { applyOffer, presentOffer } = require('../utils/dealOffers');
 const { detectScamRisk } = require('../utils/chatIntent');
 const { sameAudienceUser } = require('../utils/audience');
 const { isAdminRole } = require('../utils/adminScopes');
 const { notifyAdmins, whoLabel, clip } = require('../utils/adminNotify');
 const { SUPPORT_NAME, SUPPORT_AVATAR } = require('../utils/support');
 const { blockOf, blockStatus, messageBlockError, callBlockError } = require('../utils/blocks');
+const MeetupSpot = require('../models/MeetupSpot');
+const MeetupSpotFeedback = require('../models/MeetupSpotFeedback');
+const { presentSpot } = require('../utils/meetupSpots');
 
 const MESSAGE_PAGE_MAX = 100;
 
@@ -118,6 +122,42 @@ function presentMessage(message, userId, reply) {
             durationSec: message.call?.durationSec || 0,
           }
         : null,
+    offer:
+      message.kind === 'offer'
+        ? {
+            action: message.offer?.action || 'offer',
+            amount: message.offer?.amount || 0,
+            by: message.offer?.by || '',
+          }
+        : null,
+    spot:
+      !deleted && message.kind === 'spot' && message.spot?.id
+        ? {
+            id: message.spot.id,
+            name: message.spot.name || '',
+            area: message.spot.area || '',
+            address: message.spot.address || '',
+            lat: message.spot.lat ?? null,
+            lng: message.spot.lng ?? null,
+          }
+        : null,
+  };
+}
+
+/** The safe spot this chat settled on, and whether this person already said if it felt safe. */
+async function dealSpot(chat, userId) {
+  if (!chat.meetupSpot) return null;
+  const [spot, feedback] = await Promise.all([
+    MeetupSpot.findById(chat.meetupSpot).select('name area flagged flagReason').lean(),
+    MeetupSpotFeedback.findOne({ chat: chat._id, user: userId }).select('safe').lean(),
+  ]);
+  if (!spot) return null;
+  return {
+    id: String(spot._id),
+    name: spot.name,
+    area: spot.area,
+    flagged: Boolean(spot.flagged),
+    feedback: feedback ? { safe: feedback.safe } : null,
   };
 }
 
@@ -131,6 +171,7 @@ async function presentDeal(chat, userId) {
     ? Boolean(await Review.exists({ reviewer: userId, listing: chat.listing._id }))
     : false;
   return {
+    meetupSpot: await dealSpot(chat, userId),
     chatId: String(chat._id),
     state: deal.state,
     role,
@@ -232,6 +273,7 @@ async function getChats(req, res, next) {
                 sender: { $first: '$sender' },
                 viewedAt: { $first: '$viewedAt' },
                 callStatus: { $first: '$call.status' },
+                offer: { $first: '$offer' },
               },
             },
           ]),
@@ -258,6 +300,7 @@ async function getChats(req, res, next) {
           lastMessageAt: latest?.createdAt || chat.lastMessageAt,
           lastMessageKind: latest?.kind || chat.lastMessageKind || 'text',
           lastCallStatus: (latest?.kind || chat.lastMessageKind) === 'call' ? latest?.callStatus || '' : '',
+          lastOffer: latest?.kind === 'offer' ? latest.offer || null : null,
           lastMessageMine,
           lastMessageViewed: latest ? Boolean(latest.viewedAt) : true,
           unreadCount: unreadById.get(String(chat._id)) || 0,
@@ -355,7 +398,7 @@ async function getMessages(req, res, next) {
 
     User.updateOne({ _id: req.user._id }, { $set: { lastActiveAt: new Date() } }).catch(() => {});
     await chat.populate('participants', 'name lastActiveAt avatarUrl isTester');
-    await chat.populate('listing', 'title photos price shopId location coordinates seller sellerType');
+    await chat.populate('listing', 'title photos price shopId location coordinates seller sellerType status');
     const other = otherParticipant(chat, req.user._id);
     if (!sameAudienceUser(other)) {
       return res.status(404).json({ message: 'Chat not found' });
@@ -438,6 +481,7 @@ async function getMessages(req, res, next) {
             title: chat.listing.title || '',
             photos: chat.listing.photos || [],
             price: chat.listing.price,
+            status: chat.listing.status || 'active',
             location: chat.listing.location || '',
             coordinates: chat.listing.coordinates || null,
           }
@@ -445,6 +489,12 @@ async function getMessages(req, res, next) {
       messages,
       hasMore,
       deal: await presentDeal(chat, req.user._id),
+      meetup: {
+        confirmed: Boolean(chat.meetupConfirmed),
+        place: chat.meetupPlace || '',
+        spot: await dealSpot(chat, req.user._id),
+      },
+      offer: presentOffer(chat, chat.listing, req.user._id),
       myRole: chat.listing && String(chat.listing.seller) === String(req.user._id) ? 'seller' : 'buyer',
     });
   } catch (error) {
@@ -469,6 +519,42 @@ async function setTyping(req, res, next) {
     res.json({ ok: true });
   } catch (error) {
     next(error);
+  }
+}
+
+/** In-app + push alert to the other participant, sent as the seller's shop when it applies. */
+async function notifyChatPartner(chat, sender, text) {
+  const otherId = (chat.participants || []).find(
+    (person) => String(person._id || person) !== String(sender._id)
+  );
+  if (!otherId) return;
+  try {
+    const listingDoc = chat.listing
+      ? await Listing.findById(chat.listing).select('title photos shopId').lean()
+      : null;
+    const myShop = await Shop.findOne({ owner: sender._id, status: 'active' }).select('name logo').lean();
+    const asShop =
+      myShop && (listingDoc ? String(listingDoc.shopId || '') === String(myShop._id) : true);
+    const senderName = (asShop ? myShop.name : sender.name) || 'KinBech user';
+    const note = await Notification.create({
+      user: otherId._id || otherId,
+      type: 'chat',
+      title: senderName,
+      body: text.slice(0, 140),
+      icon: 'chatbubble-ellipses-outline',
+      route: 'Chat',
+      params: {
+        chatId: String(chat._id),
+        name: senderName,
+        image: (asShop ? myShop.logo : sender.avatarUrl) || '',
+        listingImage: listingDoc?.photos?.[0] || '',
+        listingTitle: listingDoc?.title || '',
+      },
+      relatedChat: chat._id,
+    });
+    deliverPush(note);
+  } catch {
+    /* notification is best-effort */
   }
 }
 
@@ -552,39 +638,7 @@ async function sendMessage(req, res, next) {
     await chat.save();
     if (!isVoice) noteChatMessage(chat, req.user._id, text);
 
-    const otherId = (chat.participants || []).find(
-      (person) => String(person._id || person) !== String(req.user._id)
-    );
-    if (otherId) {
-      try {
-        const listingDoc = chat.listing
-          ? await Listing.findById(chat.listing).select('title photos shopId').lean()
-          : null;
-        const myShop = await Shop.findOne({ owner: req.user._id, status: 'active' }).select('name logo').lean();
-        const asShop =
-          myShop && (listingDoc ? String(listingDoc.shopId || '') === String(myShop._id) : true);
-        const senderName = (asShop ? myShop.name : req.user.name) || 'KinBech user';
-        const note = await Notification.create({
-          user: otherId,
-          type: 'chat',
-          title: senderName,
-          body: text.slice(0, 140),
-          icon: 'chatbubble-ellipses-outline',
-          route: 'Chat',
-          params: {
-            chatId: String(chat._id),
-            name: senderName,
-            image: (asShop ? myShop.logo : req.user.avatarUrl) || '',
-            listingImage: listingDoc?.photos?.[0] || '',
-            listingTitle: listingDoc?.title || '',
-          },
-          relatedChat: chat._id,
-        });
-        deliverPush(note);
-      } catch {
-        /* notification is best-effort */
-      }
-    }
+    await notifyChatPartner(chat, req.user, text);
 
     const replyDoc = replyTo
       ? await Message.findById(replyTo)
@@ -698,8 +752,17 @@ async function confirmMeetup(req, res, next) {
       return res.status(404).json({ message: 'Chat not found' });
     }
 
+    if (req.body?.spotId) {
+      const spot = await pickableSpot(req.body.spotId);
+      if (!spot) return res.status(404).json({ message: 'That meetup spot is no longer available', code: 'SPOT_UNAVAILABLE' });
+      chat.meetupSpot = spot._id;
+      chat.meetupPlace = `${spot.name}, ${spot.area}`;
+    } else if (req.body?.place) {
+      chat.meetupPlace = String(req.body.place).slice(0, 200);
+    } else if (!chat.meetupPlace) {
+      chat.meetupPlace = 'Public place';
+    }
     chat.meetupConfirmed = true;
-    chat.meetupPlace = String(req.body.place || chat.meetupPlace || 'Public place');
     chat.meetupAt = new Date();
     await chat.save();
     await scheduleDeal(chat, chat.listing);
@@ -734,9 +797,58 @@ async function confirmMeetup(req, res, next) {
         meetupConfirmed: true,
         meetupPlace: chat.meetupPlace,
         meetupAt: chat.meetupAt,
+        meetupSpot: chat.meetupSpot ? String(chat.meetupSpot) : null,
         listing: chat.listing,
       },
     });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/** Active, unflagged spot or null. */
+function pickableSpot(spotId) {
+  if (!mongoose.isValidObjectId(spotId)) return null;
+  return MeetupSpot.findOne({ _id: spotId, status: 'active', flagged: false }).lean();
+}
+
+/** POST /chats/:id/meetup-spot { spotId } — shares a safe spot as a chat card; the other side can confirm it. */
+async function shareMeetupSpot(req, res, next) {
+  try {
+    if (rejectIfChatRestricted(req.user, res)) return;
+    const chat = await Chat.findOne({ _id: req.params.id, participants: req.user._id });
+    if (!chat) return res.status(404).json({ message: 'Chat not found' });
+    const blocked = messageBlockError(await blockStatus(req.user, otherParticipant(chat, req.user._id)));
+    if (blocked) return res.status(403).json(blocked);
+    const spot = await pickableSpot(req.body?.spotId);
+    if (!spot) return res.status(404).json({ message: 'That meetup spot is no longer available', code: 'SPOT_UNAVAILABLE' });
+
+    const [lng, lat] = spot.location.coordinates;
+    const text = `📍 Safe meetup spot: ${spot.name}, ${spot.area}`;
+    const message = await Message.create({
+      chat: chat._id,
+      sender: req.user._id,
+      text,
+      kind: 'spot',
+      spot: { id: String(spot._id), name: spot.name, area: spot.area, address: spot.address || '', lat, lng },
+    });
+    const now = new Date();
+    await Chat.updateOne(
+      { _id: chat._id },
+      {
+        $set: {
+          meetupSpot: spot._id,
+          lastMessage: text,
+          lastMessageAt: now,
+          lastMessageSender: req.user._id,
+          lastMessageKind: 'spot',
+          ...(chat.meetupConfirmed ? { meetupPlace: `${spot.name}, ${spot.area}` } : {}),
+        },
+      }
+    );
+    MeetupSpot.updateOne({ _id: spot._id }, { $inc: { timesShared: 1 } }).catch(() => {});
+    notifyChatPartner(chat, req.user, text);
+    res.json({ message: presentMessage(message, req.user._id), spot: presentSpot(spot) });
   } catch (error) {
     next(error);
   }
@@ -1213,8 +1325,27 @@ async function setDealOutcome(req, res, next) {
   }
 }
 
+/** Deal room step: { action: 'offer' | 'counter' | 'accept' | 'reject', amount }. */
+async function makeOffer(req, res, next) {
+  try {
+    if (rejectIfChatRestricted(req.user, res)) return;
+    const chat = await Chat.findOne({ _id: req.params.id, participants: req.user._id });
+    if (!chat) return res.status(404).json({ message: 'Chat not found' });
+    const blocked = messageBlockError(await blockStatus(req.user, otherParticipant(chat, req.user._id)));
+    if (blocked) return res.status(403).json(blocked);
+
+    const result = await applyOffer(chat, req.user, String(req.body?.action || ''), req.body?.amount);
+    if (!result.message) return res.status(result.status).json(result.body);
+    notifyChatPartner(chat, req.user, result.message.text);
+    res.json({ ...result.body, message: presentMessage(result.message, req.user._id) });
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   deliverPush,
+  makeOffer,
   presentMessage,
   setDealOutcome,
   getChats,
@@ -1225,6 +1356,7 @@ module.exports = {
   deleteMessage,
   setTyping,
   confirmMeetup,
+  shareMeetupSpot,
   createCall,
   reportCallFailure,
   getIncomingCall,

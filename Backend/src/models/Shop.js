@@ -160,6 +160,11 @@ const shopSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    showroomVisits: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     lastStockReminderAt: { type: Date, default: null },
     status: {
       type: String,

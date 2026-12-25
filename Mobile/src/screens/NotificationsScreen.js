@@ -4,6 +4,8 @@ import Icon from '../components/Icon';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import i18n from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { navigateToTab, ROUTES } from '../navigation/helpers';
 import { api } from '../services/api';
 import { resolveMediaUrl } from '../utils/listing';
@@ -12,56 +14,17 @@ import LazyList, { LazyScrollProvider, useLazyScroll } from '../components/LazyL
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 import { usePullRefresh, refreshControl } from '../hooks/usePullRefresh';
 
+// Each category's label, emptyTitle and empty text live under notificationsScreen.category.<id>.
 const CATEGORIES = [
-  {
-    id: 'messages',
-    emptyTitle: 'No messages yet',
-    label: 'Messages',
-    icon: 'chatbubble-ellipses',
-    tone: 'primary',
-    empty: 'Buyer and seller chats will show up here.',
-  },
-  {
-    id: 'calls',
-    emptyTitle: 'No calls yet',
-    label: 'Calls',
-    icon: 'call',
-    tone: 'success',
-    empty: 'Missed and recent voice calls will show up here.',
-  },
-  {
-    id: 'meetups',
-    emptyTitle: 'No meetups yet',
-    label: 'Meetups',
-    icon: 'location',
-    tone: 'info',
-    empty: 'Confirmed meetups with buyers and sellers appear here.',
-  },
-  {
-    id: 'listings',
-    emptyTitle: 'No listing updates',
-    label: 'Listings',
-    icon: 'pricetag',
-    tone: 'warning',
-    empty: 'Updates about your items and saved listings appear here.',
-  },
-  {
-    id: 'offers',
-    emptyTitle: 'No offers right now',
-    label: 'Offers',
-    icon: 'megaphone',
-    tone: 'favorite',
-    empty: 'Announcements and offers from KinBech appear here.',
-  },
-  {
-    id: 'account',
-    emptyTitle: 'No account alerts',
-    label: 'Account',
-    icon: 'shield-checkmark',
-    tone: 'account',
-    empty: 'Security and account alerts appear here.',
-  },
+  { id: 'messages', icon: 'chatbubble-ellipses', tone: 'primary' },
+  { id: 'calls', icon: 'call', tone: 'success' },
+  { id: 'meetups', icon: 'location', tone: 'info' },
+  { id: 'listings', icon: 'pricetag', tone: 'warning' },
+  { id: 'offers', icon: 'megaphone', tone: 'favorite' },
+  { id: 'account', icon: 'shield-checkmark', tone: 'account' },
 ];
+
+const categoryText = (id, field) => i18n.t(`notificationsScreen.category.${id}.${field}`);
 
 const CATEGORY_BY_ID = Object.fromEntries(CATEGORIES.map((cat) => [cat.id, cat]));
 const ACCOUNT_TINT = '#7C3AED';
@@ -87,23 +50,24 @@ function formatNoticeTime(dateValue) {
   const date = new Date(dateValue);
   if (Number.isNaN(date.getTime())) return '';
   const diff = Date.now() - date.getTime();
-  if (diff < 60 * 1000) return 'Just now';
-  if (diff < 60 * 60 * 1000) return `${Math.floor(diff / 60000)}m ago`;
+  if (diff < 60 * 1000) return i18n.t('notificationsScreen.justNow');
+  if (diff < 60 * 60 * 1000) return i18n.t('productCard.ago.minutes', { count: Math.floor(diff / 60000) });
   const dayDiff = dayDiffOf(dateValue);
   if (dayDiff === 0) {
     return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }).replace(/^0/, '');
   }
-  if (dayDiff === 1) return 'Yesterday';
+  if (dayDiff === 1) return i18n.t('notificationsScreen.yesterday');
   if (dayDiff < 7) return date.toLocaleDateString([], { weekday: 'short' });
   return date.toLocaleDateString([], { day: 'numeric', month: 'short' });
 }
 
+/** Translation key of the day heading a notification sits under. */
 function dayGroup(dateValue) {
   const dayDiff = dayDiffOf(dateValue);
-  if (dayDiff === 0) return 'Today';
-  if (dayDiff === 1) return 'Yesterday';
-  if (dayDiff < 7) return 'This week';
-  return 'Earlier';
+  if (dayDiff === 0) return 'notificationsScreen.today';
+  if (dayDiff === 1) return 'notificationsScreen.yesterday';
+  if (dayDiff < 7) return 'notificationsScreen.thisWeek';
+  return 'notificationsScreen.earlier';
 }
 
 function categoryOf(item) {
@@ -150,9 +114,9 @@ function buildEntries(list) {
 
 function entryTitle(entry) {
   const { lead, category } = entry;
-  if (category === 'messages') return entry.name || lead.title || 'New message';
-  if (category === 'calls') return entry.name || 'Voice call';
-  return lead.title || 'Update';
+  if (category === 'messages') return entry.name || lead.title || i18n.t('notificationsScreen.newMessage');
+  if (category === 'calls') return entry.name || i18n.t('notificationsScreen.voiceCall');
+  return lead.title || i18n.t('notificationsScreen.update');
 }
 
 function entryBody(entry) {
@@ -165,15 +129,18 @@ function entryBody(entry) {
 
 function entryMeta(entry) {
   const count = entry.items.length;
-  if (entry.category === 'messages') return count > 1 ? `${count} messages` : 'Message';
-  if (entry.category === 'calls') {
-    if (entry.missed) return `${entry.missed} missed`;
-    return count > 1 ? `${count} calls` : 'Call';
+  if (entry.category === 'messages') {
+    return count > 1 ? i18n.t('notificationsScreen.messageCount', { count }) : i18n.t('notificationsScreen.message');
   }
-  return CATEGORY_BY_ID[entry.category]?.label || 'Update';
+  if (entry.category === 'calls') {
+    if (entry.missed) return i18n.t('notificationsScreen.missedCount', { count: entry.missed });
+    return count > 1 ? i18n.t('notificationsScreen.callCount', { count }) : i18n.t('notificationsScreen.call');
+  }
+  return CATEGORY_BY_ID[entry.category] ? categoryText(entry.category, 'label') : i18n.t('notificationsScreen.update');
 }
 
 export default function NotificationsScreen({ navigation }) {
+  const { t } = useTranslation();
   const lazyScroll = useLazyScroll();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -293,7 +260,7 @@ export default function NotificationsScreen({ navigation }) {
     markEntryRead(entry);
     navigation.navigate(ROUTES.CALL, {
       chatId: entry.chatId,
-      name: entry.name || 'KinBech user',
+      name: entry.name || t('notificationsScreen.kinbechUser'),
       image: entry.items.find((n) => n.params?.image)?.params?.image || '',
     });
   };
@@ -368,10 +335,14 @@ export default function NotificationsScreen({ navigation }) {
           ) : null}
         </View>
         <Text style={[styles.tileLabel, active && { color: tint }]} numberOfLines={1}>
-          {cat.label}
+          {categoryText(cat.id, 'label')}
         </Text>
         <Text style={styles.tileSub} numberOfLines={1}>
-          {stat.unread > 0 ? `${stat.unread} new` : stat.total > 0 ? `${stat.total} total` : 'None'}
+          {stat.unread > 0
+            ? t('notificationsScreen.newCount', { count: stat.unread })
+            : stat.total > 0
+              ? t('notificationsScreen.totalCount', { count: stat.total })
+              : t('notificationsScreen.none')}
         </Text>
       </Pressable>
     );
@@ -492,9 +463,9 @@ export default function NotificationsScreen({ navigation }) {
         <EmptyState
           compact
           icon="cloud-offline-outline"
-          title="Couldn't load notifications"
-          body="Check your internet connection and try again."
-          buttonLabel="Retry"
+          title={t('notificationsScreen.loadFailedTitle')}
+          body={t('notificationsScreen.loadFailedBody')}
+          buttonLabel={t('notificationsScreen.retry')}
           onButtonPress={retryLoad}
         />
       );
@@ -504,11 +475,15 @@ export default function NotificationsScreen({ navigation }) {
         <EmptyState
           compact
           icon={activeCat ? `${activeCat.icon}-outline` : 'notifications-off-outline'}
-          title={unreadOnly ? 'All caught up' : activeCat ? activeCat.emptyTitle : 'No notifications yet'}
+          title={
+            unreadOnly
+              ? t('notificationsScreen.caughtUpTitle')
+              : activeCat ? categoryText(activeCat.id, 'emptyTitle') : t('notificationsScreen.emptyTitle')
+          }
           body={
             unreadOnly
-              ? 'You have no unread notifications here.'
-              : activeCat?.empty || 'Messages, calls, meetups and updates show up here.'
+              ? t('notificationsScreen.caughtUpBody')
+              : activeCat ? categoryText(activeCat.id, 'empty') : t('notificationsScreen.emptyBody')
           }
         />
       );
@@ -528,7 +503,7 @@ export default function NotificationsScreen({ navigation }) {
         minRows={20}
         renderItem={(row) => (
           <View key={row.key}>
-            {row.label ? <Text style={styles.groupLabel}>{row.label}</Text> : null}
+            {row.label ? <Text style={styles.groupLabel}>{t(row.label)}</Text> : null}
             {renderEntry(row.entry)}
           </View>
         )}
@@ -551,9 +526,11 @@ export default function NotificationsScreen({ navigation }) {
           <Icon name="chevron-back" size={24} color={colors.onGradient} />
         </Pressable>
         <View style={styles.headerText}>
-          <Text style={styles.headerTitle}>Notifications</Text>
+          <Text style={styles.headerTitle}>{t('notificationsScreen.title')}</Text>
           <Text style={styles.headerSub}>
-            {unreadCount > 0 ? `${unreadCount} unread · ${totalCount} total` : 'You are all caught up'}
+            {unreadCount > 0
+              ? `${t('notificationsScreen.unreadCount', { count: unreadCount })} · ${t('notificationsScreen.totalCount', { count: totalCount })}`
+              : t('notificationsScreen.allCaughtUp')}
           </Text>
         </View>
         <Pressable
@@ -597,11 +574,11 @@ export default function NotificationsScreen({ navigation }) {
           <View style={styles.toolbarTitleWrap}>
             {activeCat ? (
               <Pressable onPress={() => selectCategory(category)} style={styles.scopeChip} hitSlop={6}>
-                <Text style={styles.scopeChipText}>{activeCat.label}</Text>
-                <Icon name="close" size={14} color={colors.primary} />
+                <Text style={styles.scopeChipText}>{categoryText(activeCat.id, 'label')}</Text>
+                <Icon name="close" size={14} color={colors.icon} />
               </Pressable>
             ) : (
-              <Text style={styles.toolbarTitle}>All notifications</Text>
+              <Text style={styles.toolbarTitle}>{t('notificationsScreen.allNotifications')}</Text>
             )}
           </View>
           <Pressable
@@ -610,14 +587,14 @@ export default function NotificationsScreen({ navigation }) {
           >
             <View style={[styles.toggleDot, unreadOnly && styles.toggleDotActive]} />
             <Text style={[styles.toggleText, unreadOnly && styles.toggleTextActive]}>
-              Unread{scopeUnread ? ` · ${scopeUnread}` : ''}
+              {t('notificationsScreen.unread')}{scopeUnread ? ` · ${scopeUnread}` : ''}
             </Text>
           </Pressable>
         </View>
 
         <View style={styles.list}>{renderList()}</View>
         {entries.length > 0 ? (
-          <Text style={styles.footerHint}>Long-press a notification for more options</Text>
+          <Text style={styles.footerHint}>{t('notificationsScreen.longPressHint')}</Text>
         ) : null}
       </ScrollView>
       </LazyScrollProvider>
@@ -637,7 +614,7 @@ export default function NotificationsScreen({ navigation }) {
                 <SheetOption
                   styles={styles}
                   icon="open-outline"
-                  label="Open"
+                  label={t('notificationsScreen.open')}
                   color={colors.text}
                   onPress={() => {
                     setSheet(null);
@@ -648,7 +625,7 @@ export default function NotificationsScreen({ navigation }) {
                   <SheetOption
                     styles={styles}
                     icon="call-outline"
-                    label="Call back"
+                    label={t('notificationsScreen.callBack')}
                     color={colors.success}
                     onPress={() => {
                       setSheet(null);
@@ -660,7 +637,7 @@ export default function NotificationsScreen({ navigation }) {
                   <SheetOption
                     styles={styles}
                     icon="checkmark-done-outline"
-                    label="Mark as read"
+                    label={t('notificationsScreen.markRead')}
                     color={colors.text}
                     onPress={() => {
                       setSheet(null);
@@ -671,21 +648,27 @@ export default function NotificationsScreen({ navigation }) {
                 <SheetOption
                   styles={styles}
                   icon="trash-outline"
-                  label={sheetEntry.items.length > 1 ? `Delete ${sheetEntry.items.length} notifications` : 'Delete'}
+                  label={
+                    sheetEntry.items.length > 1
+                      ? t('notificationsScreen.deleteCount', { count: sheetEntry.items.length })
+                      : t('notificationsScreen.delete')
+                  }
                   color={colors.danger}
                   onPress={() => removeEntry(sheetEntry)}
                 />
               </>
             ) : (
               <>
-                <Text style={styles.sheetTitle}>{activeCat ? activeCat.label : 'All notifications'}</Text>
+                <Text style={styles.sheetTitle}>
+                  {activeCat ? categoryText(activeCat.id, 'label') : t('notificationsScreen.allNotifications')}
+                </Text>
                 <Text style={styles.sheetSub}>
-                  {scopeUnread ? `${scopeUnread} unread` : 'Nothing unread'}
+                  {scopeUnread ? t('notificationsScreen.unreadCount', { count: scopeUnread }) : t('notificationsScreen.nothingUnread')}
                 </Text>
                 <SheetOption
                   styles={styles}
                   icon="checkmark-done-outline"
-                  label="Mark all as read"
+                  label={t('notificationsScreen.markAllRead')}
                   color={scopeUnread ? colors.text : colors.textMuted}
                   disabled={!scopeUnread}
                   onPress={markScopeRead}
@@ -693,7 +676,7 @@ export default function NotificationsScreen({ navigation }) {
                 <SheetOption
                   styles={styles}
                   icon="trash-outline"
-                  label="Clear read notifications"
+                  label={t('notificationsScreen.clearRead')}
                   color={colors.danger}
                   onPress={clearRead}
                 />

@@ -603,7 +603,9 @@ export default function Subscriptions() {
       body: (
         <p className="page-hint">
           Check your {row.methodLabel} statement for <strong>{row.reference}</strong> and {npr(row.price)} first.
-          The plan starts now for {row.durationDays} days{row.user?.currentPlan?.planId === row.planId ? ', added on top of the current plan' : ''}.
+          {row.kind === 'boost'
+            ? `The boost starts now for ${row.boost?.hours || 24} hours${row.boost?.refreshHours ? `, moving back to the top every ${row.boost.refreshHours} hours` : ''}.`
+            : `The plan starts now for ${row.durationDays} days${row.user?.currentPlan?.planId === row.planId ? ', added on top of the current plan' : ''}.`}
         </p>
       ),
       onConfirm: async () => {

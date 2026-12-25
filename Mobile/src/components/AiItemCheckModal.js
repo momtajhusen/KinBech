@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { FadeIn, withSpring, withTiming } from 'react-native-reanimated';
+import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
 import { PressableScale, Reanimated } from './Motion';
 import { callHaptic } from '../services/callHaptics';
@@ -20,14 +21,15 @@ function cardIn() {
 }
 
 const REASONS = {
-  blurry: { icon: 'aperture-outline', text: 'The photo looks blurry.' },
-  too_dark: { icon: 'moon-outline', text: 'The photo is too dark to see clearly.' },
-  unclear: { icon: 'help-circle-outline', text: 'It is hard to tell which item is for sale.' },
-  blank: { icon: 'square-outline', text: 'The photo looks empty.' },
+  blurry: { icon: 'aperture-outline', textKey: 'aiItemCheck.reasonBlurry' },
+  too_dark: { icon: 'moon-outline', textKey: 'aiItemCheck.reasonTooDark' },
+  unclear: { icon: 'help-circle-outline', textKey: 'aiItemCheck.reasonUnclear' },
+  blank: { icon: 'square-outline', textKey: 'aiItemCheck.reasonBlank' },
 };
-const LOW_CONFIDENCE = { icon: 'help-circle-outline', text: 'This could be a few different things.' };
+const LOW_CONFIDENCE = { icon: 'help-circle-outline', textKey: 'aiItemCheck.reasonLowConfidence' };
 
 function CheckContent({ photo, suggestion, onChoose }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { height } = useWindowDimensions();
@@ -56,18 +58,18 @@ function CheckContent({ photo, suggestion, onChoose }) {
           )}
           <View style={styles.flex}>
             <View style={styles.titleRow}>
-              <Text style={styles.title}>Is this right?</Text>
+              <Text style={styles.title}>{t('aiItemCheck.title')}</Text>
               {confidence != null ? (
                 <View style={styles.confidence}>
                   <Icon name="sparkles" size={11} color={colors.warning} />
-                  <Text style={styles.confidenceText}>{confidence}% sure</Text>
+                  <Text style={styles.confidenceText}>{t('aiItemCheck.percentSure', { percent: confidence })}</Text>
                 </View>
               ) : null}
             </View>
             <View style={styles.reasonRow}>
               <Icon name={reason.icon} size={13} color={colors.textMuted} />
               <Text style={styles.reason} numberOfLines={2}>
-                {suggestion.photoIssueNote || reason.text}
+                {suggestion.photoIssueNote || t(reason.textKey)}
               </Text>
             </View>
           </View>
@@ -79,7 +81,7 @@ function CheckContent({ photo, suggestion, onChoose }) {
         <ScrollView style={styles.scroll} contentContainerStyle={styles.body} bounces={false}>
           {guess ? (
             <>
-              <Text style={styles.label}>AI thinks this is</Text>
+              <Text style={styles.label}>{t('aiItemCheck.aiThinks')}</Text>
               <PressableScale scaleTo={0.98} contentStyle={[styles.option, styles.optionMain]} onPress={() => onChoose('main')}>
                 <View style={[styles.optionIcon, styles.optionIconMain]}>
                   <Icon name="sparkles" size={15} color={colors.onPrimary} />
@@ -87,24 +89,28 @@ function CheckContent({ photo, suggestion, onChoose }) {
                 <View style={styles.flex}>
                   <Text style={styles.optionTitle} numberOfLines={2}>{guess.title}</Text>
                   <Text style={styles.optionSub} numberOfLines={1}>
-                    {[guess.category, guess.condition, price > 0 ? formatNpr(price) : null].filter(Boolean).join(' · ')}
+                    {[
+                      guess.category,
+                      guess.condition ? t(`postListing.conditions.${guess.condition}`, { defaultValue: guess.condition }) : null,
+                      price > 0 ? formatNpr(price) : null,
+                    ].filter(Boolean).join(' · ')}
                   </Text>
                 </View>
-                <Icon name="checkmark-circle" size={20} color={colors.primary} />
+                <Icon name="checkmark-circle" size={20} color={colors.icon} />
               </PressableScale>
             </>
           ) : (
-            <Text style={styles.empty}>AI could not tell what this item is.</Text>
+            <Text style={styles.empty}>{t('aiItemCheck.couldNotTell')}</Text>
           )}
 
           {alternatives.length ? (
             <>
-              <Text style={[styles.label, styles.labelGap]}>{guess ? 'Or is it one of these?' : 'Is it one of these?'}</Text>
+              <Text style={[styles.label, styles.labelGap]}>{guess ? t('aiItemCheck.orOneOfThese') : t('aiItemCheck.oneOfThese')}</Text>
               <View style={styles.list}>
                 {alternatives.map((alt) => (
                   <PressableScale key={alt.title} scaleTo={0.98} contentStyle={styles.option} onPress={() => onChoose(alt)}>
                     <View style={styles.optionIcon}>
-                      <Icon name="pricetag-outline" size={14} color={colors.primary} />
+                      <Icon name="pricetag-outline" size={14} color={colors.icon} />
                     </View>
                     <View style={styles.flex}>
                       <Text style={styles.optionTitle} numberOfLines={1}>{alt.title}</Text>
@@ -118,19 +124,19 @@ function CheckContent({ photo, suggestion, onChoose }) {
           ) : null}
 
           <Pressable style={styles.retake} onPress={() => onChoose('retake')} hitSlop={6}>
-            <Icon name="camera-outline" size={15} color={colors.primary} />
-            <Text style={styles.retakeText}>Take a clearer photo</Text>
+            <Icon name="camera-outline" size={15} color={colors.icon} />
+            <Text style={styles.retakeText}>{t('aiItemCheck.retake')}</Text>
           </Pressable>
         </ScrollView>
 
         <View style={styles.actions}>
           <PressableScale style={styles.actionFlex} contentStyle={styles.secondary} onPress={unsure}>
-            <Text style={styles.secondaryText}>{"I'm not sure"}</Text>
+            <Text style={styles.secondaryText}>{t('aiItemCheck.notSure')}</Text>
           </PressableScale>
           {guess ? (
             <PressableScale style={styles.actionWide} contentStyle={styles.primary} onPress={() => onChoose('main')}>
               <Icon name="checkmark" size={17} color={colors.onPrimary} />
-              <Text style={styles.primaryText}>Yes, fill it</Text>
+              <Text style={styles.primaryText}>{t('aiItemCheck.yesFill')}</Text>
             </PressableScale>
           ) : null}
         </View>

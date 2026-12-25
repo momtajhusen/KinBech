@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState, useRef } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import Icon from '../components/Icon';
 import EmptyState from '../components/EmptyState';
 import CallMinutesPill from '../components/CallMinutesPill';
@@ -16,7 +17,7 @@ import { useDisplayCurrency } from '../utils/currency';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 import { usePullRefresh, refreshControl } from '../hooks/usePullRefresh';
 
-function formatChatTime(dateValue) {
+function formatChatTime(dateValue, t) {
   if (!dateValue) return '';
   const date = new Date(dateValue);
   if (Number.isNaN(date.getTime())) return '';
@@ -38,21 +39,33 @@ function formatChatTime(dateValue) {
     date.getMonth() === yesterday.getMonth() &&
     date.getDate() === yesterday.getDate();
 
-  if (isYesterday) return 'Yesterday';
+  if (isYesterday) return t('chatList.yesterday');
 
   return date.toLocaleDateString([], { day: 'numeric', month: 'short' });
 }
 
-function previewMeta(chat, colors) {
+const OFFER_PREVIEW = {
+  offer: ['dealRoom.msg.youOffered', 'dealRoom.msg.theyOffered'],
+  counter: ['dealRoom.msg.youCountered', 'dealRoom.msg.theyCountered'],
+  accept: ['dealRoom.msg.youAccepted', 'dealRoom.msg.theyAccepted'],
+  reject: ['dealRoom.msg.youDeclined', 'dealRoom.msg.theyDeclined'],
+};
+
+function previewMeta(chat, colors, t) {
   const kind = chat.lastMessageKind || 'text';
   const text = String(chat.lastMessage || '').trim();
-  if (!text) return { icon: null, color: null, text: 'No messages yet' };
+  if (!text) return { icon: null, color: null, text: t('chatList.noMessagesYet') };
   if (kind === 'call') {
     const status = chat.lastCallStatus;
     const missed = status === 'missed' || (status === 'cancelled' && !chat.lastMessageMine) || !status;
-    return { icon: 'call', color: missed ? colors.error : colors.textMuted, text: text || 'Voice call' };
+    return { icon: 'call', color: missed ? colors.error : colors.textMuted, text: text || t('chatList.voiceCall') };
   }
-  if (kind === 'voice') return { icon: 'mic-outline', color: null, text: 'Voice message' };
+  if (kind === 'voice') return { icon: 'mic-outline', color: null, text: t('chatList.voiceMessage') };
+  if (kind === 'offer' && chat.lastOffer?.action) {
+    const keys = OFFER_PREVIEW[chat.lastOffer.action] || OFFER_PREVIEW.offer;
+    const price = formatPrice(chat.lastOffer.amount);
+    return { icon: 'pricetag-outline', color: null, text: t(keys[chat.lastMessageMine ? 0 : 1], { price }) };
+  }
   if (chat.lastMessageMine) return { icon: 'checkmark-done', color: null, text };
   return { icon: null, color: null, text };
 }
@@ -86,30 +99,30 @@ function chatKey(chat) {
 }
 
 const FILTERS = [
-  { id: 'all', label: 'All', test: () => true },
-  { id: 'unread', label: 'Unread', test: (chat) => chat.unreadCount > 0 },
-  { id: 'reply', label: 'Needs reply', test: needsReplyFrom },
-  { id: 'buying', label: 'Buying', test: (chat) => chat.myRole === 'buyer', optional: true },
-  { id: 'selling', label: 'Selling', test: (chat) => chat.myRole === 'seller', optional: true },
-  { id: 'shops', label: 'Shops', test: (chat) => Boolean(chat.otherUser?.shop), optional: true },
-  { id: 'blocked', label: 'Blocked', test: (chat) => Boolean(blockLabel(chat)), optional: true },
+  { id: 'all', label: 'chatList.filters.all', test: () => true },
+  { id: 'unread', label: 'chatList.filters.unread', test: (chat) => chat.unreadCount > 0 },
+  { id: 'reply', label: 'chatList.filters.reply', test: needsReplyFrom },
+  { id: 'buying', label: 'chatList.filters.buying', test: (chat) => chat.myRole === 'buyer', optional: true },
+  { id: 'selling', label: 'chatList.filters.selling', test: (chat) => chat.myRole === 'seller', optional: true },
+  { id: 'shops', label: 'chatList.filters.shops', test: (chat) => Boolean(chat.otherUser?.shop), optional: true },
+  { id: 'blocked', label: 'chatList.filters.blocked', test: (chat) => Boolean(blockLabel(chat)), optional: true },
 ];
 
 function blockLabel(chat) {
   const block = chat.block;
-  if (block?.messages && block?.calls) return 'Blocked';
-  if (block?.messages) return 'Messages blocked';
-  if (block?.calls) return 'Calls blocked';
+  if (block?.messages && block?.calls) return 'chatList.block.all';
+  if (block?.messages) return 'chatList.block.messages';
+  if (block?.calls) return 'chatList.block.calls';
   return '';
 }
 
 const EMPTY_FILTER_TEXT = {
-  unread: 'You have read every message.',
-  reply: 'You are all caught up. Nobody is waiting on you.',
-  buying: 'Chats about items you want to buy show up here.',
-  selling: 'Chats from buyers on your listings show up here.',
-  shops: 'Chats with shops show up here.',
-  blocked: 'People you block show up here.',
+  unread: 'chatList.emptyFilter.unread',
+  reply: 'chatList.emptyFilter.reply',
+  buying: 'chatList.emptyFilter.buying',
+  selling: 'chatList.emptyFilter.selling',
+  shops: 'chatList.emptyFilter.shops',
+  blocked: 'chatList.emptyFilter.blocked',
 };
 
 function ChatAvatar({ uri, name, thumb, styles }) {
@@ -129,14 +142,15 @@ function ChatAvatar({ uri, name, thumb, styles }) {
 }
 
 function ChatRow({ chat, index, animate = true, styles, colors, onPress }) {
+  const { t } = useTranslation();
   const peerShop = chat.otherUser?.shop;
-  const name = peerShop?.name || chat.otherUser?.name || 'Seller';
+  const name = peerShop?.name || chat.otherUser?.name || t('chatList.defaultName');
   const listingTitle = chat.listing?.title;
   const listingPrice = chat.listing?.price != null ? formatPrice(chat.listing.price) : '';
   const avatarUri = resolveMediaUrl(peerShop?.logo || chat.otherUser?.avatarUrl || '');
   const listingThumb = resolveMediaUrl(chat.listing?.photos?.[0] || '');
-  const timeLabel = formatChatTime(chat.lastMessageAt);
-  const preview = previewMeta(chat, colors);
+  const timeLabel = formatChatTime(chat.lastMessageAt, t);
+  const preview = previewMeta(chat, colors, t);
   const unread = Number(chat.unreadCount) || 0;
   const needsReply = needsReplyFrom(chat);
   const blocked = blockLabel(chat);
@@ -180,20 +194,20 @@ function ChatRow({ chat, index, animate = true, styles, colors, onPress }) {
           <View style={styles.previewWrap}>
             {preview.icon ? <Icon name={preview.icon} size={15} color={iconColor} /> : null}
             <Text style={[styles.preview, unread > 0 && styles.previewUnread]} numberOfLines={1}>
-              {mineText ? `You: ${preview.text}` : preview.text}
+              {mineText ? t('chatList.youPrefix', { text: preview.text }) : preview.text}
             </Text>
           </View>
           {blocked ? (
             <View style={styles.blockedTag}>
               <Icon name="ban" size={11} color={colors.error} />
-              <Text style={styles.blockedTagText}>{blocked}</Text>
+              <Text style={styles.blockedTagText}>{t(blocked)}</Text>
             </View>
           ) : unread > 0 ? (
             <View style={styles.badge}>
               <Text style={styles.badgeText}>{unread > 99 ? '99+' : unread}</Text>
             </View>
           ) : needsReply ? (
-            <Text style={styles.replyHint}>Reply</Text>
+            <Text style={styles.replyHint}>{t('chatList.reply')}</Text>
           ) : null}
         </View>
       </View>
@@ -217,6 +231,7 @@ function FilterChip({ label, count, active, onPress, styles }) {
 }
 
 export default function ChatListScreen({ navigation }) {
+  const { t } = useTranslation();
   const lazyScroll = useLazyScroll();
   useDisplayCurrency();
   const { colors } = useTheme();
@@ -279,13 +294,13 @@ export default function ChatListScreen({ navigation }) {
       <ThemeStatusBar />
       <View style={styles.header}>
         <View style={styles.headerText}>
-          <Text style={styles.title}>Chats</Text>
+          <Text style={styles.title}>{t('chatList.title')}</Text>
           <Text style={styles.subtitle} numberOfLines={1}>
             {people.length === 0
-              ? 'Message sellers about items you like'
+              ? t('chatList.subtitleEmpty')
               : unreadTotal > 0
-                ? `${unreadTotal} unread message${unreadTotal === 1 ? '' : 's'}`
-                : `${people.length} conversation${people.length === 1 ? '' : 's'}`}
+                ? t('chatList.unreadCount', { count: unreadTotal })
+                : t('chatList.conversationCount', { count: people.length })}
           </Text>
         </View>
         <CallMinutesPill allowance={callAllowance} />
@@ -301,7 +316,7 @@ export default function ChatListScreen({ navigation }) {
             {filters.map((filter) => (
               <FilterChip
                 key={filter.id}
-                label={filter.label}
+                label={t(filter.label)}
                 count={filter.count}
                 active={filter.id === activeFilter.id}
                 onPress={() => setFilterId(filter.id)}
@@ -330,18 +345,18 @@ export default function ChatListScreen({ navigation }) {
           <EmptyState
             compact
             icon="chatbubbles-outline"
-            title="No conversations yet"
-            body="Open an item and message the seller. Your chats will show up here."
+            title={t('chatList.empty.title')}
+            body={t('chatList.empty.body')}
           />
         ) : visible.length === 0 ? (
           <View style={styles.filterEmpty}>
             <View style={styles.filterEmptyIcon}>
-              <Icon name="checkmark-done" size={22} color={colors.primary} />
+              <Icon name="checkmark-done" size={22} color={colors.icon} />
             </View>
-            <Text style={styles.filterEmptyTitle}>Nothing here</Text>
-            <Text style={styles.filterEmptyBody}>{EMPTY_FILTER_TEXT[activeFilter.id]}</Text>
+            <Text style={styles.filterEmptyTitle}>{t('chatList.nothingHere')}</Text>
+            <Text style={styles.filterEmptyBody}>{EMPTY_FILTER_TEXT[activeFilter.id] ? t(EMPTY_FILTER_TEXT[activeFilter.id]) : ''}</Text>
             <Pressable hitSlop={8} onPress={() => setFilterId('all')}>
-              <Text style={styles.filterEmptyLink}>Show all chats</Text>
+              <Text style={styles.filterEmptyLink}>{t('chatList.showAll')}</Text>
             </Pressable>
           </View>
         ) : (

@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTranslation } from 'react-i18next';
 import Icon from '../components/Icon';
 import { INFO_COPY, ROUTES } from '../navigation/helpers';
 import { useRequireLogin } from '../components/LoginPrompt';
@@ -33,54 +34,54 @@ const CATEGORIES = [
   {
     key: 'account',
     icon: 'person-outline',
-    title: 'Account',
-    subtitle: 'Login, profile, seller type, deletion',
+    titleKey: 'help.topic.account.title',
+    subtitleKey: 'help.topic.account.subtitle',
     bg: 'photoPlusBackground',
     iconBg: 'gradientStart',
   },
   {
     key: 'selling',
     icon: 'pricetag-outline',
-    title: 'Selling',
-    subtitle: 'Posting, review, edits, featured',
+    titleKey: 'help.topic.selling.title',
+    subtitleKey: 'help.topic.selling.subtitle',
     bg: 'supportPaymentsBg',
     iconBg: 'supportPaymentsIcon',
   },
   {
     key: 'buying',
     icon: 'wallet-outline',
-    title: 'Buying & payments',
-    subtitle: 'Chat, meetup, paying the seller',
+    titleKey: 'help.topic.buying.title',
+    subtitleKey: 'help.topic.buying.subtitle',
     bg: 'supportSafetyBg',
     iconBg: 'supportSafetyIcon',
   },
   {
     key: 'safety',
     icon: 'shield-checkmark-outline',
-    title: 'Safety & reports',
-    subtitle: 'Stay safe, report or block',
+    titleKey: 'help.topic.safety.title',
+    subtitleKey: 'help.topic.safety.subtitle',
     bg: 'supportReportBg',
     iconBg: 'supportReportIcon',
   },
 ];
 
 const FAQS = [
-  { key: 'login', topic: 'account', question: 'How do I sign up or log in?', answer: 'Tap Continue with Google and pick your Google account. New users then add their name and choose how they want to sell.' },
-  { key: 'free', topic: 'buying', question: 'Is KinBech free to use?', answer: 'Yes. Posting, browsing, chatting and calling are free, and KinBech takes no commission on your sales.' },
-  { key: 'post', topic: 'selling', question: 'How do I post an item?', answer: 'Tap Sell in the bottom bar, add clear photos and fill in the details, then post. AI fill can read your photo and suggest the title, category and price for you to check.' },
-  { key: 'pay', topic: 'buying', question: 'How do I pay for an item?', answer: 'KinBech does not take payments. You pay the seller directly when you meet: cash, eSewa, Khalti, IME Pay or bank transfer. Never pay before you have seen the item.' },
-  { key: 'contact', topic: 'buying', question: 'How do I contact a seller?', answer: 'Open the item and tap Chat. You can also call from inside the chat. Your phone number stays hidden unless you turn on "Show phone number" in Settings → Privacy & Security.' },
-  { key: 'safe', topic: 'safety', question: 'How do I stay safe while buying or selling?', answer: 'Meet in a busy public place, bring a friend for costly items, inspect the item before paying, and keep the conversation in KinBech chat. Never share an OTP or bank PIN with anyone.' },
-  { key: 'delivery', topic: 'buying', question: 'Does KinBech deliver items?', answer: 'No. KinBech is for local deals: chat with the seller, agree on a place and time, and meet in person.' },
-  { key: 'review', topic: 'selling', question: 'Why is my listing "In review"?', answer: 'Some items are checked by our team before they go live, for example certain categories or words. Profile → My Listings shows the reason, and you get a notification when it is approved.' },
-  { key: 'edit', topic: 'selling', question: 'How do I edit, mark sold or delete a listing?', answer: 'Go to Profile → My Listings and open the options on the item. You can edit it, mark it as sold, or delete it.' },
-  { key: 'featured', topic: 'selling', question: 'How do I get my listing Featured?', answer: 'Invite friends from Profile → Invite. Each friend who joins gives you one free boost. Open My Listings and tap Boost on a live listing (or tap it right after posting). It is marked Featured and shown higher to nearby buyers for 24 hours.' },
-  { key: 'afterDeal', topic: 'buying', question: 'What should I do after a deal?', answer: 'Mark the deal as done in the chat and leave a review. Honest reviews help other buyers and build the seller\'s trust level.' },
-  { key: 'report', topic: 'safety', question: 'How do I report or block someone?', answer: 'In a chat, tap the ⋮ menu. On a seller or shop page, tap the ••• button. Choose Report or Block. You can track your reports and unblock people in Settings → Privacy & Security.' },
-  { key: 'profile', topic: 'account', question: 'How do I change my name, photo or area?', answer: 'Go to Profile → Edit Profile (store owners see Edit Store Profile). Saved meetup places are under Settings → Saved Addresses.' },
-  { key: 'sellerType', topic: 'account', question: 'Can I sell as a shop and as an individual?', answer: 'You sell as one at a time. In Settings → Seller Preference choose Individual or Shop; you can switch once every 30 days. A shop gets its own store page, QR code and sales stats. Listings of the other mode are paused, not deleted.' },
-  { key: 'verified', topic: 'selling', question: 'How does my shop get a verified badge?', answer: 'Open Settings → Business Verification, add your PAN/VAT number and upload business documents. The badge appears after our team reviews them.' },
-  { key: 'delete', topic: 'account', question: 'How do I delete my account?', answer: 'Go to Settings → Privacy & Security. You can download a copy of your data there first, then delete your account.' },
+  { key: 'login', topic: 'account' },
+  { key: 'free', topic: 'buying' },
+  { key: 'post', topic: 'selling' },
+  { key: 'pay', topic: 'buying' },
+  { key: 'contact', topic: 'buying' },
+  { key: 'safe', topic: 'safety' },
+  { key: 'delivery', topic: 'buying' },
+  { key: 'review', topic: 'selling' },
+  { key: 'edit', topic: 'selling' },
+  { key: 'featured', topic: 'selling' },
+  { key: 'afterDeal', topic: 'buying' },
+  { key: 'report', topic: 'safety' },
+  { key: 'profile', topic: 'account' },
+  { key: 'sellerType', topic: 'account' },
+  { key: 'verified', topic: 'selling' },
+  { key: 'delete', topic: 'account' },
 ];
 
 const FAQ_PREVIEW = 6;
@@ -89,12 +90,13 @@ const POPULAR_ARTICLES = [
   {
     key: 'article1',
     icon: 'book-outline',
-    title: 'Tips for Safe Buying & Selling',
-    subtitle: 'Learn how to have a safe experience',
+    titleKey: 'help.article.safeTips.title',
+    subtitleKey: 'help.article.safeTips.subtitle',
   },
 ];
 
 export default function HelpSupportScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const requireLogin = useRequireLogin();
   const styles = useThemedStyles(createStyles);
@@ -106,7 +108,7 @@ export default function HelpSupportScreen({ navigation }) {
   const scrollRef = useRef(null);
   const faqTopRef = useRef(0);
   const matchesQuery = useVoiceSearchBox({
-    label: 'Help topics and questions about using KinBech',
+    label: t('help.voiceLabel'),
     value: search,
     onChange: setSearch,
   });
@@ -129,7 +131,11 @@ export default function HelpSupportScreen({ navigation }) {
   };
 
   const query = search.trim().toLowerCase();
-  const matchingFaqs = FAQS.filter((faq) => {
+  const matchingFaqs = FAQS.map((faq) => ({
+    ...faq,
+    question: t(`help.faq.${faq.key}.q`),
+    answer: t(`help.faq.${faq.key}.a`),
+  })).filter((faq) => {
     if (topic && faq.topic !== topic) return false;
     return matchesQuery(faq.question, faq.answer);
   });
@@ -156,7 +162,7 @@ export default function HelpSupportScreen({ navigation }) {
         <Pressable onPress={() => navigation.goBack()} hitSlop={12}>
           <Icon name="arrow-back" size={24} color={colors.white} />
         </Pressable>
-        <Text style={styles.headerTitle}>Help Center</Text>
+        <Text style={styles.headerTitle}>{t('help.title')}</Text>
         <View style={{ width: 24 }} />
       </LinearGradient>
 
@@ -170,7 +176,7 @@ export default function HelpSupportScreen({ navigation }) {
         <View style={styles.searchBar}>
           <Icon name="search" size={20} color={colors.textMuted} />
           <TextInput
-            placeholder="Search for help topics..."
+            placeholder={t('help.searchPlaceholder')}
             placeholderTextColor={colors.textTertiary}
             value={search}
             onChangeText={setSearch}
@@ -198,9 +204,9 @@ export default function HelpSupportScreen({ navigation }) {
               <View style={[styles.categoryIconCircle, { backgroundColor: cat.iconBg }]}>
                 <Icon name={cat.icon} size={24} color={colors.white} />
               </View>
-              <Text style={styles.categoryTitle}>{cat.title}</Text>
+              <Text style={styles.categoryTitle}>{t(cat.titleKey)}</Text>
               <View style={styles.categoryBottomRow}>
-                <Text style={styles.categorySubtitle}>{cat.subtitle}</Text>
+                <Text style={styles.categorySubtitle}>{t(cat.subtitleKey)}</Text>
                 <View style={styles.categoryArrow}>
                   <Icon name="chevron-forward" size={18} color={colors.gradientStart} />
                 </View>
@@ -216,11 +222,11 @@ export default function HelpSupportScreen({ navigation }) {
           }}
         >
           <Text style={styles.sectionHeading}>
-            {activeTopic ? activeTopic.title : 'Frequently Asked Questions'}
+            {activeTopic ? t(activeTopic.titleKey) : t('help.faqTitle')}
           </Text>
           {activeTopic ? (
             <Pressable onPress={() => pickTopic(topic)} hitSlop={8}>
-              <Text style={styles.viewAll}>All topics</Text>
+              <Text style={styles.viewAll}>{t('help.allTopics')}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -239,7 +245,7 @@ export default function HelpSupportScreen({ navigation }) {
                 >
                   <Pressable style={styles.faqHeader} onPress={() => toggleFaq(faq.key)}>
                     <View style={styles.faqQBadge}>
-                      <Text style={styles.faqQBadgeText}>Q</Text>
+                      <Text style={styles.faqQBadgeText}>{t('help.qBadge')}</Text>
                     </View>
                     <Text style={styles.faqQuestion}>{faq.question}</Text>
                     <Icon
@@ -257,8 +263,8 @@ export default function HelpSupportScreen({ navigation }) {
           ) : (
             <View style={styles.noResults}>
               <Icon name="search-outline" size={48} color={colors.textMuted} />
-              <Text style={styles.noResultsTitle}>No results found</Text>
-              <Text style={styles.noResultsText}>Try different keywords</Text>
+              <Text style={styles.noResultsTitle}>{t('help.noResults')}</Text>
+              <Text style={styles.noResultsText}>{t('help.tryOther')}</Text>
             </View>
           )}
           {collapsible ? (
@@ -270,7 +276,7 @@ export default function HelpSupportScreen({ navigation }) {
               }}
             >
               <Text style={styles.viewAll}>
-                {showAll ? 'Show less' : `View all ${matchingFaqs.length} questions`}
+                {showAll ? t('help.showLess') : t('help.viewAllQuestions', { count: matchingFaqs.length })}
               </Text>
               <Icon name={showAll ? 'chevron-up' : 'chevron-down'} size={16} color={colors.link} />
             </Pressable>
@@ -287,10 +293,8 @@ export default function HelpSupportScreen({ navigation }) {
             </View>
           </View>
           <View style={styles.supportTextWrap}>
-            <Text style={styles.supportTitle}>Still need help?</Text>
-            <Text style={styles.supportBody}>
-              Send our team a ticket and track whether it is open or resolved.
-            </Text>
+            <Text style={styles.supportTitle}>{t('help.stillNeedHelp')}</Text>
+            <Text style={styles.supportBody}>{t('help.stillNeedHelpBody')}</Text>
             <Pressable onPress={() => requireLogin('support', () => navigation.navigate(ROUTES.CONTACT_US))}>
               <LinearGradient
                 colors={[colors.gradientStart, colors.gradientEnd]}
@@ -299,13 +303,13 @@ export default function HelpSupportScreen({ navigation }) {
                 style={styles.contactButton}
               >
                 <Icon name="chatbubble-outline" size={16} color={colors.white} />
-                <Text style={styles.contactButtonLabel}>Contact Support</Text>
+                <Text style={styles.contactButtonLabel}>{t('help.contactSupport')}</Text>
               </LinearGradient>
             </Pressable>
           </View>
         </View>
 
-        <Text style={styles.sectionHeading}>Popular Articles</Text>
+        <Text style={styles.sectionHeading}>{t('help.popularArticles')}</Text>
         <View style={styles.articlesList}>
           {(POPULAR_ARTICLES || []).map((article) => (
             <Pressable
@@ -317,23 +321,23 @@ export default function HelpSupportScreen({ navigation }) {
                 <Icon name={article.icon} size={20} color={colors.gradientStart} />
               </View>
               <View style={styles.articleTextWrap}>
-                <Text style={styles.articleTitle}>{article.title}</Text>
-                <Text style={styles.articleSubtitle}>{article.subtitle}</Text>
+                <Text style={styles.articleTitle}>{t(article.titleKey)}</Text>
+                <Text style={styles.articleSubtitle}>{t(article.subtitleKey)}</Text>
               </View>
               <Icon name="chevron-forward" size={18} color={colors.textMuted} />
             </Pressable>
           ))}
         </View>
 
-        <Text style={styles.sectionHeading}>Legal & Policies</Text>
+        <Text style={styles.sectionHeading}>{t('help.legalTitle')}</Text>
         <View style={styles.articlesList}>
           <Pressable style={styles.articleRow} onPress={() => navigation.navigate(ROUTES.LEGAL_HUB)}>
             <View style={styles.articleIconWrap}>
               <Icon name="library-outline" size={20} color={colors.gradientStart} />
             </View>
             <View style={styles.articleTextWrap}>
-              <Text style={styles.articleTitle}>All legal documents</Text>
-              <Text style={styles.articleSubtitle}>Privacy, terms, permissions, account deletion</Text>
+              <Text style={styles.articleTitle}>{t('help.allLegal')}</Text>
+              <Text style={styles.articleSubtitle}>{t('help.allLegalSub')}</Text>
             </View>
             <Icon name="chevron-forward" size={18} color={colors.textMuted} />
           </Pressable>
@@ -345,8 +349,8 @@ export default function HelpSupportScreen({ navigation }) {
               <Icon name="phone-portrait-outline" size={20} color={colors.gradientStart} />
             </View>
             <View style={styles.articleTextWrap}>
-              <Text style={styles.articleTitle}>App permissions & data use</Text>
-              <Text style={styles.articleSubtitle}>What KinBech accesses on your device</Text>
+              <Text style={styles.articleTitle}>{t('help.permissions')}</Text>
+              <Text style={styles.articleSubtitle}>{t('help.permissionsSub')}</Text>
             </View>
             <Icon name="chevron-forward" size={18} color={colors.textMuted} />
           </Pressable>

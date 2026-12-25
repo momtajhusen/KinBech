@@ -184,6 +184,7 @@ const uploadDailyLimiter = rateLimit({
 
 // Normal chats stay far below this; it only stops scripted spam.
 const chatMessageLimiter = limiter({ windowMinutes: 1, limit: 40, key: userKey('chat-msg') });
+const checkInLimiter = limiter({ windowMinutes: 10, limit: 20, key: userKey('check-in') });
 
 /**
  * Behind Cloudflare -> nginx, req.ip is the Cloudflare edge. With TRUST_CLOUDFLARE=true
@@ -245,6 +246,7 @@ module.exports = {
   uploadLimiter,
   uploadDailyLimiter,
   chatMessageLimiter,
+  checkInLimiter,
   clientErrorLimiter,
   twoFactorLimiter,
   refreshLimiter,

@@ -1,0 +1,219 @@
+{
+  "common": {
+    "seeAll": "सभी देखें",
+    "post": "पोस्ट",
+    "goBack": "वापस जाएँ",
+    "new": "नया",
+    "pressBackToExit": "बाहर निकलने के लिए फिर से बैक दबाएँ"
+  },
+  "tabs": {
+    "home": "होम",
+    "explore": "खोजें",
+    "sell": "बेचें",
+    "chats": "चैट",
+    "profile": "प्रोफ़ाइल"
+  },
+  "home": {
+    "greetingMorning": "सुप्रभात",
+    "greetingAfternoon": "नमस्कार",
+    "greetingEvening": "शुभ संध्या",
+    "headline": "आज आप क्या ढूँढ रहे हैं?",
+    "searchPlaceholder": "सामान, दुकानें, विक्रेता खोजें...",
+    "categories": "श्रेणियाँ",
+    "categoryCount_one": "{{count}} श्रेणी",
+    "categoryCount_other": "{{count}} श्रेणियाँ",
+    "itemCount_one": "{{count}} सामान",
+    "itemCount_other": "{{count}} सामान",
+    "urgentTitle": "जल्दी बिक्री",
+    "urgentSubtitle": "जल्दी बेचना चाहने विक्रेताओं द्वारा बूस्ट किए गए",
+    "urgentListSubtitle": "आपके पास बूस्ट किए गए सामान",
+    "trendingTitle": "आपके पास ट्रेंडिंग",
+    "trendingSubtitle": "आपके आसपास सबसे ज़्यादा देखे गए सामान",
+    "trendingListSubtitle": "आसपास सबसे ज़्यादा देखे गए",
+    "pickedTitle": "आपके लिए चुने गए",
+    "pickedSubtitle": "आप जो देखते और सेव करते हैं उसके आधार पर",
+    "pickedListSubtitle": "आपकी रुचि के आधार पर",
+    "pinnedTitle": "पिन किए गए विक्रेता",
+    "pinnedSubtitle": "जल्दी पहुँच के लिए सेव किए पसंदीदा विक्रेता",
+    "popularTitle": "लोकप्रिय श्रेणियाँ",
+    "popularSubtitle": "आपके पास लोग क्या खरीद रहे हैं",
+    "freshTitle": "अभी-अभी जोड़े गए",
+    "freshSubtitle": "हाल ही में पोस्ट किए गए नए सामान",
+    "freshListSubtitle": "सबसे नए पहले",
+    "budgetTitle": "{{price}} से कम",
+    "budgetSubtitle": "आपके पास बजट वाले विकल्प",
+    "budgetListSubtitle": "सबसे सस्ते पहले",
+    "recentTitle": "हाल ही में देखे गए",
+    "recentSubtitle": "जहाँ छोड़ा था, वहीं से शुरू करें",
+    "emptyTitle": "अभी कोई सामान नहीं",
+    "emptyBody": "सबसे पहले कुछ लिस्ट करें। आपकी पोस्ट आसपास के खरीदारों को यहाँ दिखेंगी।",
+    "emptyButton": "अपना पहला सामान पोस्ट करें",
+    "sellTitle": "30 सेकंड में बेचें",
+    "sellBody": "फ़ोटो लें, कीमत तय करें और आसपास के खरीदारों तक पहुँचें।",
+    "perkFree": "मुफ़्त",
+    "perkAiFill": "AI भरता है",
+    "perkLocalBuyers": "स्थानीय खरीदार",
+    "locationPermissionTitle": "लोकेशन अनुमति",
+    "locationPermissionBody": "पास के सामान देखने के लिए लोकेशन की अनुमति दें।",
+    "allCategories": "सभी",
+    "verified": "सत्यापित",
+    "storeLabel": "दुकान",
+    "individualLabel": "व्यक्तिगत"
+  },
+  "item": {
+    "notFoundTitle": "सामान नहीं मिला",
+    "notFoundBody": "यह सामान हटा दिया गया है या अब उपलब्ध नहीं है।",
+    "viewMap": "नक्शा देखें",
+    "chatNow": "अभी चैट करें",
+    "individual": "व्यक्तिगत",
+    "store": "दुकान",
+    "viewProfile": "प्रोफ़ाइल देखें",
+    "viewStore": "दुकान देखें",
+    "description": "विवरण",
+    "safetyTitle": "एक-दूसरे के साथ सुरक्षित रहें",
+    "safetyBody": "सार्वजनिक जगह पर मिलें और भुगतान से पहले सामान जाँच लें।",
+    "related": "मिलते-जुलते सामान",
+    "filters": {
+      "all": "सभी",
+      "nearest": "सबसे पास",
+      "cheapest": "सबसे कम कीमत",
+      "cheaper": "इससे सस्ता",
+      "new": "नया",
+      "used": "पुराना",
+      "shop": "दुकानें",
+      "individual": "व्यक्ति"
+    },
+    "fallbackTitle": "लिस्टिंग",
+    "fallbackSeller": "विक्रेता",
+    "fallbackLocation": "लोकेशन",
+    "fallbackShop": "दुकान",
+    "dealCount_one": "{{count}} डील",
+    "dealCount_other": "{{count}} डील",
+    "lowStock": "बस कुछ ही बचे हैं",
+    "outOfStock": "स्टॉक खत्म",
+    "openNow": "अभी खुला",
+    "closedNow": "अभी बंद",
+    "noLocationTitle": "लोकेशन उपलब्ध नहीं",
+    "noLocationBody": "इस लिस्टिंग में लोकेशन नहीं है।",
+    "mapFailedTitle": "नक्शा नहीं खुला",
+    "mapFailedBody": "इस फ़ोन पर नक्शा ऐप नहीं खुल सका।",
+    "ownListingTitle": "आपकी लिस्टिंग",
+    "ownListingBody": "आप अपनी ही लिस्टिंग पर खुद से चैट नहीं कर सकते।",
+    "chatFailedTitle": "चैट शुरू नहीं हुई",
+    "tapToViewVideo": "वीडियो देखने के लिए टैप करें",
+    "videoPreview": "वीडियो प्रीव्यू",
+    "noPreview": "प्रीव्यू नहीं"
+  },
+  "settings": {
+    "title": "सेटिंग्स",
+    "sectionAccount": "खाता",
+    "sectionPreferences": "पसंद",
+    "sectionSupport": "सहायता",
+    "sectionLegal": "कानूनी और अनुपालन",
+    "rows": {
+      "editProfile": {
+        "label": "प्रोफ़ाइल बदलें",
+        "subtitle": "अपनी निजी जानकारी अपडेट करें"
+      },
+      "privacy": {
+        "label": "गोपनीयता और सुरक्षा",
+        "subtitle": "अपनी गोपनीयता सेटिंग्स संभालें"
+      },
+      "addresses": {
+        "label": "सेव किए पते",
+        "subtitle": "सेव की गई जगहें संभालें"
+      },
+      "paymentMethods": {
+        "label": "भुगतान के तरीके",
+        "subtitle": "अपने भुगतान विकल्प संभालें"
+      },
+      "wallet": {
+        "label": "वॉलेट",
+        "subtitle": "बिक्री, खरीद और डील का इतिहास"
+      },
+      "plans": {
+        "label": "प्लान और पोस्ट सीमा",
+        "subtitle": "आज बची पोस्ट और विक्रेता प्लान"
+      },
+      "planBills": {
+        "label": "प्लान बिल",
+        "subtitle": "भुगतान इतिहास और रसीदें"
+      },
+      "myListings": {
+        "label": "मेरी लिस्टिंग",
+        "subtitle": "पोस्ट किए गए सामान देखें और संभालें"
+      },
+      "sellerPreference": {
+        "label": "विक्रेता पसंद",
+        "subtitle": "चुनें कि आप कैसे बेचना चाहते हैं"
+      },
+      "inviteFriends": {
+        "label": "दोस्तों को बुलाएँ",
+        "subtitle": "हर दोस्त पर 24 घंटे का मुफ़्त बूस्ट पाएँ"
+      },
+      "businessVerification": {
+        "label": "व्यवसाय सत्यापन",
+        "subtitle": "सत्यापित बैज के लिए PAN/VAT और दस्तावेज़"
+      },
+      "helpCenter": {
+        "label": "सहायता केंद्र",
+        "subtitle": "आम सवालों के जवाब पाएँ"
+      },
+      "contactUs": {
+        "label": "संपर्क करें",
+        "subtitle": "हमारी सहायता टीम से बात करें"
+      },
+      "legalHub": {
+        "label": "कानूनी नीतियाँ",
+        "subtitle": "Play Store के लिए ज़रूरी सभी दस्तावेज़"
+      },
+      "privacyPolicy": {
+        "label": "गोपनीयता नीति",
+        "subtitle": "डेटा संग्रह और आपके अधिकार"
+      },
+      "terms": {
+        "label": "नियम और शर्तें",
+        "subtitle": "मार्केटप्लेस के नियम और ज़िम्मेदारी"
+      },
+      "permissions": {
+        "label": "ऐप अनुमतियाँ",
+        "subtitle": "हम आपके फ़ोन पर क्या इस्तेमाल करते हैं"
+      },
+      "accountDeletion": {
+        "label": "खाता हटाना",
+        "subtitle": "अपना डेटा कैसे हटाएँ"
+      }
+    },
+    "notifications": "सूचनाएँ",
+    "notificationsSubtitle": "अपनी सूचना पसंद संभालें",
+    "dailyUpdates": "दैनिक अपडेट",
+    "dailyUpdatesSubtitle": "दिन का सारांश, पास के सामान और सुझाव, दिन में 3 बार तक",
+    "language": "भाषा",
+    "languageSubtitle": "अपनी पसंदीदा भाषा चुनें",
+    "darkMode": "डार्क मोड",
+    "darkModeSubtitle": "लाइट और डार्क थीम के बीच बदलें",
+    "currency": "मुद्रा",
+    "currencySubtitle": "अपनी पसंदीदा मुद्रा चुनें",
+    "logOut": "लॉग आउट",
+    "logOutSubtitle": "अपने खाते से साइन आउट करें",
+    "logOutAll": "सभी डिवाइस से लॉग आउट",
+    "logOutAllSubtitle": "फ़ोन खो जाने या खाता साझा करने पर इसका उपयोग करें",
+    "version": "संस्करण {{version}}",
+    "logOutAllConfirmTitle": "सभी डिवाइस से लॉग आउट करें?",
+    "logOutAllConfirmBody": "इस फ़ोन समेत हर फ़ोन से आप साइन आउट हो जाएँगे। जारी रखने के लिए अपने नंबर से फिर लॉग इन करें।",
+    "logOutAllConfirmButton": "हर जगह से लॉग आउट",
+    "logOutFailed": "लॉग आउट नहीं हो सका",
+    "cancel": "रद्द करें"
+  },
+  "language": {
+    "title": "भाषा",
+    "englishSubtitle": "अंग्रेज़ी",
+    "nepaliSubtitle": "नेपाली",
+    "hindiSubtitle": "मूल भाषा",
+    "hint": "ऐप की भाषा तुरंत बदल जाती है। आपकी पसंद सूचनाओं और सहायता संदेशों में भी इस्तेमाल होती है।"
+  },
+  "offline": {
+    "banner": "आप ऑफ़लाइन हैं — सेव की गई लिस्टिंग दिख रही हैं",
+    "backOnline": "फिर से ऑनलाइन — अपडेट हो रहा है"
+  }
+}

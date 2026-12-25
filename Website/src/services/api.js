@@ -40,4 +40,6 @@ export const api = {
 
   getCategories: (type) => request(`/categories${type ? `?type=${type}` : ''}`),
   getMapNearby: (params) => request(`/map/nearby${toQuery(params)}`),
+  getReferralInvite: (code) => request(`/auth/referral/invite/${encodeURIComponent(code)}`),
+  getMeetupSpot: (id) => request(`/meetup-spots/${encodeURIComponent(id)}`),
 };

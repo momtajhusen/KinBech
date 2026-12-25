@@ -9,6 +9,7 @@ const router = Router();
 const adminOnly = requireScope('settings');
 
 router.get('/plans', requireAuth, subscriptions.listPlans);
+router.get('/boosts', requireAuth, subscriptions.listBoostPlans);
 router.get('/quota', requireAuth, subscriptions.getQuota);
 router.get('/me', requireAuth, subscriptions.getMine);
 router.post('/requests', requireAuth, subscriptions.createRequest);

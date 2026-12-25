@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Icon from './Icon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,6 +14,7 @@ import {
 } from '../services/CallKeepManager';
 
 export default function IncomingCallBanner() {
+  const { t } = useTranslation();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const [call, setCall] = useState(null);
@@ -57,16 +59,16 @@ export default function IncomingCallBanner() {
           )}
           <View style={styles.copy}>
             <Text numberOfLines={1} style={styles.name}>
-              {call.callerName || 'KinBech user'}
+              {call.callerName || t('incomingCall.defaultName')}
             </Text>
-            <Text style={styles.subtitle}>Incoming voice call</Text>
+            <Text style={styles.subtitle}>{t('incomingCall.subtitle')}</Text>
           </View>
         </View>
         <View style={styles.actions}>
-          <Pressable onPress={decline} style={[styles.action, styles.decline]} accessibilityLabel="Decline">
+          <Pressable onPress={decline} style={[styles.action, styles.decline]} accessibilityLabel={t('incomingCall.decline')}>
             <Icon name="call" size={22} color="#FFFFFF" style={styles.declineIcon} />
           </Pressable>
-          <Pressable onPress={accept} style={[styles.action, styles.accept]} accessibilityLabel="Accept">
+          <Pressable onPress={accept} style={[styles.action, styles.accept]} accessibilityLabel={t('incomingCall.accept')}>
             <Icon name="call" size={22} color="#FFFFFF" />
           </Pressable>
         </View>

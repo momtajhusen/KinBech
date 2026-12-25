@@ -9,6 +9,8 @@ import { navigationRef, flushPendingCallNavigation } from './navigationRef';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useEffect, useMemo, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import i18n from 'i18next';
 import { AppState, BackHandler, Platform, ToastAndroid } from 'react-native';
 
 import BottomTabBar from '../components/BottomTabBar';
@@ -65,6 +67,7 @@ import { ADMIN_ROUTES, isAdminUser } from '../utils/admin';
 // Screens outside the first tabs load on first open, so app start parses less code.
 const loadPostListingScreen = () => require('../screens/PostListingScreen').default;
 const loadAllCategoriesScreen = () => require('../screens/AllCategoriesScreen').default;
+const loadDealAreaMapScreen = () => require('../screens/DealAreaMapScreen').default;
 const loadChatScreen = () => require('../screens/ChatScreen').default;
 const loadCreateShopScreen = () => require('../screens/CreateShopScreen').default;
 const loadShopVerificationScreen = () => require('../screens/ShopVerificationScreen').default;
@@ -95,6 +98,14 @@ const loadSettingsScreen = () => require('../screens/SettingsScreen').default;
 const loadStoreCategorySelectionScreen = () => require('../screens/StoreCategorySelectionScreen').default;
 const loadShopPostListingScreen = () => require('../screens/ShopPostListingScreen').default;
 const loadShopProfileScreen = () => require('../screens/ShopProfileScreen').default;
+const loadShowroomScreen = () => require('../screens/ShowroomScreen').default;
+const loadGroupBuyScreen = () => require('../screens/GroupBuyScreen').default;
+const loadFlashDealScreen = () => require('../screens/FlashDealScreen').default;
+const loadCheckInScreen = () => require('../screens/CheckInScreen').default;
+const loadShopCheckInQrScreen = () => require('../screens/ShopCheckInQrScreen').default;
+const loadLeaderboardScreen = () => require('../screens/LeaderboardScreen').default;
+const loadSafeMeetupSpotsScreen = () => require('../screens/SafeMeetupSpotsScreen').default;
+const loadBadgesScreen = () => require('../screens/BadgesScreen').default;
 const loadShopDashboardScreen = () => require('../screens/ShopDashboardScreen').default;
 const loadTermsScreen = () => require('../screens/TermsScreen').default;
 const loadLegalHubScreen = () => require('../screens/LegalHubScreen').default;
@@ -104,6 +115,7 @@ const loadSavedAddressesScreen = () => require('../screens/SavedAddressesScreen'
 const loadPaymentMethodsScreen = () => require('../screens/PaymentMethodsScreen').default;
 const loadWalletScreen = () => require('../screens/WalletScreen').default;
 const loadSubscriptionScreen = () => require('../screens/SubscriptionScreen').default;
+const loadBoostListingScreen = () => require('../screens/BoostListingScreen').default;
 const loadPaymentHistoryScreen = () => require('../screens/PaymentHistoryScreen').default;
 const loadTesterModeScreen = () => require('../screens/TesterModeScreen').default;
 const loadContactUsScreen = () => require('../screens/ContactUsScreen').default;
@@ -280,6 +292,32 @@ function PushAlertBridge() {
         navigation.navigate('ItemDetail', { listingId: String(data.listingId) });
         return;
       }
+      if (data.route === 'GroupBuy' && (data.groupBuyId || data.listingId)) {
+        navigation.navigate('GroupBuy', {
+          groupBuyId: data.groupBuyId ? String(data.groupBuyId) : undefined,
+          listingId: data.listingId ? String(data.listingId) : undefined,
+        });
+        return;
+      }
+      if (data.route === 'FlashDeal' && data.listingId) {
+        navigation.navigate('FlashDeal', { listingId: String(data.listingId) });
+        return;
+      }
+      if (data.route === 'Leaderboard') {
+        navigation.navigate('Leaderboard', {
+          board: data.board === 'buyers' ? 'buyers' : 'sellers',
+          ...(data.period ? { period: String(data.period) } : {}),
+        });
+        return;
+      }
+      if (data.route === 'Badges') {
+        navigation.navigate('Badges', data.badge ? { badge: String(data.badge) } : undefined);
+        return;
+      }
+      if (data.route === 'Showroom' && data.sellerId) {
+        navigation.navigate('Showroom', { sellerId: String(data.sellerId) });
+        return;
+      }
       if (data.route === 'Explore') {
         navigation.navigate('MainTabs', {
           screen: 'Explore',
@@ -341,6 +379,7 @@ function PushAlertBridge() {
             listingTitle: item.params?.listingTitle || '',
             route: item.route || '',
             listingId: item.params?.listingId ? String(item.params.listingId) : '',
+            groupBuyId: item.params?.groupBuyId ? String(item.params.groupBuyId) : '',
             category: item.params?.category || '',
             bigPicture: item.params?.bigPicture || '',
             digest: item.params?.digest ? '1' : '',
@@ -497,7 +536,7 @@ function AndroidBackHandler() {
         return true;
       }
       lastPress.current = now;
-      ToastAndroid.show('Press back again to exit', ToastAndroid.SHORT);
+      ToastAndroid.show(i18n.t('common.pressBackToExit'), ToastAndroid.SHORT);
       return true;
     };
 
@@ -509,33 +548,35 @@ function AndroidBackHandler() {
 }
 
 function MainTabs() {
+  const { t } = useTranslation();
   return (
     <Tab.Navigator
       tabBar={(props) => <BottomTabBar {...props} />}
       screenOptions={{ headerShown: false }}
     >
-      <Tab.Screen name="Home" component={HomeScreen} options={{ title: 'Home' }} />
+      <Tab.Screen name="Home" component={HomeScreen} options={{ title: t('tabs.home') }} />
       <Tab.Screen 
         name="Explore" 
         component={ExploreScreen} 
-        options={{ title: 'Explore' }}
+        options={{ title: t('tabs.explore') }}
         initialParams={{ category: undefined }}
       />
-      <Tab.Screen name="Post" getComponent={loadPostListingScreen} options={{ title: 'Sell' }} />
-      <Tab.Screen name="Chats" component={ChatListScreen} options={{ title: 'Chats' }} />
-      <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profile' }} />
+      <Tab.Screen name="Post" getComponent={loadPostListingScreen} options={{ title: t('tabs.sell') }} />
+      <Tab.Screen name="Chats" component={ChatListScreen} options={{ title: t('tabs.chats') }} />
+      <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: t('tabs.profile') }} />
     </Tab.Navigator>
   );
 }
 
 function AdminTabs() {
+  const { t } = useTranslation();
   return (
     <Tab.Navigator tabBar={(props) => <AdminTabBar {...props} />} screenOptions={{ headerShown: false }}>
-      <Tab.Screen name="AdminDashboard" component={AdminDashboardScreen} options={{ title: 'Dashboard' }} />
-      <Tab.Screen name="AdminReports" getComponent={loadAdminReportsScreen} options={{ title: 'Reports' }} />
-      <Tab.Screen name="AdminListings" getComponent={loadAdminListingsScreen} options={{ title: 'Listings' }} />
-      <Tab.Screen name="AdminUsers" getComponent={loadAdminUsersScreen} options={{ title: 'Users' }} />
-      <Tab.Screen name="AdminMore" getComponent={loadAdminMoreScreen} options={{ title: 'More' }} />
+      <Tab.Screen name="AdminDashboard" component={AdminDashboardScreen} options={{ title: t('adminTabs.dashboard') }} />
+      <Tab.Screen name="AdminReports" getComponent={loadAdminReportsScreen} options={{ title: t('adminTabs.reports') }} />
+      <Tab.Screen name="AdminListings" getComponent={loadAdminListingsScreen} options={{ title: t('adminTabs.listings') }} />
+      <Tab.Screen name="AdminUsers" getComponent={loadAdminUsersScreen} options={{ title: t('adminTabs.users') }} />
+      <Tab.Screen name="AdminMore" getComponent={loadAdminMoreScreen} options={{ title: t('adminTabs.more') }} />
     </Tab.Navigator>
   );
 }
@@ -640,6 +681,7 @@ export default function AppNavigator() {
         <Stack.Screen name="AdminLive" getComponent={loadAdminLiveScreen} />
 
         <Stack.Screen name="AllCategories" getComponent={loadAllCategoriesScreen} />
+        <Stack.Screen name="DealAreaMap" getComponent={loadDealAreaMapScreen} />
         <Stack.Screen name="SearchResults" getComponent={loadSearchResultsScreen} />
         <Stack.Screen name="ItemDetail" getComponent={loadItemDetailScreen} />
         <Stack.Screen name="PostListing" getComponent={loadPostListingScreen} />
@@ -667,6 +709,14 @@ export default function AppNavigator() {
         <Stack.Screen name="Info" getComponent={loadInfoScreen} />
         <Stack.Screen name="SellerProfile" getComponent={loadSellerProfileScreen} />
         <Stack.Screen name="ShopProfile" getComponent={loadShopProfileScreen} />
+        <Stack.Screen name="Showroom" getComponent={loadShowroomScreen} />
+        <Stack.Screen name="GroupBuy" getComponent={loadGroupBuyScreen} />
+        <Stack.Screen name="FlashDeal" getComponent={loadFlashDealScreen} />
+        <Stack.Screen name="CheckIn" getComponent={loadCheckInScreen} />
+        <Stack.Screen name="ShopCheckInQr" getComponent={loadShopCheckInQrScreen} />
+        <Stack.Screen name="Leaderboard" getComponent={loadLeaderboardScreen} />
+        <Stack.Screen name="SafeMeetupSpots" getComponent={loadSafeMeetupSpotsScreen} />
+        <Stack.Screen name="Badges" getComponent={loadBadgesScreen} />
         <Stack.Screen name="ShopDashboard" getComponent={loadShopDashboardScreen} />
         <Stack.Screen name="ShopStorefrontQr" getComponent={loadShopStorefrontQrScreen} />
         <Stack.Screen name="EditProfile" getComponent={loadEditProfileScreen} />
@@ -682,6 +732,7 @@ export default function AppNavigator() {
         <Stack.Screen name="PaymentMethods" getComponent={loadPaymentMethodsScreen} />
         <Stack.Screen name="Wallet" getComponent={loadWalletScreen} />
         <Stack.Screen name="Subscription" getComponent={loadSubscriptionScreen} />
+        <Stack.Screen name="BoostListing" getComponent={loadBoostListingScreen} />
         <Stack.Screen name="PaymentHistory" getComponent={loadPaymentHistoryScreen} />
         <Stack.Screen name="TesterMode" getComponent={loadTesterModeScreen} />
         <Stack.Screen name="ContactUs" getComponent={loadContactUsScreen} />

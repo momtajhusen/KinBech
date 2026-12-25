@@ -13,8 +13,11 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import i18n from 'i18next';
+import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
 import { useTheme, useThemedStyles } from '../theme';
+import { conditionLabel } from '../utils/listing';
 
 export const DEFAULT_EXPLORE_FILTERS = {
   verified: false,
@@ -29,21 +32,21 @@ export const DEFAULT_EXPLORE_FILTERS = {
 };
 
 const SORT_DETAILS = {
-  forYou: 'Matched to what you like',
-  newest: 'Latest listings first',
-  nearby: 'Closest to you first',
-  priceLow: 'Cheapest first',
-  priceHigh: 'Most expensive first',
-  topRated: 'Most viewed and rated',
+  forYou: 'exploreFilterSheet.sortDetail.forYou',
+  newest: 'exploreFilterSheet.sortDetail.newest',
+  nearby: 'exploreFilterSheet.sortDetail.nearby',
+  priceLow: 'exploreFilterSheet.sortDetail.priceLow',
+  priceHigh: 'exploreFilterSheet.sortDetail.priceHigh',
+  topRated: 'exploreFilterSheet.sortDetail.topRated',
 };
 
 const SORT_LABELS = {
-  priceLow: 'Price: low to high',
-  priceHigh: 'Price: high to low',
+  priceLow: 'exploreFilterSheet.sortLabel.priceLow',
+  priceHigh: 'exploreFilterSheet.sortLabel.priceHigh',
 };
 
 const PRICE_PRESETS = [
-  { key: 'u1k', label: 'Under 1k', min: null, max: 1000 },
+  { key: 'u1k', labelKey: 'exploreFilterSheet.pricePreset.under1k', min: null, max: 1000 },
   { key: '1-5k', label: '1k – 5k', min: 1000, max: 5000 },
   { key: '5-20k', label: '5k – 20k', min: 5000, max: 20000 },
   { key: '20k-1l', label: '20k – 1L', min: 20000, max: 100000 },
@@ -52,21 +55,21 @@ const PRICE_PRESETS = [
 
 const DISTANCES = [0, 2, 5, 10, 25];
 const CONDITIONS = [
-  { key: '', label: 'Any', icon: 'apps-outline' },
-  { key: 'New', label: 'New', icon: 'sparkles-outline' },
-  { key: 'Good', label: 'Good', icon: 'checkmark-circle-outline' },
-  { key: 'Fair', label: 'Fair', icon: 'construct-outline' },
+  { key: '', icon: 'apps-outline' },
+  { key: 'New', icon: 'sparkles-outline' },
+  { key: 'Good', icon: 'checkmark-circle-outline' },
+  { key: 'Fair', icon: 'construct-outline' },
 ];
 const POSTED = [
-  { key: 0, label: 'Any time' },
-  { key: 1, label: 'Today' },
-  { key: 7, label: 'This week' },
-  { key: 30, label: 'This month' },
+  { key: 0, labelKey: 'exploreFilterSheet.posted.any' },
+  { key: 1, labelKey: 'exploreFilterSheet.posted.today' },
+  { key: 7, labelKey: 'exploreFilterSheet.posted.week' },
+  { key: 30, labelKey: 'exploreFilterSheet.posted.month' },
 ];
 const SELLER_TYPES = [
-  { key: 'all', label: 'Anyone', icon: 'people-outline' },
-  { key: 'shop', label: 'Shops', icon: 'storefront-outline' },
-  { key: 'individual', label: 'Individuals', icon: 'person-outline' },
+  { key: 'all', labelKey: 'exploreFilterSheet.sellerType.all', icon: 'people-outline' },
+  { key: 'shop', labelKey: 'exploreFilterSheet.sellerType.shop', icon: 'storefront-outline' },
+  { key: 'individual', labelKey: 'exploreFilterSheet.sellerType.individual', icon: 'person-outline' },
 ];
 
 const OPEN = { duration: 280, easing: Easing.bezier(0.22, 1, 0.36, 1) };
@@ -81,7 +84,7 @@ function shortAmount(value) {
 export function priceLabel(min, max) {
   if (min != null && max != null) return `Rs ${shortAmount(min)} – ${shortAmount(max)}`;
   if (min != null) return `Rs ${shortAmount(min)}+`;
-  if (max != null) return `Under Rs ${shortAmount(max)}`;
+  if (max != null) return i18n.t('exploreFilterSheet.priceUnder', { price: `Rs ${shortAmount(max)}` });
   return '';
 }
 
@@ -101,11 +104,12 @@ export function countActiveFilters(filters, sortBy, defaultSort) {
 }
 
 function Section({ icon, title, hint, onReset, children, styles, colors }) {
+  const { t } = useTranslation();
   return (
     <View style={styles.section}>
       <View style={styles.sectionHead}>
         <View style={styles.sectionIcon}>
-          <Icon name={icon} size={15} color={colors.primary} />
+          <Icon name={icon} size={15} color={colors.icon} />
         </View>
         <View style={styles.sectionCopy}>
           <Text style={styles.sectionTitle}>{title}</Text>
@@ -113,7 +117,7 @@ function Section({ icon, title, hint, onReset, children, styles, colors }) {
         </View>
         {onReset ? (
           <Pressable hitSlop={8} onPress={onReset}>
-            <Text style={styles.resetLink}>Reset</Text>
+            <Text style={styles.resetLink}>{t('exploreFilterSheet.reset')}</Text>
           </Pressable>
         ) : null}
       </View>
@@ -147,6 +151,7 @@ export default function ExploreFilterSheet({
   countFor,
   hasLocation,
 }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -246,28 +251,33 @@ export default function ExploreFilterSheet({
   const summary = [];
   if (draftSort !== defaultSort) {
     const opt = sortOptions.find((o) => o.key === draftSort);
-    summary.push({ key: 'sort', label: SORT_LABELS[draftSort] || opt?.label || 'Sorted', clear: () => setDraftSort(defaultSort) });
+    summary.push({
+      key: 'sort',
+      label: SORT_LABELS[draftSort] ? t(SORT_LABELS[draftSort]) : opt?.label || t('exploreFilterSheet.sorted'),
+      clear: () => setDraftSort(defaultSort),
+    });
   }
   if (isProducts && (draft.priceMin != null || draft.priceMax != null)) {
     summary.push({ key: 'price', label: priceLabel(effective.priceMin, effective.priceMax), clear: () => setPrice(null, null) });
   }
-  if (draft.maxKm) summary.push({ key: 'km', label: `Within ${draft.maxKm} km`, clear: () => update({ maxKm: 0 }) });
-  if (isProducts && draft.condition) summary.push({ key: 'cond', label: draft.condition, clear: () => update({ condition: '' }) });
+  if (draft.maxKm) summary.push({ key: 'km', label: t('exploreFilterSheet.withinKm', { km: draft.maxKm }), clear: () => update({ maxKm: 0 }) });
+  if (isProducts && draft.condition) summary.push({ key: 'cond', label: conditionLabel(draft.condition), clear: () => update({ condition: '' }) });
   if (isProducts && draft.postedDays) {
+    const posted = POSTED.find((p) => p.key === draft.postedDays);
     summary.push({
       key: 'posted',
-      label: POSTED.find((p) => p.key === draft.postedDays)?.label || 'Recent',
+      label: posted ? t(posted.labelKey) : t('exploreFilterSheet.recent'),
       clear: () => update({ postedDays: 0 }),
     });
   }
   if (draft.sellerType !== 'all') {
     summary.push({
       key: 'type',
-      label: draft.sellerType === 'shop' ? 'Shops only' : 'Individuals only',
+      label: draft.sellerType === 'shop' ? t('exploreFilterSheet.shopsOnly') : t('exploreFilterSheet.individualsOnly'),
       clear: () => update({ sellerType: 'all' }),
     });
   }
-  if (draft.verified) summary.push({ key: 'verified', label: 'Verified only', clear: () => update({ verified: false }) });
+  if (draft.verified) summary.push({ key: 'verified', label: t('exploreFilterSheet.verifiedOnly'), clear: () => update({ verified: false }) });
 
   const apply = () => {
     close(() => onApply({ sortBy: draftSort, filters: effective }));
@@ -275,8 +285,9 @@ export default function ExploreFilterSheet({
 
   if (!mounted) return null;
 
-  const noun = isProducts ? 'item' : 'seller';
-  const applyLabel = resultCount > 0 ? `Show ${resultCount} ${noun}${resultCount === 1 ? '' : 's'}` : 'No matches';
+  const applyLabel = resultCount > 0
+    ? t(isProducts ? 'exploreFilterSheet.showItems' : 'exploreFilterSheet.showSellers', { count: resultCount })
+    : t('exploreFilterSheet.noMatches');
 
   return (
     <Modal visible transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={() => close()}>
@@ -293,11 +304,11 @@ export default function ExploreFilterSheet({
                 <Icon name="options" size={20} color="#fff" />
               </View>
               <View style={styles.headerCopy}>
-                <Text style={styles.title}>Sort & filters</Text>
+                <Text style={styles.title}>{t('exploreFilterSheet.title')}</Text>
                 <Text style={styles.subtitle}>
                   {activeCount > 0
-                    ? `${activeCount} active · ${resultCount} ${noun}${resultCount === 1 ? '' : 's'} match`
-                    : `Refine ${isProducts ? 'items' : 'sellers'} near you`}
+                    ? t(isProducts ? 'exploreFilterSheet.activeItems' : 'exploreFilterSheet.activeSellers', { active: activeCount, count: resultCount })
+                    : t(isProducts ? 'exploreFilterSheet.refineItems' : 'exploreFilterSheet.refineSellers')}
                 </Text>
               </View>
               <Pressable style={styles.closeBtn} hitSlop={8} onPress={() => close()}>
@@ -316,7 +327,7 @@ export default function ExploreFilterSheet({
               {summary.map((item) => (
                 <Pressable key={item.key} style={styles.summaryChip} onPress={item.clear}>
                   <Text style={styles.summaryText}>{item.label}</Text>
-                  <Icon name="close-circle" size={14} color={colors.primary} />
+                  <Icon name="close-circle" size={14} color={colors.icon} />
                 </Pressable>
               ))}
             </ScrollView>
@@ -330,7 +341,7 @@ export default function ExploreFilterSheet({
           >
             <Section
               icon="swap-vertical"
-              title="Sort by"
+              title={t('exploreFilterSheet.sortBy')}
               onReset={draftSort !== defaultSort ? () => setDraftSort(defaultSort) : null}
               styles={styles}
               colors={colors}
@@ -349,11 +360,11 @@ export default function ExploreFilterSheet({
                       </View>
                       <View style={styles.sortCopy}>
                         <Text style={[styles.sortLabel, active && styles.sortLabelActive]} numberOfLines={1}>
-                          {SORT_LABELS[opt.key] || opt.label}
+                          {SORT_LABELS[opt.key] ? t(SORT_LABELS[opt.key]) : opt.label}
                         </Text>
-                        <Text style={styles.sortHint} numberOfLines={1}>{SORT_DETAILS[opt.key] || ''}</Text>
+                        <Text style={styles.sortHint} numberOfLines={1}>{SORT_DETAILS[opt.key] ? t(SORT_DETAILS[opt.key]) : ''}</Text>
                       </View>
-                      {active ? <Icon name="checkmark-circle" size={18} color={colors.primary} /> : null}
+                      {active ? <Icon name="checkmark-circle" size={18} color={colors.icon} /> : null}
                     </Pressable>
                   );
                 })}
@@ -363,15 +374,15 @@ export default function ExploreFilterSheet({
             {isProducts ? (
               <Section
                 icon="pricetag-outline"
-                title="Price range"
-                hint={priceInvalid ? 'Min is higher than max, we swapped them' : 'In Nepali rupees'}
+                title={t('exploreFilterSheet.priceRange')}
+                hint={priceInvalid ? t('exploreFilterSheet.priceSwapped') : t('exploreFilterSheet.priceHint')}
                 onReset={draft.priceMin != null || draft.priceMax != null ? () => setPrice(null, null) : null}
                 styles={styles}
                 colors={colors}
               >
                 <View style={styles.priceRow}>
                   <View style={styles.priceField}>
-                    <Text style={styles.priceCaption}>Min</Text>
+                    <Text style={styles.priceCaption}>{t('exploreFilterSheet.min')}</Text>
                     <View style={styles.priceInputRow}>
                       <Text style={styles.pricePrefix}>Rs</Text>
                       <TextInput
@@ -386,13 +397,13 @@ export default function ExploreFilterSheet({
                   </View>
                   <View style={styles.priceDash} />
                   <View style={styles.priceField}>
-                    <Text style={styles.priceCaption}>Max</Text>
+                    <Text style={styles.priceCaption}>{t('exploreFilterSheet.max')}</Text>
                     <View style={styles.priceInputRow}>
                       <Text style={styles.pricePrefix}>Rs</Text>
                       <TextInput
                         value={maxText}
                         onChangeText={(text) => onPriceText('max', text)}
-                        placeholder="Any"
+                        placeholder={t('exploreFilterSheet.any')}
                         placeholderTextColor={colors.textMuted}
                         keyboardType="number-pad"
                         style={styles.priceInput}
@@ -404,7 +415,7 @@ export default function ExploreFilterSheet({
                   {PRICE_PRESETS.map((preset) => (
                     <Chip
                       key={preset.key}
-                      label={preset.label}
+                      label={preset.labelKey ? t(preset.labelKey) : preset.label}
                       active={draft.priceMin === preset.min && draft.priceMax === preset.max}
                       onPress={() => setPrice(preset.min, preset.max)}
                       styles={styles}
@@ -417,8 +428,8 @@ export default function ExploreFilterSheet({
 
             <Section
               icon="navigate-outline"
-              title="Distance"
-              hint={hasLocation ? 'From your current location' : 'Turn on location to use distance'}
+              title={t('exploreFilterSheet.distance')}
+              hint={hasLocation ? t('exploreFilterSheet.distanceHint') : t('exploreFilterSheet.distanceOff')}
               onReset={draft.maxKm ? () => update({ maxKm: 0 }) : null}
               styles={styles}
               colors={colors}
@@ -427,7 +438,7 @@ export default function ExploreFilterSheet({
                 {DISTANCES.map((km) => (
                   <Chip
                     key={km}
-                    label={km ? `${km} km` : 'Any'}
+                    label={km ? `${km} km` : t('exploreFilterSheet.any')}
                     icon={km ? null : 'globe-outline'}
                     active={draft.maxKm === km}
                     disabled={!hasLocation && km > 0}
@@ -442,7 +453,7 @@ export default function ExploreFilterSheet({
             {isProducts ? (
               <Section
                 icon="ribbon-outline"
-                title="Condition"
+                title={t('exploreFilterSheet.condition')}
                 onReset={draft.condition ? () => update({ condition: '' }) : null}
                 styles={styles}
                 colors={colors}
@@ -457,7 +468,9 @@ export default function ExploreFilterSheet({
                         onPress={() => update({ condition: cond.key })}
                       >
                         <Icon name={cond.icon} size={15} color={active ? '#fff' : colors.textSecondary} />
-                        <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{cond.label}</Text>
+                        <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                          {cond.key ? conditionLabel(cond.key) : t('exploreFilterSheet.any')}
+                        </Text>
                       </Pressable>
                     );
                   })}
@@ -468,7 +481,7 @@ export default function ExploreFilterSheet({
             {isProducts ? (
               <Section
                 icon="time-outline"
-                title="Posted"
+                title={t('exploreFilterSheet.postedTitle')}
                 onReset={draft.postedDays ? () => update({ postedDays: 0 }) : null}
                 styles={styles}
                 colors={colors}
@@ -477,7 +490,7 @@ export default function ExploreFilterSheet({
                   {POSTED.map((option) => (
                     <Chip
                       key={option.key}
-                      label={option.label}
+                      label={t(option.labelKey)}
                       active={draft.postedDays === option.key}
                       onPress={() => update({ postedDays: option.key })}
                       styles={styles}
@@ -490,7 +503,7 @@ export default function ExploreFilterSheet({
 
             <Section
               icon="people-outline"
-              title="Seller type"
+              title={t('exploreFilterSheet.sellerTypeTitle')}
               onReset={draft.sellerType !== 'all' ? () => update({ sellerType: 'all' }) : null}
               styles={styles}
               colors={colors}
@@ -505,7 +518,7 @@ export default function ExploreFilterSheet({
                       onPress={() => update({ sellerType: type.key })}
                     >
                       <Icon name={type.icon} size={15} color={active ? '#fff' : colors.textSecondary} />
-                      <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{type.label}</Text>
+                      <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{t(type.labelKey)}</Text>
                     </Pressable>
                   );
                 })}
@@ -517,8 +530,8 @@ export default function ExploreFilterSheet({
                 <Icon name="shield-checkmark" size={18} color={colors.success} />
               </View>
               <View style={styles.sectionCopy}>
-                <Text style={styles.toggleTitle}>Verified sellers only</Text>
-                <Text style={styles.sectionHint}>Phone or business verified on KinBech</Text>
+                <Text style={styles.toggleTitle}>{t('exploreFilterSheet.verifiedTitle')}</Text>
+                <Text style={styles.sectionHint}>{t('exploreFilterSheet.verifiedHint')}</Text>
               </View>
               <View style={[styles.switch, draft.verified && styles.switchOn]}>
                 <View style={[styles.knob, draft.verified && styles.knobOn]} />
@@ -529,7 +542,7 @@ export default function ExploreFilterSheet({
           <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) + 8 }]}>
             <Pressable style={styles.resetBtn} onPress={resetAll}>
               <Icon name="refresh" size={16} color={colors.text} />
-              <Text style={styles.resetText}>Reset</Text>
+              <Text style={styles.resetText}>{t('exploreFilterSheet.reset')}</Text>
             </Pressable>
             <Pressable
               style={[styles.applyBtn, resultCount === 0 && styles.applyBtnMuted]}

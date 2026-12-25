@@ -1,3 +1,5 @@
+import i18n from 'i18next';
+
 const URL_REGEX = /((?:https?:\/\/|www\.)[^\s<>"']+)/gi;
 
 const TRUSTED_HOST_SUFFIXES = [
@@ -74,13 +76,21 @@ export function splitTextWithUrls(text = '') {
   return parts.length ? parts : [{ type: 'text', value: source }];
 }
 
-export const CHAT_SAFETY_BANNER =
-  'KinBech support never asks for passwords, OTP codes, or bank details in chat.';
+export function getChatSafetyBanner() {
+  return i18n.t('chatSafety.chatBanner');
+}
 
 export const EXTERNAL_LINK_WARNING = {
-  title: 'External link detected',
-  message:
-    'This link leaves KinBech. Scammers sometimes pretend to be support. Never share passwords, OTP codes, or payment details. Open only if you trust the sender.',
-  cancelLabel: 'Cancel',
-  openLabel: 'Open link',
+  get title() {
+    return i18n.t('chatSafety.externalLink.title');
+  },
+  get message() {
+    return i18n.t('chatSafety.externalLink.message');
+  },
+  get cancelLabel() {
+    return i18n.t('chatSafety.externalLink.cancel');
+  },
+  get openLabel() {
+    return i18n.t('chatSafety.externalLink.open');
+  },
 };

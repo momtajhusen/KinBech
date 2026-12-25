@@ -2,6 +2,11 @@
   RewriteEngine On
   RewriteBase /
 
+  # Chat/social crawlers don't run JavaScript: give them the listing's photo, title and price.
+  # Keep this bot list in sync with PREVIEW_BOT_RE in Backend/src/routes/share.js.
+  RewriteCond %{HTTP_USER_AGENT} (whatsapp|facebookexternalhit|facebot|meta-externalagent|twitterbot|telegrambot|slackbot|discordbot|linkedinbot|skypeuripreview|viber|pinterest|redditbot|embedly) [NC]
+  RewriteRule ^listing/([a-fA-F0-9]{24})/?$ og-listing.php?id=$1 [L,QSA]
+
   # Don't rewrite real files or directories
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d

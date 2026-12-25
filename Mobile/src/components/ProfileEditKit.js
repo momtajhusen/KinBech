@@ -88,7 +88,7 @@ export function EditField({
   );
 }
 
-export function ChipSelect({ options, selected, onToggle, icons }) {
+export function ChipSelect({ options, selected, onToggle, icons, getLabel }) {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   return (
@@ -106,7 +106,7 @@ export function ChipSelect({ options, selected, onToggle, icons }) {
             ) : icons?.[option] ? (
               <Icon name={icons[option]} size={12} color={colors.textSecondary} />
             ) : null}
-            <Text style={[styles.chipText, active && styles.chipTextActive]}>{option}</Text>
+            <Text style={[styles.chipText, active && styles.chipTextActive]}>{getLabel ? getLabel(option) : option}</Text>
           </Pressable>
         );
       })}

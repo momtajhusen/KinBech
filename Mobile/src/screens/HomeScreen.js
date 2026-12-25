@@ -24,7 +24,10 @@ import {
 } from '../components/Motion';
 import { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
+import i18n from 'i18next';
 import ProductCardCarousel from '../components/ProductCardCarousel';
+import FlashDealsRail from '../components/FlashDealsRail';
 import SearchBar from '../components/SearchBar';
 import EmptyState from '../components/EmptyState';
 import { ProductCarouselSkeleton, Skeleton } from '../components/SkeletonLoader';
@@ -53,6 +56,7 @@ import {
   setHomePlace,
 } from '../utils/homeListingsCache';
 import pinnedStoresUtils from '../utils/pinnedStores';
+import { useOnReconnect } from '../services/connectivity';
 
 const FOCUS_CACHE_TTL_MS = 300_000; // 5 minutes - longer cache for faster focus returns
 const APP_LOGO = require('../../assets/icons/app-icon.png');
@@ -89,6 +93,7 @@ export default function HomeScreen({ navigation }) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const { t } = useTranslation();
   const { user } = useAuth();
   const { status: accountStatus, reload: reloadAccountStatus } = useAccountStatus(Boolean(user));
   const requireLogin = useRequireLogin();
@@ -132,7 +137,7 @@ export default function HomeScreen({ navigation }) {
         ? await Location.requestForegroundPermissionsAsync()
         : await Location.getForegroundPermissionsAsync();
       if (status !== 'granted') {
-        if (prompt) Alert.alert('Location permission', 'Allow location access to see items near you.');
+        if (prompt) Alert.alert(i18n.t('home.locationPermissionTitle'), i18n.t('home.locationPermissionBody'));
         return null;
       }
 
@@ -321,6 +326,26 @@ export default function HomeScreen({ navigation }) {
     Promise.all([loadListings({ silent: true, force: true }), loadBoosted(), reloadAccountStatus()])
   );
 
+  // Cold start (or offline): show the feed saved on disk while the network answers.
+  useEffect(() => {
+    if (hasLoadedRef.current) return;
+    loadHomeListingsCache().then((saved) => {
+      if (hasLoadedRef.current || !saved?.listings?.length) return;
+      catalogFpRef.current = catalogFingerprint(saved.listings);
+      setListings(saved.listings);
+      setPersonalized(Boolean(saved.personalized));
+      setSettled(true);
+      setLoading(false);
+    });
+  }, []);
+
+  useOnReconnect(() => {
+    loadListings({ silent: true, force: true });
+    loadBoosted();
+    const known = userCoordsRef.current;
+    loadStores(known.lat != null && known.lng != null ? { lat: known.lat, lng: known.lng } : {});
+  });
+
   useEffect(() => {
     if (userCoords.lat == null || userCoords.lng == null) return;
     loadStores({ lat: userCoords.lat, lng: userCoords.lng });
@@ -503,10 +528,10 @@ export default function HomeScreen({ navigation }) {
 
   const greeting = useMemo(() => {
     const hour = new Date().getHours();
-    if (hour < 12) return 'Good morning';
-    if (hour < 17) return 'Good afternoon';
-    return 'Good evening';
-  }, []);
+    if (hour < 12) return t('home.greetingMorning');
+    if (hour < 17) return t('home.greetingAfternoon');
+    return t('home.greetingEvening');
+  }, [t]);
 
   if (!colors) {
     return null;
@@ -520,7 +545,7 @@ export default function HomeScreen({ navigation }) {
     ...(categoriesReady
       ? homeCategories.slice(0, 5)
       : Array.from({ length: 5 }, (_, i) => ({ label: `skeleton-${i}`, skeleton: true }))),
-    { label: 'All', icon: 'grid', color: colors.warning, isMore: true, count: homeCategories.length },
+    { label: t('home.allCategories'), icon: 'grid', color: colors.warning, isMore: true, count: homeCategories.length },
   ];
   const CATEGORY_COLS = 3;
   const categoryGap = 8;
@@ -571,13 +596,13 @@ export default function HomeScreen({ navigation }) {
               <View style={[styles.storeTypePill, { backgroundColor: accentSoft }]}>
                 <Icon name={typeIcon} size={8} color={accent} />
                 <Text style={[styles.storeTypeText, { color: accent }]}>
-                  {isShop ? 'STORE' : 'INDIVIDUAL'}
+                  {isShop ? t('item.store') : t('item.individual')}
                 </Text>
               </View>
               {store.verified ? (
                 <View style={[styles.storeTypePill, { backgroundColor: `${colors.info}20` }]}>
                   <Icon name="checkmark-circle" size={8} color={colors.info} />
-                  <Text style={[styles.storeTypeText, { color: colors.info }]}>VERIFIED</Text>
+                  <Text style={[styles.storeTypeText, { color: colors.info }]}>{t('home.verified')}</Text>
                 </View>
               ) : null}
             </View>
@@ -586,7 +611,7 @@ export default function HomeScreen({ navigation }) {
 
         <View style={styles.storeSubRow}>
           <Text style={[styles.storeMeta, { color: accent }]} numberOfLines={1}>
-            {[store.category || (isShop ? 'Store' : 'Individual'), String(store.location || '').split(',')[0]]
+            {[store.category || (isShop ? t('home.storeLabel') : t('home.individualLabel')), String(store.location || '').split(',')[0]]
               .filter(Boolean)
               .join(' · ')}
           </Text>
@@ -597,11 +622,11 @@ export default function HomeScreen({ navigation }) {
         <View style={styles.storeStats}>
           <View style={styles.storeStat}>
             <Icon name="star" size={10} color={rating > 0 ? colors.warning : colors.textMuted} />
-            <Text style={styles.storeStatText}>{rating > 0 ? rating.toFixed(1) : 'New'}</Text>
+            <Text style={styles.storeStatText}>{rating > 0 ? rating.toFixed(1) : t('common.new')}</Text>
           </View>
           <View style={styles.storeStat}>
             <Icon name="cube-outline" size={10} color={colors.textMuted} />
-            <Text style={styles.storeStatText}>{Number(store.listingCount) || 0} items</Text>
+            <Text style={styles.storeStatText}>{t('home.itemCount', { count: Number(store.listingCount) || 0 })}</Text>
           </View>
           {distance ? (
             <View style={styles.storeStat}>
@@ -622,10 +647,10 @@ export default function HomeScreen({ navigation }) {
         colors={colors}
         icon="rocket"
         tint={colors.danger}
-        title="Urgent Sell"
-        subtitle="Boosted by sellers who want to sell fast"
+        title={t('home.urgentTitle')}
+        subtitle={t('home.urgentSubtitle')}
         onViewAll={() =>
-          openCollection({ featured: true, sort: 'newest', title: 'Urgent Sell', subtitle: 'Boosted items near you' })
+          openCollection({ featured: true, sort: 'newest', title: t('home.urgentTitle'), subtitle: t('home.urgentListSubtitle') })
         }
         items={urgent}
         onPressItem={openItem}
@@ -640,9 +665,9 @@ export default function HomeScreen({ navigation }) {
         colors={colors}
         icon="flame"
         tint={colors.danger}
-        title="Trending near you"
-        subtitle="Most viewed items around you"
-        onViewAll={() => openCollection({ sort: 'trending', title: 'Trending near you', subtitle: 'Most viewed around you' })}
+        title={t('home.trendingTitle')}
+        subtitle={t('home.trendingSubtitle')}
+        onViewAll={() => openCollection({ sort: 'trending', title: t('home.trendingTitle'), subtitle: t('home.trendingListSubtitle') })}
         items={trending}
         onPressItem={openItem}
       />
@@ -656,10 +681,10 @@ export default function HomeScreen({ navigation }) {
         colors={colors}
         icon="sparkles"
         tint={colors.primary}
-        title="Picked for you"
-        subtitle="Based on what you browse and save"
+        title={t('home.pickedTitle')}
+        subtitle={t('home.pickedSubtitle')}
         onViewAll={() =>
-          openCollection({ sort: 'recommended', title: 'Picked for you', subtitle: 'Based on your interests' })
+          openCollection({ sort: 'recommended', title: t('home.pickedTitle'), subtitle: t('home.pickedListSubtitle') })
         }
         items={forYou}
         onPressItem={openItem}
@@ -674,8 +699,8 @@ export default function HomeScreen({ navigation }) {
         colors={colors}
         icon="bookmark"
         tint={colors.primary}
-        title="Pinned sellers"
-        subtitle="Your favourite sellers saved for quick access"
+        title={t('home.pinnedTitle')}
+        subtitle={t('home.pinnedSubtitle')}
         onViewAll={openSellers}
       />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.storeRow}>
@@ -718,6 +743,9 @@ export default function HomeScreen({ navigation }) {
             </View>
             <View style={styles.headerActions}>
               <TesterModeButton style={styles.testerBtn} />
+              <PressableScale contentStyle={styles.headerBtn} hitSlop={6} scaleTo={0.92} onPress={() => navigation.navigate(ROUTES.DEAL_AREA_MAP)}>
+                <Icon name="map-outline" size={20} color={colors.onGradient} />
+              </PressableScale>
               <PressableScale contentStyle={styles.headerBtn} hitSlop={6} scaleTo={0.92} onPress={() => requireLogin('save', () => navigation.navigate(ROUTES.WISHLIST))}>
                 <Icon name="heart-outline" size={20} color={colors.onGradient} />
               </PressableScale>
@@ -751,13 +779,13 @@ export default function HomeScreen({ navigation }) {
             ) : null}
           </View>
           <Reanimated.Text entering={enterUp(1, 90)} style={styles.headline}>
-            What are you looking for today?
+            {t('home.headline')}
           </Reanimated.Text>
         </LinearGradient>
 
         <View style={styles.searchWrap}>
           <SearchBar
-            placeholder="Search products, stores, sellers..."
+            placeholder={t('home.searchPlaceholder')}
             onPress={() => navigation.navigate(ROUTES.SEARCH_RESULTS)}
           />
         </View>
@@ -771,9 +799,9 @@ export default function HomeScreen({ navigation }) {
       >
         <View style={styles.categoryBlock}>
           <View style={styles.miniHeader}>
-            <Text style={styles.miniTitle}>Categories</Text>
+            <Text style={styles.miniTitle}>{t('home.categories')}</Text>
             <Pressable onPress={() => navigation.navigate(ROUTES.ALL_CATEGORIES)} hitSlop={8} style={styles.viewAll}>
-              <Text style={styles.viewAllText}>See all</Text>
+              <Text style={styles.viewAllText}>{t('common.seeAll')}</Text>
               <Icon name="chevron-forward" size={14} color={colors.link} />
             </Pressable>
           </View>
@@ -794,8 +822,8 @@ export default function HomeScreen({ navigation }) {
                 );
               }
               const countLabel = cat.isMore
-                ? `${cat.count} categor${cat.count === 1 ? 'y' : 'ies'}`
-                : `${cat.count} item${cat.count === 1 ? '' : 's'}`;
+                ? t('home.categoryCount', { count: cat.count })
+                : t('home.itemCount', { count: cat.count });
               const countPending = cat.isMore ? !categoriesReady : !countsReady && !cat.count;
               return (
                 <PressableScale
@@ -832,9 +860,9 @@ export default function HomeScreen({ navigation }) {
             <EmptyState
               compact
               icon="storefront-outline"
-              title="No items yet"
-              body="Be the first to list something. Your posts will show up here for buyers nearby."
-              buttonLabel="Post your first item"
+              title={t('home.emptyTitle')}
+              body={t('home.emptyBody')}
+              buttonLabel={t('home.emptyButton')}
               onButtonPress={() => requireLogin('sell', () => navigateToTab(navigation, TABS.POST))}
             />
           ) : (
@@ -845,6 +873,7 @@ export default function HomeScreen({ navigation }) {
           )
         ) : (
           <>
+            <FlashDealsRail navigation={navigation} coords={userCoords} />
             {urgent.length > 0 ? (
               <>
                 {urgentSection}
@@ -866,8 +895,8 @@ export default function HomeScreen({ navigation }) {
                   colors={colors}
                   icon="apps"
                   tint={colors.info}
-                  title="Popular categories"
-                  subtitle="What people near you are buying"
+                  title={t('home.popularTitle')}
+                  subtitle={t('home.popularSubtitle')}
                   onViewAll={() => openCategory(activeCategory)}
                 />
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabRow}>
@@ -895,10 +924,10 @@ export default function HomeScreen({ navigation }) {
               colors={colors}
               icon="flash"
               tint={colors.warning}
-              title="Just listed"
-              subtitle="Fresh items posted recently"
+              title={t('home.freshTitle')}
+              subtitle={t('home.freshSubtitle')}
               onViewAll={() =>
-                openCollection({ sort: 'newest', title: 'Just listed', subtitle: 'Freshest first' })
+                openCollection({ sort: 'newest', title: t('home.freshTitle'), subtitle: t('home.freshListSubtitle') })
               }
               items={fresh}
               onPressItem={openItem}
@@ -916,15 +945,15 @@ export default function HomeScreen({ navigation }) {
                 <Float distance={3} duration={1400}>
                   <View style={styles.sellIcon}>
                     <Wiggle angle={10} every={3000} delay={1200}>
-                      <Icon name="camera" size={22} color={colors.primary} />
+                      <Icon name="camera" size={22} color={colors.icon} />
                     </Wiggle>
                   </View>
                 </Float>
                 <View style={styles.sellCopy}>
-                  <Text style={styles.sellTitle}>Sell in 30 seconds</Text>
-                  <Text style={styles.sellBody}>Snap a photo, set a price and reach buyers nearby.</Text>
+                  <Text style={styles.sellTitle}>{t('home.sellTitle')}</Text>
+                  <Text style={styles.sellBody}>{t('home.sellBody')}</Text>
                   <View style={styles.sellPerks}>
-                    {['Free', 'AI fill', 'Local buyers'].map((perk) => (
+                    {[t('home.perkFree'), t('home.perkAiFill'), t('home.perkLocalBuyers')].map((perk) => (
                       <View key={perk} style={styles.sellPerk}>
                         <Icon name="checkmark-circle" size={11} color={colors.onGradient} />
                         <Text style={styles.sellPerkText}>{perk}</Text>
@@ -938,8 +967,8 @@ export default function HomeScreen({ navigation }) {
                     contentStyle={styles.sellButton}
                     onPress={() => requireLogin('sell', () => navigateToTab(navigation, TABS.POST))}
                   >
-                    <Icon name="add" size={16} color={colors.primary} />
-                    <Text style={styles.sellButtonText}>Post</Text>
+                    <Icon name="add" size={16} color={colors.icon} />
+                    <Text style={styles.sellButtonText}>{t('common.post')}</Text>
                   </PressableScale>
                 </Pulse>
               </LinearGradient>
@@ -952,14 +981,14 @@ export default function HomeScreen({ navigation }) {
                 colors={colors}
                 icon="pricetags"
                 tint={colors.success}
-                title={`Under ${formatPrice(BUDGET_LIMIT)}`}
-                subtitle="Budget-friendly picks near you"
+                title={t('home.budgetTitle', { price: formatPrice(BUDGET_LIMIT) })}
+                subtitle={t('home.budgetSubtitle')}
                 onViewAll={() =>
                   openCollection({
                     maxPrice: BUDGET_LIMIT,
                     sort: 'price-low',
-                    title: `Under ${formatPrice(BUDGET_LIMIT)}`,
-                    subtitle: 'Cheapest first',
+                    title: t('home.budgetTitle', { price: formatPrice(BUDGET_LIMIT) }),
+                    subtitle: t('home.budgetListSubtitle'),
                   })
                 }
                 items={budget}
@@ -975,8 +1004,8 @@ export default function HomeScreen({ navigation }) {
                 colors={colors}
                 icon="time"
                 tint={colors.info}
-                title="Recently viewed"
-                subtitle="Pick up where you left off"
+                title={t('home.recentTitle')}
+                subtitle={t('home.recentSubtitle')}
                 onViewAll={() => navigation.navigate(ROUTES.RECENTLY_VIEWED)}
                 items={recent}
                 onPressItem={openItem}
@@ -1007,6 +1036,7 @@ function compareTrendingNear(a, b) {
 }
 
 function SectionHeader({ styles, colors, icon, tint, title, subtitle, onViewAll }) {
+  const { t } = useTranslation();
   const [wiggleDelay] = useState(() => 600 + Math.round(Math.random() * 2400));
   return (
     <View style={styles.sectionHeader}>
@@ -1021,7 +1051,7 @@ function SectionHeader({ styles, colors, icon, tint, title, subtitle, onViewAll 
       </View>
       {onViewAll ? (
         <Pressable onPress={onViewAll} hitSlop={8} style={styles.viewAll}>
-          <Text style={styles.viewAllText}>See all</Text>
+          <Text style={styles.viewAllText}>{t('common.seeAll')}</Text>
           <Icon name="chevron-forward" size={14} color={colors.link} />
         </Pressable>
       ) : null}

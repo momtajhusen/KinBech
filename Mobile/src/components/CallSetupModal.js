@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { FadeIn, FadeInDown, ZoomIn, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -9,6 +10,7 @@ import { callHaptic } from '../services/callHaptics';
 import { useTheme, useThemedStyles } from '../theme';
 
 function StepRow({ step, index, onAction, styles, colors }) {
+  const { t } = useTranslation();
   return (
     <Reanimated.View entering={FadeInDown.delay(120 + index * 70).duration(380)} style={[styles.step, step.done && styles.stepDone]}>
       <View style={[styles.stepIcon, step.done && styles.stepIconDone]}>
@@ -17,12 +19,12 @@ function StepRow({ step, index, onAction, styles, colors }) {
             <Icon name="checkmark" size={20} color={colors.onPrimary} />
           </Reanimated.View>
         ) : (
-          <Icon name={step.icon} size={20} color={colors.primary} />
+          <Icon name={step.icon} size={20} color={colors.icon} />
         )}
       </View>
       <View style={styles.stepCopy}>
         <Text style={styles.stepTitle}>{step.title}</Text>
-        <Text style={styles.stepHint}>{step.done ? 'Done' : step.hint}</Text>
+        <Text style={styles.stepHint}>{step.done ? t('callSetup.done') : step.hint}</Text>
       </View>
       {step.done ? null : (
         <PressableScale contentStyle={styles.stepBtn} onPress={() => onAction(step)}>
@@ -35,6 +37,7 @@ function StepRow({ step, index, onAction, styles, colors }) {
 
 /** Sheet listing every switch calls need, rechecked whenever the user comes back from Settings. */
 export default function CallSetupModal() {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [visible, setVisible] = useState(false);
@@ -95,7 +98,7 @@ export default function CallSetupModal() {
 
   const bar = useAnimatedStyle(() => ({ width: `${Math.max(6, progress.value * 100)}%` }));
 
-  const primaryLabel = allDone ? 'All set, close' : 'Fix next step';
+  const primaryLabel = allDone ? t('callSetup.allSetClose') : t('callSetup.fixNext');
 
   return (
     <Modal
@@ -115,11 +118,11 @@ export default function CallSetupModal() {
                   <Icon name={allDone ? 'checkmark-done' : 'call'} size={30} color={colors.onGradient} />
                 </Wiggle>
               </LinearGradient>
-              <Text style={styles.title}>{allDone ? 'Calls are ready' : 'Never miss a call'}</Text>
+              <Text style={styles.title}>{allDone ? t('callSetup.readyTitle') : t('callSetup.title')}</Text>
               <Text style={styles.subtitle}>
                 {allDone
-                  ? 'KinBech calls will ring even when the app is closed or the phone is locked.'
-                  : 'Turn these on so buyers and sellers can reach you even when KinBech is closed or your phone is locked.'}
+                  ? t('callSetup.readyBody')
+                  : t('callSetup.body')}
               </Text>
             </View>
 
@@ -153,7 +156,7 @@ export default function CallSetupModal() {
 
             {allDone ? null : (
               <Pressable onPress={() => closeCallSetup({ notNow: true })} hitSlop={10} style={styles.notNow}>
-                <Text style={styles.notNowText}>Not now</Text>
+                <Text style={styles.notNowText}>{t('callSetup.notNow')}</Text>
               </Pressable>
             )}
           </Reanimated.View>

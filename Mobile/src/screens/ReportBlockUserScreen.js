@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useTheme, useThemedStyles, ThemeStatusBar, formTextareaStyle } from '../theme';
 import {
   Text,
@@ -36,16 +37,16 @@ const LISTING_REASONS = [
     icon: 'close-circle-outline',
     iconBg: 'iconBackground',
     iconColor: 'gradientStart',
-    title: 'Not available / already sold',
-    subtitle: 'The item is gone but the listing is still up',
+    title: 'reportUser.reasons.notAvailable.title',
+    subtitle: 'reportUser.reasons.notAvailable.subtitle',
   },
   {
     key: 'no-show',
     icon: 'time-outline',
     iconBg: 'supportSafetyBg',
     iconColor: 'supportSafetyIcon',
-    title: 'Did not show up',
-    subtitle: 'Confirmed a meetup and never came',
+    title: 'reportUser.reasons.noShow.title',
+    subtitle: 'reportUser.reasons.noShow.subtitle',
   },
 ];
 
@@ -55,46 +56,47 @@ const REASONS = [
     icon: 'warning-outline',
     iconBg: 'dangerBackground',
     iconColor: 'danger',
-    title: 'Scam or fraud',
-    subtitle: 'Asked for advance payment, fake payment proof, or tried to cheat',
+    title: 'reportUser.reasons.scam.title',
+    subtitle: 'reportUser.reasons.scam.subtitle',
   },
   {
     key: 'spam',
     icon: 'megaphone-outline',
     iconBg: 'dangerBackground',
     iconColor: 'danger',
-    title: 'Spam',
-    subtitle: 'Repeated or unwanted messages and listings',
+    title: 'reportUser.reasons.spam.title',
+    subtitle: 'reportUser.reasons.spam.subtitle',
   },
   {
     key: 'fake-listing',
     icon: 'document-text-outline',
     iconBg: 'supportSafetyBg',
     iconColor: 'supportSafetyIcon',
-    title: 'Fake Listing',
-    subtitle: 'The listing is fake or misleading',
+    title: 'reportUser.reasons.fakeListing.title',
+    subtitle: 'reportUser.reasons.fakeListing.subtitle',
   },
   {
     key: 'inappropriate',
     icon: 'person-outline',
     iconBg: 'iconBackground',
     iconColor: 'gradientStart',
-    title: 'Inappropriate Behavior',
-    subtitle: 'Harassment, abusive or rude behavior',
+    title: 'reportUser.reasons.inappropriate.title',
+    subtitle: 'reportUser.reasons.inappropriate.subtitle',
   },
   {
     key: 'other',
     icon: 'ellipsis-horizontal',
     iconBg: 'pastelCyan',
     iconColor: 'menuCyan',
-    title: 'Other',
-    subtitle: 'Something else that violates our policies',
+    title: 'reportUser.reasons.other.title',
+    subtitle: 'reportUser.reasons.other.subtitle',
   },
 ];
 
 const MAX_LENGTH = 500;
 
 export default function ReportBlockUserScreen({ navigation, route }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
 
@@ -120,16 +122,16 @@ export default function ReportBlockUserScreen({ navigation, route }) {
   const handleSubmit = async () => {
     if (!selectedReason) {
       setAlertConfig(showErrorAlert({
-        title: 'Select a reason',
-        message: 'Please choose why you are reporting this user.',
+        title: t('reportUser.alerts.selectReasonTitle'),
+        message: t('reportUser.alerts.selectReasonMessage'),
         onConfirm: () => setAlertConfig(null),
       }));
       return;
     }
     if (!userId) {
       setAlertConfig(showErrorAlert({
-        title: 'User not found',
-        message: 'Unable to report this user.',
+        title: t('reportUser.alerts.userNotFoundTitle'),
+        message: t('reportUser.alerts.userNotFoundMessage'),
         onConfirm: () => setAlertConfig(null),
       }));
       return;
@@ -148,7 +150,7 @@ export default function ReportBlockUserScreen({ navigation, route }) {
       setLoading(false);
       if (error) {
         setAlertConfig(showErrorAlert({
-          title: 'Report failed',
+          title: t('reportUser.alerts.failedTitle'),
           message: error,
           onConfirm: () => setAlertConfig(null),
         }));
@@ -156,10 +158,10 @@ export default function ReportBlockUserScreen({ navigation, route }) {
       }
       
       setAlertConfig(showSuccessAlert({
-        title: data?.duplicate ? 'Already reported' : 'Report Submitted',
+        title: data?.duplicate ? t('reportUser.alerts.alreadyReported') : t('reportUser.alerts.submittedTitle'),
         message: selectedReason === 'not-available'
-          ? 'Thanks. If more buyers say the same, the listing is hidden automatically.'
-          : 'Thank you for helping keep our community safe.',
+          ? t('reportUser.alerts.notAvailableThanks')
+          : t('reportUser.alerts.submittedMessage'),
         onConfirm: () => {
           setAlertConfig(null);
           navigation.goBack();
@@ -168,8 +170,8 @@ export default function ReportBlockUserScreen({ navigation, route }) {
     } catch (err) {
       setLoading(false);
       setAlertConfig(showErrorAlert({
-        title: 'Error',
-        message: 'Failed to submit report. Please try again.',
+        title: t('reportUser.alerts.errorTitle'),
+        message: t('reportUser.alerts.errorMessage'),
         onConfirm: () => setAlertConfig(null),
       }));
     }
@@ -181,7 +183,7 @@ export default function ReportBlockUserScreen({ navigation, route }) {
         <Pressable onPress={() => navigation.goBack()} hitSlop={12}>
           <Icon name="arrow-back" size={24} color={colors.text} />
         </Pressable>
-        <Text style={styles.headerTitle}>Report User</Text>
+        <Text style={styles.headerTitle}>{t('reportUser.title')}</Text>
         <View style={{ width: 24 }} />
       </View>
 
@@ -199,13 +201,13 @@ export default function ReportBlockUserScreen({ navigation, route }) {
           </View>
         </View>
 
-        <Text style={styles.title}>Help us keep the community safe</Text>
+        <Text style={styles.title}>{t('reportUser.heading')}</Text>
         <Text style={styles.subtitle}>
-          Your report is private and helps us take action against inappropriate users.
+          {t('reportUser.subheading')}
         </Text>
 
         <Text style={styles.sectionLabel}>
-          {listingTitle ? `What happened with "${listingTitle}"?` : 'Why are you reporting this user?'}
+          {listingTitle ? t('reportUser.whatHappened', { title: listingTitle }) : t('reportUser.whyReporting')}
         </Text>
         <View style={styles.reasonsCard}>
           {(resolvedReasons || []).map((reason, index) => {
@@ -223,8 +225,8 @@ export default function ReportBlockUserScreen({ navigation, route }) {
                   <Icon name={reason.icon} size={20} color={reason.iconColor} />
                 </View>
                 <View style={styles.reasonTextWrap}>
-                  <Text style={styles.reasonTitle}>{reason.title}</Text>
-                  <Text style={styles.reasonSubtitle}>{reason.subtitle}</Text>
+                  <Text style={styles.reasonTitle}>{t(reason.title)}</Text>
+                  <Text style={styles.reasonSubtitle}>{t(reason.subtitle)}</Text>
                 </View>
                 <View style={[styles.radioOuter, selected && styles.radioOuterSelected]}>
                   {selected && <View style={styles.radioInner} />}
@@ -234,10 +236,10 @@ export default function ReportBlockUserScreen({ navigation, route }) {
           })}
         </View>
 
-        <Text style={styles.sectionLabel}>Additional details (optional)</Text>
+        <Text style={styles.sectionLabel}>{t('reportUser.detailsLabel')}</Text>
         <View style={styles.textAreaWrap}>
           <TextInput
-            placeholder="Please provide more details..."
+            placeholder={t('reportUser.detailsPlaceholder')}
             placeholderTextColor={colors.textTertiary}
             multiline
             maxLength={MAX_LENGTH}
@@ -255,9 +257,9 @@ export default function ReportBlockUserScreen({ navigation, route }) {
             <Icon name="shield-outline" size={20} color={colors.gradientStart} />
           </View>
           <View style={styles.blockTextWrap}>
-            <Text style={styles.blockTitle}>Also block this user</Text>
+            <Text style={styles.blockTitle}>{t('reportUser.alsoBlock')}</Text>
             <Text style={styles.blockSubtitle}>
-              You won't be able to see or contact each other.
+              {t('reportUser.alsoBlockHint')}
             </Text>
           </View>
           <Switch
@@ -280,14 +282,14 @@ export default function ReportBlockUserScreen({ navigation, route }) {
             ) : (
               <>
                 <Icon name="shield-checkmark-outline" size={18} color={colors.white} />
-                <Text style={styles.submitLabel}>Submit Report</Text>
+                <Text style={styles.submitLabel}>{t('reportUser.submit')}</Text>
               </>
             )}
           </LinearGradient>
         </Pressable>
 
         <Pressable onPress={() => navigation.goBack()} style={styles.cancelButton}>
-          <Text style={styles.cancelLabel}>Cancel</Text>
+          <Text style={styles.cancelLabel}>{t('reportUser.cancel')}</Text>
         </Pressable>
       </FormScroll>
 

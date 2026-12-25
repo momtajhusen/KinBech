@@ -202,11 +202,13 @@ async function getMyShopAnalytics(req, res, next) {
         ratingAverage: shop.ratingAverage,
         reviewCount: shop.reviewCount,
         profileViews: shop.profileViews ?? 0,
+        showroomVisits: (Number(shop.showroomVisits) || 0) + (Number(req.user?.showroomVisits) || 0),
       },
       period: period.key,
       periodDays: metricDays,
       summary: {
         profileViews: periodViews.profileViews,
+        showroomVisits: (Number(shop.showroomVisits) || 0) + (Number(req.user?.showroomVisits) || 0),
         listingViews: periodViews.listingViews || totalListingViews,
         totalInquiries: periodInquiries,
         totalInquiriesAllTime,

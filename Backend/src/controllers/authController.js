@@ -9,7 +9,15 @@ const { normalizePhone } = require('../utils/phone');
 const { phoneVisible, publicUser } = require('../utils/token');
 const { blockOf, blockedUserIdsOf } = require('../utils/blocks');
 const { applySellerModeChange, checkSellerModeChange, sellerModeStatus } = require('../utils/sellerMode');
-const { ensureReferralCode, applyReferralCode } = require('../utils/referral');
+const {
+  ensureReferralCode,
+  applyReferralCode,
+  referralHistory,
+  referralTotals,
+  referralInviter,
+  getReferralSettings,
+  buildReferralLink,
+} = require('../utils/referral');
 const { computeLiveMetrics, detectAndAlertAnomalies } = require('../utils/platformBI');
 const { getPlatformSettings, savePlatformSettings } = require('../utils/platformSettings');
 const listingQueryCache = require('../utils/listingQueryCache');
@@ -36,9 +44,15 @@ const {
   enableRefresh,
   reissueToken,
   clientIp,
+  describeDevice,
   installIdOf,
 } = require('../utils/sessions');
+const { saveUserDevice } = require('../utils/pushDevices');
 const OtpEvent = require('../models/OtpEvent');
+
+function referralContext(req) {
+  return { installId: installIdOf(req), ip: clientIp(req) };
+}
 
 function logOtpEvent(req, phone, event, user = null) {
   OtpEvent.create({
@@ -268,7 +282,7 @@ async function verifyOtp(req, res, next) {
 
     // Optional referral on first OTP verify
     if (isNewUser && req.body.referralCode) {
-      await applyReferralCode(user, req.body.referralCode);
+      await applyReferralCode(user, req.body.referralCode, referralContext(req));
     }
 
     const deletionCancelled = user.deletionScheduledFor ? await cancelDeletion(user._id) : false;
@@ -411,7 +425,7 @@ async function googleLogin(req, res, next) {
 
     await ensureReferralCode(user);
     if (isNewUser && req.body.referralCode) {
-      await applyReferralCode(user, req.body.referralCode);
+      await applyReferralCode(user, req.body.referralCode, referralContext(req));
     }
 
     const deletionCancelled = user.deletionScheduledFor ? await cancelDeletion(user._id) : false;
@@ -489,14 +503,39 @@ async function getLinkedAccount(req, res, next) {
 async function getReferral(req, res, next) {
   try {
     const code = await ensureReferralCode(req.user);
-    const invitedCount = await User.countDocuments({ referredBy: req.user._id });
+    const [invitedCount, history, totals, settings] = await Promise.all([
+      User.countDocuments({ referredBy: req.user._id }),
+      referralHistory(req.user._id),
+      referralTotals(req.user._id),
+      getReferralSettings(),
+    ]);
+    const referralLink = buildReferralLink(code);
     res.json({
       referralCode: code,
+      referralLink,
       featuredCredits: Math.max(0, Number(req.user.featuredCredits) || 0),
       invitedCount,
-      reward: 'Invite a friend — you get 1 free boost (24 hours Featured) when they join.',
-      shareMessage: `Join KinBech with my code ${code} and start buying & selling nearby. I get a free listing boost when you sign up!`,
+      ...totals,
+      history,
+      rules: {
+        milestone: settings.milestone,
+        referrerCredits: settings.referrerCredits,
+        inviteeCredits: settings.inviteeCredits,
+        monthlyCap: settings.monthlyCap,
+      },
+      reward: 'Invite a friend — you both get a free boost when they post their first listing.',
+      shareMessage: `Join KinBech with my code ${code} and start buying & selling nearby: ${referralLink}`,
     });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function getReferralInvite(req, res, next) {
+  try {
+    const invite = await referralInviter(req.params.code);
+    if (!invite) return res.status(404).json({ message: 'This invite code was not found' });
+    res.json(invite);
   } catch (error) {
     next(error);
   }
@@ -504,7 +543,7 @@ async function getReferral(req, res, next) {
 
 async function applyMyReferral(req, res, next) {
   try {
-    const result = await applyReferralCode(req.user, req.body.code || req.body.referralCode);
+    const result = await applyReferralCode(req.user, req.body.code || req.body.referralCode, referralContext(req));
     if (!result.ok) {
       return res.status(400).json({ message: result.message });
     }
@@ -543,7 +582,7 @@ async function completeSignup(req, res, next) {
     user.name = name;
     await ensureReferralCode(user);
     if (req.body.referralCode && !user.referredBy) {
-      await applyReferralCode(user, req.body.referralCode);
+      await applyReferralCode(user, req.body.referralCode, referralContext(req));
     }
     await user.save();
 
@@ -603,7 +642,7 @@ async function updateMe(req, res, next) {
 
     await ensureReferralCode(req.user);
     if (req.body.referralCode) {
-      await applyReferralCode(req.user, req.body.referralCode);
+      await applyReferralCode(req.user, req.body.referralCode, referralContext(req));
     }
 
     await req.user.save();
@@ -1474,12 +1513,9 @@ async function saveDeviceToken(req, res, next) {
     if (!token) {
       return res.status(400).json({ message: 'token is required' });
     }
-    // One phone rings for one account: drop this token from anyone who signed in on it before.
-    await User.updateMany({ fcmToken: token, _id: { $ne: req.user._id } }, { $set: { fcmToken: '' } });
-    if (req.user.fcmToken !== token) {
-      await User.updateOne({ _id: req.user._id }, { $set: { fcmToken: token } });
-      req.user.fcmToken = token;
-    }
+    const { installId, platform, deviceName } = describeDevice(req);
+    await saveUserDevice(req.user._id, { token, installId, platform, deviceName });
+    req.user.fcmToken = token;
     res.json({ ok: true });
   } catch (error) {
     next(error);
@@ -1891,6 +1927,7 @@ module.exports = {
   getBlockedUsers,
   getReferral,
   applyMyReferral,
+  getReferralInvite,
   adminLogin,
   getAllAdmins,
   createAdmin,

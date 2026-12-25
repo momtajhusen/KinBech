@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import Icon from '../../components/Icon';
 import {
   AdminActions,
@@ -24,14 +25,15 @@ import { useAdminStyles as useThemedStyles, useAdminTheme as useTheme } from '..
 import { formatDateTime, formatNpr, timeAgo, waitingFor } from '../../utils/admin';
 
 const STATUSES = [
-  { value: 'pending', label: 'Pending', icon: 'time' },
-  { value: 'approved', label: 'Approved', icon: 'checkmark-circle' },
-  { value: 'rejected', label: 'Rejected', icon: 'close-circle' },
-  { value: 'failed', label: 'Failed', icon: 'alert-circle' },
-  { value: 'cancelled', label: 'Cancelled', icon: 'ban' },
+  { value: 'pending', labelKey: 'adminPayments.filters.pending', icon: 'time' },
+  { value: 'approved', labelKey: 'adminPayments.filters.approved', icon: 'checkmark-circle' },
+  { value: 'rejected', labelKey: 'adminPayments.filters.rejected', icon: 'close-circle' },
+  { value: 'failed', labelKey: 'adminPayments.filters.failed', icon: 'alert-circle' },
+  { value: 'cancelled', labelKey: 'adminPayments.filters.cancelled', icon: 'ban' },
 ];
 
 export default function AdminPaymentsScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [status, setStatus] = useState('pending');
@@ -56,9 +58,15 @@ export default function AdminPaymentsScreen({ navigation }) {
 
   const approve = async (req) => {
     const ok = await confirmAction({
-      title: 'Approve payment?',
-      message: `Confirm you received ${formatNpr(req.price)} via ${req.methodLabel || req.method}${req.reference ? ` (ref ${req.reference})` : ''}. ${req.user?.name || 'The user'} gets ${req.planName} right away.`,
-      confirmText: 'Approve',
+      title: t('adminPayments.approveTitle'),
+      message: t(req.reference ? 'adminPayments.approveMessageRef' : 'adminPayments.approveMessage', {
+        amount: formatNpr(req.price),
+        method: req.methodLabel || req.method,
+        reference: req.reference,
+        name: req.user?.name || t('adminPayments.theUser'),
+        plan: req.planName,
+      }),
+      confirmText: t('adminPayments.approve'),
     });
     if (!ok) return;
     const { error } = await api.adminApprovePayment(req.id);
@@ -71,12 +79,12 @@ export default function AdminPaymentsScreen({ navigation }) {
 
   const reject = async (req) => {
     const reason = await ask({
-      title: 'Reject payment',
-      message: 'The user sees this reason.',
-      placeholder: 'e.g. No payment found with this reference',
+      title: t('adminPayments.rejectTitle'),
+      message: t('adminPayments.rejectMessage'),
+      placeholder: t('adminPayments.rejectPlaceholder'),
       required: true,
       destructive: true,
-      confirmText: 'Reject',
+      confirmText: t('adminPayments.reject'),
       maxLength: 300,
     });
     if (reason === null) return;
@@ -92,7 +100,7 @@ export default function AdminPaymentsScreen({ navigation }) {
     <AdminCard>
       <View style={styles.row}>
         <Pulse active={item.status === 'pending'} to={1.1} pause={2000} style={styles.icon}>
-          <Icon name="wallet" size={16} color={colors.primary} />
+          <Icon name="wallet" size={16} color={colors.icon} />
         </Pulse>
         <View style={styles.flex1}>
           <Text style={styles.plan} numberOfLines={1}>{item.planName}</Text>
@@ -100,7 +108,7 @@ export default function AdminPaymentsScreen({ navigation }) {
             <Icon name="receipt-outline" size={11} color={colors.textMuted} />
             <Text style={styles.receipt}>
               {item.receiptNo} · {timeAgo(item.createdAt)}
-              {item.status === 'pending' ? ` · waiting ${waitingFor(item.createdAt)}` : ''}
+              {item.status === 'pending' ? ` · ${t('adminPayments.waiting', { time: waitingFor(item.createdAt) })}` : ''}
             </Text>
           </View>
         </View>
@@ -111,25 +119,25 @@ export default function AdminPaymentsScreen({ navigation }) {
       </View>
 
       <View style={styles.details}>
-        <Detail styles={styles} colors={colors} icon="person" label="User" value={[item.user?.name, item.user?.phone].filter(Boolean).join(' · ') || 'Unknown'} />
-        <Detail styles={styles} colors={colors} icon="card" label="Method" value={item.methodLabel || item.method} />
-        {item.reference ? <Detail styles={styles} colors={colors} icon="pricetag" label="Reference" value={item.reference} /> : null}
-        <Detail styles={styles} colors={colors} icon="calendar" label="Duration" value={`${item.durationDays || 0} days`} />
-        {item.note ? <Detail styles={styles} colors={colors} icon="document-text" label="Note" value={item.note} /> : null}
-        {item.rejectReason ? <Detail styles={styles} colors={colors} icon="close-circle" label="Reason" value={item.rejectReason} /> : null}
-        {item.reviewedBy ? <Detail styles={styles} colors={colors} icon="shield-checkmark" label="Reviewed by" value={item.reviewedBy} /> : null}
+        <Detail styles={styles} colors={colors} icon="person" label={t('adminPayments.detail.user')} value={[item.user?.name, item.user?.phone].filter(Boolean).join(' · ') || t('adminPayments.unknown')} />
+        <Detail styles={styles} colors={colors} icon="card" label={t('adminPayments.detail.method')} value={item.methodLabel || item.method} />
+        {item.reference ? <Detail styles={styles} colors={colors} icon="pricetag" label={t('adminPayments.detail.reference')} value={item.reference} /> : null}
+        <Detail styles={styles} colors={colors} icon="calendar" label={t('adminPayments.detail.duration')} value={t('adminPayments.days', { count: item.durationDays || 0 })} />
+        {item.note ? <Detail styles={styles} colors={colors} icon="document-text" label={t('adminPayments.detail.note')} value={item.note} /> : null}
+        {item.rejectReason ? <Detail styles={styles} colors={colors} icon="close-circle" label={t('adminPayments.detail.reason')} value={item.rejectReason} /> : null}
+        {item.reviewedBy ? <Detail styles={styles} colors={colors} icon="shield-checkmark" label={t('adminPayments.detail.reviewedBy')} value={item.reviewedBy} /> : null}
       </View>
 
       <MetaRow>
         <MetaChip icon="calendar" label={formatDateTime(item.createdAt)} />
-        {item.gatewayMode === 'sandbox' ? <MetaChip icon="flask" tone="warning" label="Test payment" /> : null}
+        {item.gatewayMode === 'sandbox' ? <MetaChip icon="flask" tone="warning" label={t('adminPayments.testPayment')} /> : null}
       </MetaRow>
 
       {item.status === 'pending' ? (
         <AdminActions
           actions={[
-            { label: 'Approve', icon: 'checkmark-circle', tone: 'success', solid: true, onPress: () => approve(item) },
-            { label: 'Reject', icon: 'close-circle', tone: 'error', onPress: () => reject(item) },
+            { label: t('adminPayments.approve'), icon: 'checkmark-circle', tone: 'success', solid: true, onPress: () => approve(item) },
+            { label: t('adminPayments.reject'), icon: 'close-circle', tone: 'error', onPress: () => reject(item) },
           ]}
         />
       ) : null}
@@ -142,31 +150,31 @@ export default function AdminPaymentsScreen({ navigation }) {
         list={list}
         renderItem={renderItem}
         emptyIcon="wallet"
-        emptyTitle={status === 'pending' ? 'No payments waiting' : 'Nothing here'}
-        emptyBody="Plan purchase requests from users show up here."
+        emptyTitle={status === 'pending' ? t('adminPayments.empty.pendingTitle') : t('adminPayments.empty.title')}
+        emptyBody={t('adminPayments.empty.body')}
         header={
           <>
-            <AdminHeader icon="wallet" title="Payments" subtitle="Plan purchases and receipts" onBack={() => navigation.goBack()}>
+            <AdminHeader icon="wallet" title={t('adminPayments.title')} subtitle={t('adminPayments.subtitle')} onBack={() => navigation.goBack()}>
               <View style={styles.revenueRow}>
                 <Reanimated.View entering={enterCard(0, 60)} style={styles.revenueBox}>
                   <View style={styles.revenueIcon}>
-                    <Icon name="trending-up" size={14} color={colors.primary} />
+                    <Icon name="trending-up" size={14} color={colors.icon} />
                   </View>
                   <CountUp value={revenue.amount30d || 0} format={formatNpr} style={styles.revenueValue} />
-                  <Text style={styles.revenueLabel}>Last 30 days</Text>
+                  <Text style={styles.revenueLabel}>{t('adminPayments.last30Days')}</Text>
                 </Reanimated.View>
                 <Reanimated.View entering={enterCard(1, 60)} style={styles.revenueBox}>
                   <View style={styles.revenueIcon}>
-                    <Icon name="cash" size={14} color={colors.primary} />
+                    <Icon name="cash" size={14} color={colors.icon} />
                   </View>
                   <CountUp value={revenue.amount || 0} format={formatNpr} style={styles.revenueValue} />
-                  <Text style={styles.revenueLabel}>All time · {revenue.count || 0} paid</Text>
+                  <Text style={styles.revenueLabel}>{t('adminPayments.allTime', { count: revenue.count || 0 })}</Text>
                 </Reanimated.View>
               </View>
             </AdminHeader>
-            <AdminSearch value={query} onChangeText={setQuery} placeholder="Search name, phone or receipt" />
+            <AdminSearch value={query} onChangeText={setQuery} placeholder={t('adminPayments.search')} />
             <AdminChips
-              options={STATUSES.map((s) => ({ ...s, count: counts[s.value] || 0 }))}
+              options={STATUSES.map((s) => ({ ...s, label: t(s.labelKey), count: counts[s.value] || 0 }))}
               value={status}
               onChange={setStatus}
             />

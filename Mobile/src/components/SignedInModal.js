@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
+import i18n from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { Animated, Dimensions, Easing, Image, Modal, Pressable, Text, View } from 'react-native';
 import Icon from './Icon';
 import { GoogleLogo } from './GoogleButton';
@@ -87,32 +89,33 @@ function detailRows(info) {
   const { user, isNew, deletionCancelled } = info;
   if (isNew) {
     return [
-      { icon: 'person-circle', title: 'Set up your profile', text: 'Add your name, photo and location. It takes a minute.' },
-      { icon: 'storefront', title: 'Choose how you sell', text: 'As an individual, or open your own shop.' },
-      { icon: 'chatbubbles', title: 'Start chatting', text: 'Message sellers and buyers near you.' },
+      { icon: 'person-circle', title: i18n.t('signedIn.setupTitle'), text: i18n.t('signedIn.setupText') },
+      { icon: 'storefront', title: i18n.t('signedIn.chooseTitle'), text: i18n.t('signedIn.chooseText') },
+      { icon: 'chatbubbles', title: i18n.t('signedIn.chatTitle'), text: i18n.t('signedIn.chatText') },
     ];
   }
   const rows = [];
   if (deletionCancelled) {
-    rows.push({ icon: 'refresh', title: 'Account restored', text: 'Deletion was cancelled. Your listings and shop are visible again.' });
+    rows.push({ icon: 'refresh', title: i18n.t('signedIn.restoredTitle'), text: i18n.t('signedIn.restoredText') });
   }
   rows.push({
     icon: user?.sellerTypePreference === 'shop' ? 'storefront' : 'person',
-    title: user?.sellerTypePreference === 'shop' ? 'Selling as a shop' : 'Selling as an individual',
-    text: user?.location ? `Near ${user.location}` : 'Add your location to see deals nearby',
+    title: user?.sellerTypePreference === 'shop' ? i18n.t('signedIn.sellingShop') : i18n.t('signedIn.sellingIndividual'),
+    text: user?.location ? i18n.t('signedIn.near', { location: user.location }) : i18n.t('signedIn.addLocation'),
   });
   const since = memberSince(user?.joinedAt || user?.createdAt);
   const sold = Number(user?.soldCount) || 0;
   const bought = Number(user?.boughtCount) || 0;
   rows.push({
     icon: 'calendar',
-    title: since ? `Member since ${since}` : 'KinBech member',
-    text: sold || bought ? `${sold} sold · ${bought} bought` : 'Your chats, saved items and listings are synced',
+    title: since ? i18n.t('signedIn.memberSince', { date: since }) : i18n.t('signedIn.member'),
+    text: sold || bought ? i18n.t('signedIn.soldBought', { sold, bought }) : i18n.t('signedIn.synced'),
   });
   return rows;
 }
 
 export default function SignedInModal() {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [info, setInfo] = useState(null);
@@ -189,7 +192,7 @@ export default function SignedInModal() {
             ))}
             <View style={styles.statusPill}>
               <Icon name="checkmark-circle" size={13} color={colors.onGradient} />
-              <Text style={styles.statusText}>{isNew ? 'ACCOUNT CREATED' : 'SIGNED IN'}</Text>
+              <Text style={styles.statusText}>{isNew ? t('signedIn.accountCreated') : t('signedIn.signedIn')}</Text>
             </View>
 
             <View style={styles.avatarStage}>
@@ -213,7 +216,9 @@ export default function SignedInModal() {
 
           <View style={styles.body}>
             <Text style={styles.title}>
-              {isNew ? `Welcome to KinBech${firstName ? `, ${firstName}` : ''}!` : `Welcome back${firstName ? `, ${firstName}` : ''}!`}
+              {isNew
+                ? firstName ? t('signedIn.welcomeNewNamed', { name: firstName }) : t('signedIn.welcomeNew')
+                : firstName ? t('signedIn.welcomeBackNamed', { name: firstName }) : t('signedIn.welcomeBack')}
             </Text>
             {name ? <Text style={styles.name} numberOfLines={1}>{name}</Text> : null}
             {email ? (
@@ -250,11 +255,11 @@ export default function SignedInModal() {
 
             <Pressable onPress={close} style={({ pressed }) => [pressed && styles.pressed]}>
               <LinearGradient colors={colors.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.cta}>
-                <Text style={styles.ctaText}>{isNew ? 'Set up my profile' : 'Continue'}</Text>
+                <Text style={styles.ctaText}>{isNew ? t('signedIn.setupCta') : t('signedIn.continue')}</Text>
                 <Icon name="arrow-forward" size={18} color={colors.onGradient} />
               </LinearGradient>
             </Pressable>
-            <Text style={styles.footNote}>Signed in securely with Google</Text>
+            <Text style={styles.footNote}>{t('signedIn.footNote')}</Text>
           </View>
         </Animated.View>
       </View>

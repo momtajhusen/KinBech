@@ -58,13 +58,36 @@ function throttled(key) {
   return false;
 }
 
+function validCoords(coords) {
+  const lat = Number(coords?.lat);
+  const lng = Number(coords?.lng);
+  if (coords?.lat == null || coords?.lng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180 || (lat === 0 && lng === 0)) return null;
+  return { lat, lng };
+}
+
+/** Browse location and usual search radius, written at most once per throttle window. */
+async function rememberLocation(userId, coords, radiusKm) {
+  const point = validCoords(coords);
+  const radius = Number(radiusKm);
+  const hasRadius = Number.isFinite(radius) && radius > 0 && radius <= 500;
+  if (!point && !hasRadius) return;
+  if (throttled(`${userId}:where`)) return;
+  const set = {};
+  if (point) set.location = { ...point, at: new Date() };
+  if (hasRadius) set.radiusKm = Math.round(radius);
+  await UserInterest.updateOne({ user: userId }, { $set: set }, { upsert: true });
+}
+
 /**
  * Remembers a buyer action. `kind` is one of SIGNAL_WEIGHTS; pass the listing for view/save/chat,
  * `category` for a category tap, and `query` (plus optional category) for a search.
+ * `coords` ({ lat, lng }) and `radiusKm` from the same request keep the browse location fresh.
  */
-async function recordInterest(userId, { kind, listing = null, category = '', query = '' } = {}) {
+async function recordInterest(userId, { kind, listing = null, category = '', query = '', coords = null, radiusKm = null } = {}) {
   const weight = SIGNAL_WEIGHTS[kind];
   if (!userId || !weight) return;
+  await rememberLocation(userId, coords, radiusKm).catch(() => {});
   const ref = listing?._id || listing?.id || category || query;
   if (!ref || throttled(`${userId}:${kind}:${String(ref).toLowerCase()}`)) return;
 
@@ -211,6 +234,8 @@ async function topInterestCategories(userId, limit = 12) {
 }
 
 module.exports = {
+  safeKey,
+  listingTerms,
   interestScore,
   loadInterestProfile,
   rankForUser,

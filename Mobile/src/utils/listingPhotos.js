@@ -1,5 +1,6 @@
 import { Alert, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import i18n from 'i18next';
 import { requestPhotoSource } from '../components/PhotoSourceSheet';
 import { requestListingCapture } from '../components/ListingCamera';
 import { requestImageCrop } from '../components/ImageCropSheet';
@@ -79,16 +80,16 @@ function normalizeDurationMs(duration) {
 async function ensurePhotoPermission() {
   const library = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (library.status !== 'granted') {
-    Alert.alert('Photos permission', 'Allow photo access to upload listing images.');
+    Alert.alert(i18n.t('listingPhotos.photosPermissionTitle'), i18n.t('listingPhotos.photosPermissionBody'));
     return false;
   }
   return true;
 }
 
-async function ensureCameraPermission(message = 'Allow camera access to record a listing video.') {
+async function ensureCameraPermission(message = i18n.t('listingPhotos.cameraVideoBody')) {
   const camera = await ImagePicker.requestCameraPermissionsAsync();
   if (camera.status !== 'granted') {
-    Alert.alert('Camera permission', message);
+    Alert.alert(i18n.t('listingPhotos.cameraPermissionTitle'), message);
     return false;
   }
   return true;
@@ -104,7 +105,7 @@ export async function pickListingPhoto(slotType = 'main') {
   if (!source) return null;
 
   if (source === 'camera') {
-    const allowed = await ensureCameraPermission('Allow camera access to take a listing photo.');
+    const allowed = await ensureCameraPermission(i18n.t('listingPhotos.cameraPhotoBody'));
     if (!allowed) return null;
   } else {
     const allowed = await ensurePhotoPermission();
@@ -176,8 +177,8 @@ export async function recordListingVideo() {
   const durationMs = normalizeDurationMs(asset.duration);
   if (durationMs != null && durationMs > MAX_VIDEO_DURATION_SEC * 1000) {
     Alert.alert(
-      'Video too long',
-      `Please record a video of ${MAX_VIDEO_DURATION_SEC} seconds or less.`,
+      i18n.t('listingPhotos.videoTooLongTitle'),
+      i18n.t('listingPhotos.videoTooLongBody', { count: MAX_VIDEO_DURATION_SEC }),
     );
     return null;
   }

@@ -1,4 +1,5 @@
 import { Pressable, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import {
   findMatchingVariant,
   getAvailableValues,
@@ -15,6 +16,7 @@ export default function VariantPicker({
   styles,
   trailing,
 }) {
+  const { t } = useTranslation();
   if (!listing?.hasVariants) return null;
 
   const groups = getVariantGroups(listing);
@@ -76,7 +78,7 @@ export default function VariantPicker({
           {trailing || null}
         </View>
         <Text style={styles.variantPickerStock}>
-          {stock > 0 ? `${stock} in stock` : 'Out of stock'}
+          {stock > 0 ? t('variantPicker.inStock', { count: stock }) : t('variantPicker.outOfStock')}
         </Text>
         {selectedVariant?.label ? (
           <Text style={styles.variantPickerSelected}>{selectedVariant.label}</Text>

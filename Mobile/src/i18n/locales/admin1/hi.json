@@ -1,0 +1,495 @@
+{
+  "adminTabs": {
+    "dashboard": "डैशबोर्ड",
+    "reports": "रिपोर्ट",
+    "listings": "लिस्टिंग",
+    "users": "यूज़र",
+    "more": "और"
+  },
+  "adminKit": {
+    "eyebrow": "KINBECH एडमिन",
+    "search": "खोजें",
+    "loadMoreFailed": "और लोड नहीं हो सका।",
+    "loadingMore": "और लोड हो रहा है…",
+    "tryAgain": "फिर से कोशिश करें",
+    "showingOf": "{{total}} में से {{shown}} दिखाए जा रहे हैं",
+    "allLoaded": "सभी {{total}} लोड हो गए",
+    "cancel": "रद्द करें",
+    "confirm": "पुष्टि करें",
+    "couldNotUpdate": "अपडेट नहीं हो सका",
+    "pleaseTryAgain": "कृपया फिर से कोशिश करें।",
+    "save": "सेव करें",
+    "status": {
+      "pending": "लंबित",
+      "open": "खुला",
+      "initiated": "शुरू हुआ",
+      "reviewed": "देखा गया",
+      "inactive": "निष्क्रिय",
+      "active": "सक्रिय",
+      "approved": "स्वीकृत",
+      "resolved": "हल हुआ",
+      "verified": "सत्यापित",
+      "unverified": "असत्यापित",
+      "sold": "बिक गया",
+      "dismissed": "खारिज",
+      "cancelled": "रद्द",
+      "closed": "बंद",
+      "none": "कोई नहीं",
+      "rejected": "अस्वीकृत",
+      "removed": "हटाया गया",
+      "hidden": "छिपा हुआ",
+      "suspended": "निलंबित",
+      "failed": "विफल"
+    },
+    "roles": {
+      "super_admin": "सुपर एडमिन",
+      "admin": "प्लेटफ़ॉर्म एडमिन",
+      "moderator": "मॉडरेटर",
+      "support": "सपोर्ट",
+      "fallback": "एडमिन"
+    }
+  },
+  "adminDashboard": {
+    "queues": {
+      "review": "समीक्षा",
+      "reports": "रिपोर्ट",
+      "scamFlags": "स्कैम फ़्लैग",
+      "shops": "दुकानें",
+      "payments": "भुगतान",
+      "support": "सपोर्ट"
+    },
+    "states": {
+      "active": "सक्रिय",
+      "pending": "लंबित",
+      "sold": "बिक गया",
+      "removed": "हटाया गया",
+      "hidden": "छिपा हुआ"
+    },
+    "trends": {
+      "listings": "लिस्टिंग",
+      "signups": "साइन-अप",
+      "sold": "बिके"
+    },
+    "weekdays": {
+      "Sun": "रवि",
+      "Mon": "सोम",
+      "Tue": "मंगल",
+      "Wed": "बुध",
+      "Thu": "गुरु",
+      "Fri": "शुक्र",
+      "Sat": "शनि"
+    },
+    "adminFallback": "एडमिन",
+    "greeting": "नमस्ते, {{name}}",
+    "platform": "KinBech प्लेटफ़ॉर्म",
+    "pulse": "प्लेटफ़ॉर्म की नब्ज़",
+    "now": "अभी",
+    "activeToday": "आज सक्रिय · {{total}} यूज़र्स में से {{pct}}%",
+    "needYou": "आपका इंतज़ार",
+    "hero": {
+      "signups": "साइन-अप",
+      "newAds": "नए विज्ञापन",
+      "deals": "सौदे",
+      "reports": "रिपोर्ट"
+    },
+    "inAppNow": "अभी ऐप में",
+    "liveSummary": "{{signedIn}} साइन इन · {{guests}} मेहमान",
+    "mostOn": "ज़्यादातर {{screen}} पर",
+    "checkingOnline": "कौन ऑनलाइन है, देख रहे हैं…",
+    "live": "लाइव",
+    "kpi": {
+      "users": "यूज़र",
+      "newThisWeek": "इस हफ़्ते +{{count}}",
+      "liveAds": "लाइव विज्ञापन",
+      "pctOf": "{{total}} में से {{pct}}%",
+      "active7d": "7 दिन में सक्रिय",
+      "pctOfUsers": "यूज़र्स का {{pct}}%",
+      "soldTotal": "कुल बिके",
+      "countToday": "आज {{count}}",
+      "noneToday": "आज कोई नहीं",
+      "shops": "दुकानें",
+      "verified": "{{count}} सत्यापित",
+      "messages": "मैसेज",
+      "today": "आज",
+      "pending": "लंबित",
+      "toReview": "समीक्षा के लिए",
+      "suspended": "निलंबित",
+      "accounts": "अकाउंट",
+      "testers": "टेस्टर",
+      "sandbox": "सैंडबॉक्स"
+    },
+    "needsAttention": "आपका ध्यान चाहिए",
+    "openCount": "{{count}} खुले",
+    "allClear": "सब ठीक है",
+    "last7Days": "पिछले 7 दिन",
+    "trend": {
+      "total": "कुल",
+      "perDay": "प्रति दिन",
+      "bestDay": "सबसे अच्छा दिन",
+      "usual": "सामान्य",
+      "perDayValue": "{{count}}/दिन"
+    },
+    "today": "आज",
+    "listingHealth": "लिस्टिंग की स्थिति",
+    "totalCount": "कुल {{total}}",
+    "topCategories": "टॉप कैटेगरी",
+    "topCategoriesNote": "नए विज्ञापन, 7 दिन",
+    "alerts": "अलर्ट",
+    "priority": {
+      "High": "उच्च",
+      "Medium": "मध्यम",
+      "Low": "कम"
+    },
+    "recentActivity": "हाल की गतिविधि"
+  },
+  "adminListings": {
+    "filters": {
+      "pending": "लंबित",
+      "reported": "रिपोर्ट किए गए",
+      "active": "सक्रिय",
+      "sold": "बिक गए",
+      "removed": "हटाए गए",
+      "all": "सभी"
+    },
+    "prompt": {
+      "rejectTitle": "लिस्टिंग अस्वीकार करें",
+      "removeTitle": "लिस्टिंग हटाएँ",
+      "holdTitle": "समीक्षा के लिए रोकें",
+      "message": "एक या ज़्यादा कारण चुनें या खुद लिखें। विक्रेता इसे देखेगा।",
+      "placeholder": "या कारण लिखें, या विवरण जोड़ें"
+    },
+    "actions": {
+      "approve": "स्वीकृत करें",
+      "reject": "अस्वीकार करें",
+      "hold": "रोकें",
+      "remove": "हटाएँ",
+      "restore": "वापस लाएँ"
+    },
+    "sellerFallback": "विक्रेता",
+    "waiting": "{{time}} से इंतज़ार",
+    "reports_one": "{{count}} रिपोर्ट",
+    "reports_other": "{{count}} रिपोर्ट",
+    "featured": "फ़ीचर्ड",
+    "views_one": "{{count}} व्यू",
+    "views_other": "{{count}} व्यू",
+    "shop": "दुकान",
+    "individual": "व्यक्तिगत",
+    "stockState": "स्टॉक · {{state}}",
+    "stockItem": "स्टॉक आइटम",
+    "autoSold": "अपने-आप बिका",
+    "empty": {
+      "pendingTitle": "समीक्षा कतार खाली है",
+      "title": "यहाँ कोई लिस्टिंग नहीं",
+      "pendingBody": "जिन नई लिस्टिंग की जाँच चाहिए, वे यहाँ दिखेंगी।",
+      "body": "कोई और फ़िल्टर या खोज आज़माएँ।"
+    },
+    "title": "लिस्टिंग",
+    "count_one": "{{count}} लिस्टिंग",
+    "count_other": "{{count}} लिस्टिंग",
+    "search": "शीर्षक या विवरण खोजें"
+  },
+  "adminLive": {
+    "guest": "मेहमान",
+    "user": "यूज़र",
+    "tester": "टेस्टर",
+    "idle": "निष्क्रिय",
+    "inAppFor": "ऐप में {{time}}",
+    "screens_one": "{{count}} स्क्रीन",
+    "screens_other": "{{count}} स्क्रीन",
+    "justOpened": "अभी खोला",
+    "title": "अभी लाइव",
+    "subtitle": "हर 5 सेकंड में अपडेट · {{time}} पहले जाँचा",
+    "subtitleLoading": "अभी ऐप कौन इस्तेमाल कर रहा है",
+    "eyebrow": "KINBECH पर लाइव",
+    "peopleNow": "लोग अभी\nऐप में हैं",
+    "hero": {
+      "signedIn": "साइन इन",
+      "guests": "मेहमान",
+      "new5m": "नए 5 मि.",
+      "avgMin": "औसत मि."
+    },
+    "stats": {
+      "active5m": "5 मिनट में सक्रिय",
+      "active1h": "1 घंटे में सक्रिय",
+      "activeToday": "आज सक्रिय",
+      "testersLive": "लाइव टेस्टर"
+    },
+    "whereTheyAre": "वे कहाँ हैं",
+    "tapToFilter": "फ़िल्टर के लिए टैप करें",
+    "filters": {
+      "all": "सभी",
+      "signedIn": "साइन इन",
+      "guests": "मेहमान",
+      "testers": "टेस्टर"
+    },
+    "onlyOn": "सिर्फ़ {{screen}} पर",
+    "empty": {
+      "filtered": "इस फ़िल्टर से कोई मेल नहीं खाता",
+      "title": "अभी ऐप में कोई नहीं है",
+      "body": "ऐप खोलने के कुछ सेकंड में लोग यहाँ दिखते हैं। स्टाफ़ अकाउंट नहीं गिने जाते।"
+    },
+    "detail": {
+      "guestNotSignedIn": "मेहमान (साइन इन नहीं)",
+      "leftApp": "ऐप छोड़ दिया · आख़िरी बार {{time}}",
+      "lastPing": "लाइव · आख़िरी पिंग {{time}} पहले",
+      "lastScreen": "आख़िरी स्क्रीन",
+      "rightNow": "अभी",
+      "onThisScreen": "इस स्क्रीन पर {{time}} · {{since}} से",
+      "inApp": "ऐप में",
+      "screens": "स्क्रीन",
+      "sold": "बेचे",
+      "bought": "खरीदे",
+      "joined": "{{time}} जुड़े",
+      "device": "डिवाइस",
+      "appVersion": "ऐप v{{version}}",
+      "opened": "{{time}} पर खोला",
+      "journey": "इस विज़िट का सफ़र",
+      "steps_one": "{{count}} कदम",
+      "steps_other": "{{count}} कदम",
+      "openUser": "यूज़र खोलें",
+      "call": "कॉल करें",
+      "guestNote": "मेहमान ने साइन इन नहीं किया है, इसलिए खोलने को कोई प्रोफ़ाइल नहीं है।"
+    }
+  },
+  "adminMore": {
+    "links": {
+      "live": {
+        "label": "अभी लाइव",
+        "body": "अभी ऐप में कौन है और किस स्क्रीन पर"
+      },
+      "scam": {
+        "label": "स्कैम मॉनिटर",
+        "body": "फ़्लैग किए गए चैट मैसेज: चेतावनी, रोक या स्ट्राइक"
+      },
+      "testers": {
+        "label": "टेस्टर",
+        "body": "टेस्टर बनाएँ, हटाएँ या टेस्ट अकाउंट डिलीट करें"
+      },
+      "shops": {
+        "label": "दुकानें",
+        "body": "दुकानें सत्यापित, निलंबित या फिर से सक्रिय करें"
+      },
+      "payments": {
+        "label": "भुगतान",
+        "body": "प्लान ख़रीद स्वीकृत करें"
+      },
+      "support": {
+        "label": "सपोर्ट टिकट",
+        "body": "यूज़र्स के मदद अनुरोधों का जवाब दें"
+      },
+      "reviews": {
+        "label": "रिव्यू",
+        "body": "ख़रीदारों के रिव्यू स्वीकृत करें या छिपाएँ"
+      }
+    },
+    "title": "और",
+    "subtitle": "प्लेटफ़ॉर्म की बाक़ी सारी चीज़ें",
+    "nameFallback": "KinBech एडमिन",
+    "auditInfo": "यहाँ की हर कार्रवाई एडमिन ऑडिट लॉग में सेव होती है। एडमिन सेटिंग्स, स्टाफ़ और पूरा एरर लॉग वेबसाइट के एडमिन पैनल पर ही हैं।",
+    "switchToSeller": "विक्रेता अकाउंट पर जाएँ",
+    "noNeedLogout": "लॉग आउट करने की ज़रूरत नहीं",
+    "logout": "लॉग आउट"
+  },
+  "adminPayments": {
+    "filters": {
+      "pending": "लंबित",
+      "approved": "स्वीकृत",
+      "rejected": "अस्वीकृत",
+      "failed": "विफल",
+      "cancelled": "रद्द"
+    },
+    "approveTitle": "भुगतान स्वीकृत करें?",
+    "approveMessage": "पुष्टि करें कि आपको {{method}} से {{amount}} मिले हैं। {{name}} को तुरंत {{plan}} मिल जाएगा।",
+    "approveMessageRef": "पुष्टि करें कि आपको {{method}} से {{amount}} (रेफ़ {{reference}}) मिले हैं। {{name}} को तुरंत {{plan}} मिल जाएगा।",
+    "theUser": "यूज़र",
+    "approve": "स्वीकृत करें",
+    "rejectTitle": "भुगतान अस्वीकार करें",
+    "rejectMessage": "यूज़र यह कारण देखेगा।",
+    "rejectPlaceholder": "जैसे: इस रेफ़रेंस से कोई भुगतान नहीं मिला",
+    "reject": "अस्वीकार करें",
+    "waiting": "{{time}} से इंतज़ार",
+    "detail": {
+      "user": "यूज़र",
+      "method": "तरीका",
+      "reference": "रेफ़रेंस",
+      "duration": "अवधि",
+      "note": "नोट",
+      "reason": "कारण",
+      "reviewedBy": "समीक्षक"
+    },
+    "unknown": "अज्ञात",
+    "days_one": "{{count}} दिन",
+    "days_other": "{{count}} दिन",
+    "testPayment": "टेस्ट भुगतान",
+    "empty": {
+      "pendingTitle": "कोई भुगतान बाक़ी नहीं",
+      "title": "यहाँ कुछ नहीं",
+      "body": "यूज़र्स के प्लान ख़रीद अनुरोध यहाँ दिखते हैं।"
+    },
+    "title": "भुगतान",
+    "subtitle": "प्लान ख़रीद और रसीदें",
+    "last30Days": "पिछले 30 दिन",
+    "allTime": "अब तक · {{count}} भुगतान",
+    "search": "नाम, फ़ोन या रसीद खोजें"
+  },
+  "adminReports": {
+    "filters": {
+      "pending": "लंबित",
+      "reviewed": "देखे गए",
+      "resolved": "हल हुए",
+      "dismissed": "खारिज",
+      "all": "सभी"
+    },
+    "prompt": {
+      "resolveTitle": "रिपोर्ट हल करें",
+      "dismissTitle": "रिपोर्ट खारिज करें",
+      "noteMessage": "टीम के लिए नोट जोड़ें (वैकल्पिक)।",
+      "notePlaceholder": "आपने क्या किया?",
+      "removeTitle": "रिपोर्ट की गई लिस्टिंग हटाएँ",
+      "removeMessage": "\"{{title}}\" ख़रीदारों से छिपा दी जाएगी। कारण चुनें या खुद लिखें; विक्रेता इसे देखेगा।",
+      "removePlaceholder": "या कारण लिखें, या विवरण जोड़ें"
+    },
+    "actions": {
+      "resolve": "हल करें",
+      "dismiss": "खारिज करें",
+      "remove": "हटाएँ",
+      "removeListing": "लिस्टिंग हटाएँ",
+      "user": "यूज़र",
+      "reviewed": "देख लिया"
+    },
+    "openFor": "{{time}} से खुला",
+    "reporter": "रिपोर्ट करने वाला",
+    "against": "किसके ख़िलाफ़",
+    "unknown": "अज्ञात",
+    "reportsOnUser": "यूज़र पर {{count}} रिपोर्ट",
+    "strikes_one": "{{count}} स्ट्राइक",
+    "strikes_other": "{{count}} स्ट्राइक",
+    "suspended": "निलंबित",
+    "reportsOnAd": "विज्ञापन पर {{count}} रिपोर्ट",
+    "note": "नोट: {{note}}",
+    "empty": {
+      "title": "यहाँ कोई रिपोर्ट नहीं",
+      "body": "लिस्टिंग और लोगों के बारे में यूज़र्स की रिपोर्ट इस सूची में दिखती हैं।"
+    },
+    "title": "रिपोर्ट",
+    "countStatus_one": "{{count}} {{status}} रिपोर्ट",
+    "countStatus_other": "{{count}} {{status}} रिपोर्ट",
+    "countTotal_one": "कुल {{count}} रिपोर्ट",
+    "countTotal_other": "कुल {{count}} रिपोर्ट",
+    "search": "कारण, यूज़र या लिस्टिंग खोजें"
+  },
+  "adminReviews": {
+    "filters": {
+      "pending": "लंबित",
+      "approved": "स्वीकृत",
+      "rejected": "अस्वीकृत",
+      "all": "सभी"
+    },
+    "buyer": "ख़रीदार",
+    "noWritten": "कोई लिखित रिव्यू नहीं",
+    "individualSeller": "व्यक्तिगत विक्रेता",
+    "approve": "स्वीकृत करें",
+    "hide": "छिपाएँ",
+    "empty": {
+      "title": "यहाँ कोई रिव्यू नहीं",
+      "body": "विक्रेताओं पर ख़रीदारों के रिव्यू इस सूची में दिखते हैं।"
+    },
+    "title": "रिव्यू",
+    "count_one": "{{count}} रिव्यू",
+    "count_other": "{{count}} रिव्यू",
+    "search": "रिव्यू का टेक्स्ट खोजें"
+  },
+  "liveScreens": {
+    "unknown": "अज्ञात",
+    "screens": {
+      "Onboarding": "शुरुआत",
+      "Login": "लॉगिन",
+      "ProfileSetup": "प्रोफ़ाइल सेटअप",
+      "Home": "होम",
+      "Explore": "एक्सप्लोर",
+      "AllCategories": "कैटेगरी",
+      "SearchResults": "खोज",
+      "ItemDetail": "आइटम विवरण",
+      "SellerProfile": "विक्रेता प्रोफ़ाइल",
+      "ShopProfile": "दुकान पेज",
+      "RecentlyViewed": "हाल ही में देखे",
+      "Wishlist": "विशलिस्ट",
+      "Post": "बेचें टैब",
+      "PostListing": "विज्ञापन पोस्ट कर रहे",
+      "SellerTypeSelection": "विक्रेता प्रकार चुन रहे",
+      "StoreCategorySelection": "दुकान की कैटेगरी चुन रहे",
+      "IndividualPostListing": "विज्ञापन पोस्ट कर रहे",
+      "ShopPostListing": "दुकान का विज्ञापन पोस्ट कर रहे",
+      "ListingSuccess": "विज्ञापन पोस्ट हुआ",
+      "EditListing": "विज्ञापन एडिट कर रहे",
+      "MyListings": "मेरी लिस्टिंग",
+      "CreateShop": "दुकान बना रहे",
+      "ShopVerification": "दुकान सत्यापन",
+      "ShopDashboard": "दुकान डैशबोर्ड",
+      "ShopStorefrontQr": "दुकान QR",
+      "EditShop": "दुकान एडिट कर रहे",
+      "Chats": "चैट सूची",
+      "Chat": "चैट कर रहे",
+      "Call": "कॉल पर",
+      "RateReview": "रिव्यू लिख रहे",
+      "ReportBlockUser": "यूज़र रिपोर्ट कर रहे",
+      "MyPurchases": "मेरी ख़रीदारी",
+      "Profile": "प्रोफ़ाइल टैब",
+      "EditProfile": "प्रोफ़ाइल एडिट कर रहे",
+      "Settings": "सेटिंग्स",
+      "Notifications": "नोटिफ़िकेशन",
+      "InviteFriends": "दोस्तों को बुलाएँ",
+      "Wallet": "वॉलेट",
+      "Subscription": "प्लान",
+      "PaymentHistory": "भुगतान इतिहास",
+      "PaymentMethods": "भुगतान के तरीके",
+      "SavedAddresses": "सेव किए पते",
+      "HelpSupport": "मदद और सपोर्ट",
+      "ContactUs": "संपर्क करें",
+      "TesterMode": "टेस्टर मोड",
+      "Privacy": "प्राइवेसी",
+      "LanguageSelect": "भाषा",
+      "CurrencySelect": "मुद्रा",
+      "Info": "जानकारी",
+      "Terms": "शर्तें",
+      "PrivacyPolicy": "प्राइवेसी पॉलिसी",
+      "LegalHub": "कानूनी",
+      "LegalDocument": "कानूनी दस्तावेज़",
+      "CheckIn": "चेक-इन स्कैनर",
+      "ShopCheckInQr": "दुकान चेक-इन QR",
+      "Leaderboard": "लीडरबोर्ड",
+      "Badges": "बैज",
+      "SafeMeetupSpots": "सुरक्षित मिलने की जगहें"
+    },
+    "doing": {
+      "viewingItem": "एक आइटम देख रहे",
+      "viewing": "{{title}} देख रहे",
+      "viewingWithPrice": "{{title}} देख रहे · {{price}}",
+      "editing": "{{title}} एडिट कर रहे",
+      "editingAd": "विज्ञापन एडिट कर रहे",
+      "lookingAtProfile": "{{name}} की प्रोफ़ाइल देख रहे",
+      "lookingAtSeller": "एक विक्रेता को देख रहे",
+      "browsing": "{{name}} ब्राउज़ कर रहे",
+      "browsingShop": "एक दुकान ब्राउज़ कर रहे",
+      "searching": "\"{{query}}\" खोज रहे",
+      "browsingResults": "नतीजे देख रहे",
+      "exploringCategory": "{{category}} एक्सप्लोर कर रहे",
+      "exploring": "एक्सप्लोर कर रहे",
+      "chattingAbout": "{{title}} के बारे में {{name}} से चैट कर रहे",
+      "chattingWith": "{{name}} से चैट कर रहे",
+      "inChat": "चैट में",
+      "callAbout": "{{title}} के बारे में कॉल पर",
+      "onCall": "कॉल पर",
+      "onScreen": "{{screen}} पर"
+    }
+  },
+  "adminTime": {
+    "justNow": "अभी-अभी",
+    "minAgo": "{{count}} मिनट पहले",
+    "hrAgo": "{{count}} घंटे पहले",
+    "dayAgo": "{{count}} दिन पहले",
+    "min": "{{count}} मिनट",
+    "hr": "{{count}} घंटे",
+    "day": "{{count}} दिन"
+  }
+}

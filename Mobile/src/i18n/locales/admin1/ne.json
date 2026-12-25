@@ -1,0 +1,495 @@
+{
+  "adminTabs": {
+    "dashboard": "ड्यासबोर्ड",
+    "reports": "रिपोर्टहरू",
+    "listings": "विज्ञापनहरू",
+    "users": "प्रयोगकर्ता",
+    "more": "थप"
+  },
+  "adminKit": {
+    "eyebrow": "KINBECH एडमिन",
+    "search": "खोज्नुहोस्",
+    "loadMoreFailed": "थप लोड गर्न सकिएन।",
+    "loadingMore": "थप लोड हुँदैछ…",
+    "tryAgain": "फेरि प्रयास गर्नुहोस्",
+    "showingOf": "{{total}} मध्ये {{shown}} देखाइँदै",
+    "allLoaded": "सबै {{total}} लोड भयो",
+    "cancel": "रद्द गर्नुहोस्",
+    "confirm": "पक्का गर्नुहोस्",
+    "couldNotUpdate": "अपडेट गर्न सकिएन",
+    "pleaseTryAgain": "कृपया फेरि प्रयास गर्नुहोस्।",
+    "save": "सेभ गर्नुहोस्",
+    "status": {
+      "pending": "बाँकी",
+      "open": "खुला",
+      "initiated": "सुरु भएको",
+      "reviewed": "हेरिएको",
+      "inactive": "निष्क्रिय",
+      "active": "सक्रिय",
+      "approved": "स्वीकृत",
+      "resolved": "समाधान भएको",
+      "verified": "प्रमाणित",
+      "unverified": "अप्रमाणित",
+      "sold": "बिक्री भयो",
+      "dismissed": "खारेज",
+      "cancelled": "रद्द",
+      "closed": "बन्द",
+      "none": "छैन",
+      "rejected": "अस्वीकृत",
+      "removed": "हटाइएको",
+      "hidden": "लुकाइएको",
+      "suspended": "निलम्बित",
+      "failed": "असफल"
+    },
+    "roles": {
+      "super_admin": "सुपर एडमिन",
+      "admin": "प्लेटफर्म एडमिन",
+      "moderator": "मोडरेटर",
+      "support": "सपोर्ट",
+      "fallback": "एडमिन"
+    }
+  },
+  "adminDashboard": {
+    "queues": {
+      "review": "समीक्षा",
+      "reports": "रिपोर्ट",
+      "scamFlags": "ठगी संकेत",
+      "shops": "पसलहरू",
+      "payments": "भुक्तानी",
+      "support": "सपोर्ट"
+    },
+    "states": {
+      "active": "सक्रिय",
+      "pending": "बाँकी",
+      "sold": "बिक्री भयो",
+      "removed": "हटाइएको",
+      "hidden": "लुकाइएको"
+    },
+    "trends": {
+      "listings": "विज्ञापन",
+      "signups": "साइन-अप",
+      "sold": "बिक्री"
+    },
+    "weekdays": {
+      "Sun": "आइत",
+      "Mon": "सोम",
+      "Tue": "मंगल",
+      "Wed": "बुध",
+      "Thu": "बिहि",
+      "Fri": "शुक्र",
+      "Sat": "शनि"
+    },
+    "adminFallback": "एडमिन",
+    "greeting": "नमस्ते, {{name}}",
+    "platform": "KinBech प्लेटफर्म",
+    "pulse": "प्लेटफर्मको अवस्था",
+    "now": "अहिले",
+    "activeToday": "आज सक्रिय · {{total}} प्रयोगकर्तामध्ये {{pct}}%",
+    "needYou": "तपाईंलाई कुर्दै",
+    "hero": {
+      "signups": "साइन-अप",
+      "newAds": "नयाँ विज्ञापन",
+      "deals": "कारोबार",
+      "reports": "रिपोर्ट"
+    },
+    "inAppNow": "अहिले एपमा",
+    "liveSummary": "{{signedIn}} साइन इन · {{guests}} अतिथि",
+    "mostOn": "धेरैजसो {{screen}} मा",
+    "checkingOnline": "को अनलाइन छ हेर्दै…",
+    "live": "लाइभ",
+    "kpi": {
+      "users": "प्रयोगकर्ता",
+      "newThisWeek": "यो हप्ता +{{count}}",
+      "liveAds": "लाइभ विज्ञापन",
+      "pctOf": "{{total}} मध्ये {{pct}}%",
+      "active7d": "७ दिनमा सक्रिय",
+      "pctOfUsers": "प्रयोगकर्ताको {{pct}}%",
+      "soldTotal": "कुल बिक्री",
+      "countToday": "आज {{count}}",
+      "noneToday": "आज कुनै छैन",
+      "shops": "पसलहरू",
+      "verified": "{{count}} प्रमाणित",
+      "messages": "सन्देशहरू",
+      "today": "आज",
+      "pending": "बाँकी",
+      "toReview": "समीक्षा गर्न",
+      "suspended": "निलम्बित",
+      "accounts": "खाताहरू",
+      "testers": "टेस्टरहरू",
+      "sandbox": "स्यान्डबक्स"
+    },
+    "needsAttention": "तपाईंको ध्यान चाहिन्छ",
+    "openCount": "{{count}} खुला",
+    "allClear": "सबै ठीक छ",
+    "last7Days": "पछिल्लो ७ दिन",
+    "trend": {
+      "total": "जम्मा",
+      "perDay": "प्रति दिन",
+      "bestDay": "उत्कृष्ट दिन",
+      "usual": "सामान्य",
+      "perDayValue": "{{count}}/दिन"
+    },
+    "today": "आज",
+    "listingHealth": "विज्ञापनको अवस्था",
+    "totalCount": "जम्मा {{total}}",
+    "topCategories": "शीर्ष वर्गहरू",
+    "topCategoriesNote": "नयाँ विज्ञापन, ७ दिन",
+    "alerts": "सतर्कताहरू",
+    "priority": {
+      "High": "उच्च",
+      "Medium": "मध्यम",
+      "Low": "न्यून"
+    },
+    "recentActivity": "हालको गतिविधि"
+  },
+  "adminListings": {
+    "filters": {
+      "pending": "बाँकी",
+      "reported": "रिपोर्ट गरिएको",
+      "active": "सक्रिय",
+      "sold": "बिक्री भयो",
+      "removed": "हटाइएको",
+      "all": "सबै"
+    },
+    "prompt": {
+      "rejectTitle": "विज्ञापन अस्वीकार गर्नुहोस्",
+      "removeTitle": "विज्ञापन हटाउनुहोस्",
+      "holdTitle": "समीक्षाका लागि रोक्नुहोस्",
+      "message": "एक वा बढी कारण छान्नुहोस् वा आफैं लेख्नुहोस्। बिक्रेताले यो देख्नेछन्।",
+      "placeholder": "वा कारण लेख्नुहोस्, वा विवरण थप्नुहोस्"
+    },
+    "actions": {
+      "approve": "स्वीकृत गर्नुहोस्",
+      "reject": "अस्वीकार गर्नुहोस्",
+      "hold": "रोक्नुहोस्",
+      "remove": "हटाउनुहोस्",
+      "restore": "फिर्ता ल्याउनुहोस्"
+    },
+    "sellerFallback": "बिक्रेता",
+    "waiting": "{{time}} देखि पर्खँदै",
+    "reports_one": "{{count}} रिपोर्ट",
+    "reports_other": "{{count}} रिपोर्टहरू",
+    "featured": "फिचर्ड",
+    "views_one": "{{count}} पटक हेरिएको",
+    "views_other": "{{count}} पटक हेरिएको",
+    "shop": "पसल",
+    "individual": "व्यक्तिगत",
+    "stockState": "स्टक · {{state}}",
+    "stockItem": "स्टक सामान",
+    "autoSold": "स्वतः बिक्री",
+    "empty": {
+      "pendingTitle": "समीक्षा लाइन खाली छ",
+      "title": "यहाँ कुनै विज्ञापन छैन",
+      "pendingBody": "जाँच चाहिने नयाँ विज्ञापनहरू यहाँ देखिन्छन्।",
+      "body": "अर्को फिल्टर वा खोज प्रयास गर्नुहोस्।"
+    },
+    "title": "विज्ञापनहरू",
+    "count_one": "{{count}} विज्ञापन",
+    "count_other": "{{count}} विज्ञापनहरू",
+    "search": "शीर्षक वा विवरण खोज्नुहोस्"
+  },
+  "adminLive": {
+    "guest": "अतिथि",
+    "user": "प्रयोगकर्ता",
+    "tester": "टेस्टर",
+    "idle": "निष्क्रिय",
+    "inAppFor": "एपमा {{time}}",
+    "screens_one": "{{count}} स्क्रिन",
+    "screens_other": "{{count}} स्क्रिनहरू",
+    "justOpened": "भर्खर खोलियो",
+    "title": "अहिले लाइभ",
+    "subtitle": "हरेक ५ सेकेन्डमा अपडेट · {{time}} अघि जाँचियो",
+    "subtitleLoading": "अहिले एप को-कसले चलाउँदैछन्",
+    "eyebrow": "KINBECH मा लाइभ",
+    "peopleNow": "जना अहिले\nएपमा छन्",
+    "hero": {
+      "signedIn": "साइन इन",
+      "guests": "अतिथि",
+      "new5m": "नयाँ ५ मि.",
+      "avgMin": "औसत मि."
+    },
+    "stats": {
+      "active5m": "५ मिनेटमा सक्रिय",
+      "active1h": "१ घण्टामा सक्रिय",
+      "activeToday": "आज सक्रिय",
+      "testersLive": "लाइभ टेस्टर"
+    },
+    "whereTheyAre": "उनीहरू कहाँ छन्",
+    "tapToFilter": "फिल्टर गर्न थिच्नुहोस्",
+    "filters": {
+      "all": "सबै",
+      "signedIn": "साइन इन",
+      "guests": "अतिथि",
+      "testers": "टेस्टरहरू"
+    },
+    "onlyOn": "{{screen}} मा मात्र",
+    "empty": {
+      "filtered": "यो फिल्टरसँग कोही मिलेन",
+      "title": "अहिले एपमा कोही छैन",
+      "body": "एप खोलेको केही सेकेन्डमै मानिसहरू यहाँ देखिन्छन्। स्टाफ खाताहरू गनिँदैनन्।"
+    },
+    "detail": {
+      "guestNotSignedIn": "अतिथि (साइन इन नगरेको)",
+      "leftApp": "एप छोड्यो · अन्तिम पटक {{time}}",
+      "lastPing": "लाइभ · अन्तिम संकेत {{time}} अघि",
+      "lastScreen": "अन्तिम स्क्रिन",
+      "rightNow": "अहिले",
+      "onThisScreen": "यो स्क्रिनमा {{time}} · {{since}} देखि",
+      "inApp": "एपमा",
+      "screens": "स्क्रिन",
+      "sold": "बेचेको",
+      "bought": "किनेको",
+      "joined": "{{time}} जोडिएको",
+      "device": "डिभाइस",
+      "appVersion": "एप v{{version}}",
+      "opened": "{{time}} मा खोलियो",
+      "journey": "यो भ्रमणको यात्रा",
+      "steps_one": "{{count}} चरण",
+      "steps_other": "{{count}} चरणहरू",
+      "openUser": "प्रयोगकर्ता खोल्नुहोस्",
+      "call": "कल गर्नुहोस्",
+      "guestNote": "अतिथिले साइन इन गरेका छैनन्, त्यसैले खोल्ने प्रोफाइल छैन।"
+    }
+  },
+  "adminMore": {
+    "links": {
+      "live": {
+        "label": "अहिले लाइभ",
+        "body": "अहिले एपमा को छ र कुन स्क्रिनमा"
+      },
+      "scam": {
+        "label": "ठगी निगरानी",
+        "body": "संकेत गरिएका च्याट सन्देश: चेतावनी, रोक वा स्ट्राइक"
+      },
+      "testers": {
+        "label": "टेस्टरहरू",
+        "body": "टेस्टर बनाउनुहोस्, हटाउनुहोस् वा टेस्ट खाता मेटाउनुहोस्"
+      },
+      "shops": {
+        "label": "पसलहरू",
+        "body": "पसल प्रमाणित, निलम्बन वा पुनः सक्रिय गर्नुहोस्"
+      },
+      "payments": {
+        "label": "भुक्तानी",
+        "body": "प्लान खरिद स्वीकृत गर्नुहोस्"
+      },
+      "support": {
+        "label": "सपोर्ट टिकटहरू",
+        "body": "प्रयोगकर्ताका सहायता अनुरोधको जवाफ दिनुहोस्"
+      },
+      "reviews": {
+        "label": "समीक्षाहरू",
+        "body": "खरिदकर्ताका समीक्षा स्वीकृत वा लुकाउनुहोस्"
+      }
+    },
+    "title": "थप",
+    "subtitle": "प्लेटफर्मका बाँकी सबै",
+    "nameFallback": "KinBech एडमिन",
+    "auditInfo": "यहाँको हरेक कार्य एडमिन अडिट लगमा सेभ हुन्छ। एडमिन सेटिङ, स्टाफ र पूरा त्रुटि लग वेबसाइटको एडमिन प्यानलमा मात्र छन्।",
+    "switchToSeller": "बिक्रेता खातामा जानुहोस्",
+    "noNeedLogout": "लग आउट गर्नु पर्दैन",
+    "logout": "लग आउट"
+  },
+  "adminPayments": {
+    "filters": {
+      "pending": "बाँकी",
+      "approved": "स्वीकृत",
+      "rejected": "अस्वीकृत",
+      "failed": "असफल",
+      "cancelled": "रद्द"
+    },
+    "approveTitle": "भुक्तानी स्वीकृत गर्ने?",
+    "approveMessage": "{{method}} मार्फत {{amount}} प्राप्त भएको पक्का गर्नुहोस्। {{name}} ले तुरुन्तै {{plan}} पाउनेछन्।",
+    "approveMessageRef": "{{method}} मार्फत {{amount}} (रेफ {{reference}}) प्राप्त भएको पक्का गर्नुहोस्। {{name}} ले तुरुन्तै {{plan}} पाउनेछन्।",
+    "theUser": "प्रयोगकर्ता",
+    "approve": "स्वीकृत गर्नुहोस्",
+    "rejectTitle": "भुक्तानी अस्वीकार गर्नुहोस्",
+    "rejectMessage": "प्रयोगकर्ताले यो कारण देख्नेछन्।",
+    "rejectPlaceholder": "जस्तै: यो रेफरेन्समा कुनै भुक्तानी भेटिएन",
+    "reject": "अस्वीकार गर्नुहोस्",
+    "waiting": "{{time}} देखि पर्खँदै",
+    "detail": {
+      "user": "प्रयोगकर्ता",
+      "method": "माध्यम",
+      "reference": "रेफरेन्स",
+      "duration": "अवधि",
+      "note": "नोट",
+      "reason": "कारण",
+      "reviewedBy": "समीक्षक"
+    },
+    "unknown": "अज्ञात",
+    "days_one": "{{count}} दिन",
+    "days_other": "{{count}} दिन",
+    "testPayment": "टेस्ट भुक्तानी",
+    "empty": {
+      "pendingTitle": "कुनै भुक्तानी पर्खिरहेको छैन",
+      "title": "यहाँ केही छैन",
+      "body": "प्रयोगकर्ताका प्लान खरिद अनुरोधहरू यहाँ देखिन्छन्।"
+    },
+    "title": "भुक्तानी",
+    "subtitle": "प्लान खरिद र रसिदहरू",
+    "last30Days": "पछिल्लो ३० दिन",
+    "allTime": "सधैंको · {{count}} भुक्तानी",
+    "search": "नाम, फोन वा रसिद खोज्नुहोस्"
+  },
+  "adminReports": {
+    "filters": {
+      "pending": "बाँकी",
+      "reviewed": "हेरिएको",
+      "resolved": "समाधान भएको",
+      "dismissed": "खारेज",
+      "all": "सबै"
+    },
+    "prompt": {
+      "resolveTitle": "रिपोर्ट समाधान गर्नुहोस्",
+      "dismissTitle": "रिपोर्ट खारेज गर्नुहोस्",
+      "noteMessage": "टिमका लागि नोट थप्नुहोस् (ऐच्छिक)।",
+      "notePlaceholder": "तपाईंले के गर्नुभयो?",
+      "removeTitle": "रिपोर्ट गरिएको विज्ञापन हटाउनुहोस्",
+      "removeMessage": "\"{{title}}\" खरिदकर्ताबाट लुकाइनेछ। कारण छान्नुहोस् वा आफैं लेख्नुहोस्; बिक्रेताले यो देख्नेछन्।",
+      "removePlaceholder": "वा कारण लेख्नुहोस्, वा विवरण थप्नुहोस्"
+    },
+    "actions": {
+      "resolve": "समाधान गर्नुहोस्",
+      "dismiss": "खारेज गर्नुहोस्",
+      "remove": "हटाउनुहोस्",
+      "removeListing": "विज्ञापन हटाउनुहोस्",
+      "user": "प्रयोगकर्ता",
+      "reviewed": "हेरियो"
+    },
+    "openFor": "{{time}} देखि खुला",
+    "reporter": "रिपोर्ट गर्ने",
+    "against": "विरुद्ध",
+    "unknown": "अज्ञात",
+    "reportsOnUser": "प्रयोगकर्तामाथि {{count}} रिपोर्ट",
+    "strikes_one": "{{count}} स्ट्राइक",
+    "strikes_other": "{{count}} स्ट्राइकहरू",
+    "suspended": "निलम्बित",
+    "reportsOnAd": "विज्ञापनमाथि {{count}} रिपोर्ट",
+    "note": "नोट: {{note}}",
+    "empty": {
+      "title": "यहाँ कुनै रिपोर्ट छैन",
+      "body": "विज्ञापन र मानिसहरूबारे प्रयोगकर्ताका रिपोर्टहरू यो सूचीमा देखिन्छन्।"
+    },
+    "title": "रिपोर्टहरू",
+    "countStatus_one": "{{count}} {{status}} रिपोर्ट",
+    "countStatus_other": "{{count}} {{status}} रिपोर्टहरू",
+    "countTotal_one": "जम्मा {{count}} रिपोर्ट",
+    "countTotal_other": "जम्मा {{count}} रिपोर्टहरू",
+    "search": "कारण, प्रयोगकर्ता वा विज्ञापन खोज्नुहोस्"
+  },
+  "adminReviews": {
+    "filters": {
+      "pending": "बाँकी",
+      "approved": "स्वीकृत",
+      "rejected": "अस्वीकृत",
+      "all": "सबै"
+    },
+    "buyer": "खरिदकर्ता",
+    "noWritten": "लिखित समीक्षा छैन",
+    "individualSeller": "व्यक्तिगत बिक्रेता",
+    "approve": "स्वीकृत गर्नुहोस्",
+    "hide": "लुकाउनुहोस्",
+    "empty": {
+      "title": "यहाँ कुनै समीक्षा छैन",
+      "body": "बिक्रेताबारे खरिदकर्ताका समीक्षाहरू यो सूचीमा देखिन्छन्।"
+    },
+    "title": "समीक्षाहरू",
+    "count_one": "{{count}} समीक्षा",
+    "count_other": "{{count}} समीक्षाहरू",
+    "search": "समीक्षाको पाठ खोज्नुहोस्"
+  },
+  "liveScreens": {
+    "unknown": "अज्ञात",
+    "screens": {
+      "Onboarding": "सुरुवात",
+      "Login": "लगइन",
+      "ProfileSetup": "प्रोफाइल सेटअप",
+      "Home": "गृहपृष्ठ",
+      "Explore": "अन्वेषण",
+      "AllCategories": "वर्गहरू",
+      "SearchResults": "खोज",
+      "ItemDetail": "सामानको विवरण",
+      "SellerProfile": "बिक्रेता प्रोफाइल",
+      "ShopProfile": "पसल पृष्ठ",
+      "RecentlyViewed": "भर्खर हेरिएका",
+      "Wishlist": "मनपर्ने सूची",
+      "Post": "बेच्ने ट्याब",
+      "PostListing": "विज्ञापन पोस्ट गर्दै",
+      "SellerTypeSelection": "बिक्रेता प्रकार छान्दै",
+      "StoreCategorySelection": "पसलको वर्ग छान्दै",
+      "IndividualPostListing": "विज्ञापन पोस्ट गर्दै",
+      "ShopPostListing": "पसलको विज्ञापन पोस्ट गर्दै",
+      "ListingSuccess": "विज्ञापन पोस्ट भयो",
+      "EditListing": "विज्ञापन सम्पादन गर्दै",
+      "MyListings": "मेरा विज्ञापन",
+      "CreateShop": "पसल बनाउँदै",
+      "ShopVerification": "पसल प्रमाणीकरण",
+      "ShopDashboard": "पसल ड्यासबोर्ड",
+      "ShopStorefrontQr": "पसल QR",
+      "EditShop": "पसल सम्पादन गर्दै",
+      "Chats": "च्याट सूची",
+      "Chat": "च्याट गर्दै",
+      "Call": "कलमा",
+      "RateReview": "समीक्षा लेख्दै",
+      "ReportBlockUser": "प्रयोगकर्ता रिपोर्ट गर्दै",
+      "MyPurchases": "मेरा खरिद",
+      "Profile": "प्रोफाइल ट्याब",
+      "EditProfile": "प्रोफाइल सम्पादन गर्दै",
+      "Settings": "सेटिङ",
+      "Notifications": "सूचनाहरू",
+      "InviteFriends": "साथी निम्त्याउनुहोस्",
+      "Wallet": "वालेट",
+      "Subscription": "प्लानहरू",
+      "PaymentHistory": "भुक्तानी इतिहास",
+      "PaymentMethods": "भुक्तानी माध्यमहरू",
+      "SavedAddresses": "सेभ गरिएका ठेगाना",
+      "HelpSupport": "सहायता र सपोर्ट",
+      "ContactUs": "सम्पर्क",
+      "TesterMode": "टेस्टर मोड",
+      "Privacy": "गोपनीयता",
+      "LanguageSelect": "भाषा",
+      "CurrencySelect": "मुद्रा",
+      "Info": "जानकारी",
+      "Terms": "सर्तहरू",
+      "PrivacyPolicy": "गोपनीयता नीति",
+      "LegalHub": "कानूनी",
+      "LegalDocument": "कानूनी कागजात",
+      "CheckIn": "चेक-इन स्क्यानर",
+      "ShopCheckInQr": "पसल चेक-इन QR",
+      "Leaderboard": "लिडरबोर्ड",
+      "Badges": "ब्याजहरू",
+      "SafeMeetupSpots": "सुरक्षित भेट्ने ठाउँहरू"
+    },
+    "doing": {
+      "viewingItem": "एउटा सामान हेर्दै",
+      "viewing": "{{title}} हेर्दै",
+      "viewingWithPrice": "{{title}} हेर्दै · {{price}}",
+      "editing": "{{title}} सम्पादन गर्दै",
+      "editingAd": "विज्ञापन सम्पादन गर्दै",
+      "lookingAtProfile": "{{name}} को प्रोफाइल हेर्दै",
+      "lookingAtSeller": "एक बिक्रेता हेर्दै",
+      "browsing": "{{name}} हेर्दै",
+      "browsingShop": "एउटा पसल हेर्दै",
+      "searching": "\"{{query}}\" खोज्दै",
+      "browsingResults": "नतिजा हेर्दै",
+      "exploringCategory": "{{category}} अन्वेषण गर्दै",
+      "exploring": "अन्वेषण गर्दै",
+      "chattingAbout": "{{title}} बारे {{name}} सँग च्याट गर्दै",
+      "chattingWith": "{{name}} सँग च्याट गर्दै",
+      "inChat": "च्याटमा",
+      "callAbout": "{{title}} बारे कलमा",
+      "onCall": "कलमा",
+      "onScreen": "{{screen}} मा"
+    }
+  },
+  "adminTime": {
+    "justNow": "भर्खरै",
+    "minAgo": "{{count}} मिनेट अघि",
+    "hrAgo": "{{count}} घण्टा अघि",
+    "dayAgo": "{{count}} दिन अघि",
+    "min": "{{count}} मिनेट",
+    "hr": "{{count}} घण्टा",
+    "day": "{{count}} दिन"
+  }
+}

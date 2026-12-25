@@ -3,6 +3,8 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-nati
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import i18n from 'i18next';
+import { useTranslation } from 'react-i18next';
 import Icon from '../components/Icon';
 import ScreenLoader from '../components/ScreenLoader';
 import { BillRow, ReceiptSheet, billDate, npr } from '../components/PlanBill';
@@ -12,6 +14,7 @@ import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 import { usePullRefresh, refreshControl } from '../hooks/usePullRefresh';
 
 export default function PaymentHistoryScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -31,7 +34,7 @@ export default function PaymentHistoryScreen({ navigation }) {
       setPage(1);
       setError('');
     } else {
-      setError(err || 'Could not load your bills');
+      setError(err || i18n.t('paymentHistory.loadError'));
     }
     setLoading(false);
   }, []);
@@ -66,8 +69,8 @@ export default function PaymentHistoryScreen({ navigation }) {
           <Icon name="chevron-back" size={22} color={colors.text} />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>Payment history</Text>
-          <Text style={styles.headerSubtitle}>Your plan bills and receipts</Text>
+          <Text style={styles.headerTitle}>{t('paymentHistory.title')}</Text>
+          <Text style={styles.headerSubtitle}>{t('paymentHistory.subtitle')}</Text>
         </View>
       </View>
 
@@ -79,17 +82,17 @@ export default function PaymentHistoryScreen({ navigation }) {
       >
         <LinearGradient colors={['#064E3B', colors.gradientStart, colors.gradientEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.summary}>
           <View style={styles.summaryCircle} pointerEvents="none" />
-          <Text style={styles.summaryLabel}>Total paid for plans</Text>
+          <Text style={styles.summaryLabel}>{t('paymentHistory.totalPaid')}</Text>
           <Text style={styles.summaryAmount}>{npr(totals.paid)}</Text>
           <View style={styles.summaryRow}>
             <View style={styles.summaryItem}>
               <Icon name="receipt-outline" size={14} color="rgba(255,255,255,0.85)" />
-              <Text style={styles.summaryText}>{totals.plans} plan{totals.plans === 1 ? '' : 's'} bought</Text>
+              <Text style={styles.summaryText}>{t('paymentHistory.plansBought', { count: totals.plans })}</Text>
             </View>
             <View style={[styles.summaryItem, styles.summaryDivider]}>
               <Icon name={sub ? 'rocket-outline' : 'leaf-outline'} size={14} color="rgba(255,255,255,0.85)" />
               <Text style={styles.summaryText} numberOfLines={1}>
-                {sub ? `${sub.name} till ${billDate(sub.endsAt)}` : 'On the free plan'}
+                {sub ? t('paymentHistory.planTill', { plan: sub.name, date: billDate(sub.endsAt) }) : t('paymentHistory.onFreePlan')}
               </Text>
             </View>
           </View>
@@ -98,19 +101,19 @@ export default function PaymentHistoryScreen({ navigation }) {
         {error ? (
           <View style={styles.errorBox}>
             <Icon name="cloud-offline-outline" size={18} color={colors.error} />
-            <Text style={styles.errorText}>{error}. Pull down to try again.</Text>
+            <Text style={styles.errorText}>{t('paymentHistory.errorRetry', { error })}</Text>
           </View>
         ) : null}
 
         {!loading && !error && !payments.length ? (
           <View style={styles.empty}>
             <View style={styles.emptyIcon}>
-              <Icon name="receipt-outline" size={28} color={colors.primary} />
+              <Icon name="receipt-outline" size={28} color={colors.icon} />
             </View>
-            <Text style={styles.emptyTitle}>No bills yet</Text>
-            <Text style={styles.emptySub}>When you buy a plan, the bill and receipt show up here.</Text>
+            <Text style={styles.emptyTitle}>{t('paymentHistory.emptyTitle')}</Text>
+            <Text style={styles.emptySub}>{t('paymentHistory.emptySub')}</Text>
             <Pressable onPress={() => navigation.navigate(ROUTES.SUBSCRIPTION)} style={styles.emptyBtn}>
-              <Text style={styles.emptyBtnText}>See plans</Text>
+              <Text style={styles.emptyBtnText}>{t('paymentHistory.seePlans')}</Text>
             </Pressable>
           </View>
         ) : null}
@@ -125,17 +128,17 @@ export default function PaymentHistoryScreen({ navigation }) {
 
         {hasMore ? (
           <Pressable onPress={loadMore} disabled={loadingMore} style={styles.more}>
-            {loadingMore ? <ActivityIndicator size="small" color={colors.primary} /> : <Text style={styles.moreText}>Show older bills</Text>}
+            {loadingMore ? <ActivityIndicator size="small" color={colors.primary} /> : <Text style={styles.moreText}>{t('paymentHistory.showOlder')}</Text>}
           </Pressable>
         ) : null}
 
         {payments.length ? (
-          <Text style={styles.foot}>Tap a bill to see the receipt. Questions about a payment? Share the bill number with support.</Text>
+          <Text style={styles.foot}>{t('paymentHistory.foot')}</Text>
         ) : null}
       </ScrollView>
 
       <ReceiptSheet bill={open} onClose={() => setOpen(null)} />
-      {loading ? <ScreenLoader overlay label="Loading bills" /> : null}
+      {loading ? <ScreenLoader overlay label={t('paymentHistory.loading')} /> : null}
     </View>
   );
 }

@@ -1,10 +1,13 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import i18n from 'i18next';
 import { getApiBaseUrlCandidates } from '../config/apiUrl';
 import { reportMobileError } from '../utils/errorReporting';
 import { readRefreshToken, readToken, writeRefreshToken, writeToken } from './tokenStorage';
 import { withHumanCheck } from '../utils/humanCheck';
+import { isOnline, setConnectivityProbe, setOnline } from './connectivity';
+import { offlineCacheKey, readOfflineCache, writeOfflineCache } from './offlineCache';
 
 // OkHttp rejects non-ASCII header values.
 function headerSafe(value, max = 80) {
@@ -303,6 +306,7 @@ async function tryUrlOnce({ baseUrl, path, options, extraHeaders, timeoutMs, kee
   await installIdReady;
   const headers = {
     ...DEVICE_HEADERS,
+    'Accept-Language': i18n.language || 'en',
     ...(installId ? { 'X-Install-Id': installId } : {}),
     ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
     ...(extraHeaders || {}),
@@ -419,7 +423,7 @@ function findWorkingBaseUrl() {
   return probeInFlight;
 }
 
-async function request(path, options = {}) {
+async function requestNetwork(path, options = {}) {
   const { headers: extraHeaders, timeoutMs: overrideTimeout, skipAuthRefresh, keepRefreshToken, ...rest } = options;
   const initialTimeoutMs = overrideTimeout || 8000;
   if (!skipAuthRefresh) await ensureFreshToken();
@@ -456,6 +460,7 @@ async function request(path, options = {}) {
             keepRefreshToken,
           });
 
+          setOnline(true);
           if (result.ok) {
             if (workingBaseUrl !== baseUrl) workingBaseUrl = baseUrl;
             return { data: result.data, error: null };
@@ -467,7 +472,7 @@ async function request(path, options = {}) {
             result.data?.code === 'TOKEN_EXPIRED' &&
             (await refreshAccessToken())
           ) {
-            return request(path, { ...options, skipAuthRefresh: true });
+            return requestNetwork(path, { ...options, skipAuthRefresh: true });
           }
 
           lastData = result.data;
@@ -510,10 +515,12 @@ async function request(path, options = {}) {
               await sleep(backoff);
               continue;
             }
+            setOnline(false);
             return {
               data: lastData,
               error:
                 'Cannot reach the server. Check that the phone and computer are on the same Wi‑Fi, then try again.',
+              networkError: true,
             };
           }
 
@@ -529,6 +536,49 @@ async function request(path, options = {}) {
     error: lastNonNetworkError || 'Request failed after multiple attempts. Please try again shortly.',
     status: lastStatus,
   };
+}
+
+/** True when any API address answers /health; used to notice the network coming back. */
+async function pingServer() {
+  const candidates = buildCandidates();
+  const results = await Promise.all(
+    candidates.map((baseUrl) =>
+      requestWithTimeout(safeUrl(baseUrl, '/health'), { method: 'GET' }, 3000)
+        .then(({ response }) => {
+          if (response.ok && !workingBaseUrl) workingBaseUrl = baseUrl;
+          return response.ok;
+        })
+        .catch(() => false)
+    )
+  );
+  return results.some(Boolean);
+}
+
+setConnectivityProbe(pingServer);
+
+function fromOfflineCache(hit) {
+  return { data: hit.data, error: null, fromCache: true, cachedAt: hit.savedAt };
+}
+
+/**
+ * Feed, category and wishlist GETs fall back to their last good response when the API is
+ * unreachable; while known offline they answer from that copy straight away.
+ */
+async function request(path, options = {}) {
+  const cacheKey = offlineCacheKey(path, options);
+  if (!cacheKey) return requestNetwork(path, options);
+  if (!isOnline()) {
+    const hit = await readOfflineCache(cacheKey);
+    if (hit) return fromOfflineCache(hit);
+  }
+  const result = await requestNetwork(path, options);
+  if (!result.error && !result.aborted && result.data) {
+    writeOfflineCache(cacheKey, result.data);
+  } else if (result.networkError) {
+    const hit = await readOfflineCache(cacheKey);
+    if (hit) return fromOfflineCache(hit);
+  }
+  return result;
 }
 
 export const api = {
@@ -649,6 +699,12 @@ export const api = {
   getPaymentHistory: (page = 1) => request(`/subscriptions/payments${toQuery({ page })}`),
   startEsewaPayment: (planId) =>
     request('/subscriptions/esewa/start', { method: 'POST', body: JSON.stringify({ planId, flow: 'intent' }) }),
+  getBoostPlans: () => request('/subscriptions/boosts'),
+  startBoostEsewa: (listingId, tier, refreshHours) =>
+    request('/subscriptions/esewa/start', {
+      method: 'POST',
+      body: JSON.stringify({ boost: { listingId, tier, refreshHours }, flow: 'intent' }),
+    }),
   verifyEsewaPayment: (id, payload = {}) =>
     request(`/subscriptions/esewa/payments/${id}/verify`, { method: 'POST', body: JSON.stringify(payload) }),
   suggestListingDetails: (payload) =>
@@ -659,6 +715,8 @@ export const api = {
     }),
   discardAiPhoto: (key) =>
     request(`/ai/listing-photo/${encodeURIComponent(key)}`, { method: 'DELETE', timeoutMs: 6000 }),
+  imageSearch: (payload) =>
+    request('/ai/image-search', { method: 'POST', body: JSON.stringify(payload), timeoutMs: 45000 }),
   voiceQuery: (payload, options = {}) =>
     request('/ai/voice-query', { method: 'POST', body: JSON.stringify(payload), timeoutMs: 15000, ...options }),
   updateListing: (id, payload) =>
@@ -671,6 +729,8 @@ export const api = {
   confirmAllStock: () => request('/listings/mine/confirm-stock', { method: 'POST' }),
   setDealOutcome: (chatId, outcome) =>
     request(`/chats/${chatId}/deal`, { method: 'POST', body: JSON.stringify({ outcome }) }),
+  makeOffer: (chatId, action, amount) =>
+    request(`/chats/${chatId}/offer`, { method: 'POST', body: JSON.stringify({ action, amount }) }),
   getChats: () => request('/chats'),
   createChat: (payload) =>
     request('/chats', { method: 'POST', body: JSON.stringify(payload) }),
@@ -710,6 +770,19 @@ export const api = {
     }),
   confirmMeetup: (chatId, payload = {}) =>
     request(`/chats/${chatId}/meetup`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  shareMeetupSpot: (chatId, spotId) =>
+    request(`/chats/${chatId}/meetup-spot`, {
+      method: 'POST',
+      body: JSON.stringify({ spotId }),
+    }),
+  getMeetupSpots: (params = {}) => request(`/meetup-spots${toQuery(params)}`),
+  getMeetupSpotAreas: () => request('/meetup-spots/areas'),
+  getMeetupSpot: (spotId, params = {}) => request(`/meetup-spots/${spotId}${toQuery(params)}`),
+  rateMeetupSpot: (spotId, payload) =>
+    request(`/meetup-spots/${spotId}/feedback`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -783,11 +856,37 @@ export const api = {
   // Seller/Store Discovery APIs
   getSellers: (params = {}) => request(`/sellers${toQuery(params)}`),
   getSeller: (sellerId) => request(`/sellers/${sellerId}`),
+  getShowroom: (sellerId) => request(`/sellers/${sellerId}/showroom`),
+  getGroupBuy: (id) => request(`/group-buys/${id}`),
+  getGroupBuyForListing: (listingId) => request(`/group-buys/listing/${listingId}`),
+  createGroupBuy: (payload) => request('/group-buys', { method: 'POST', body: JSON.stringify(payload) }),
+  joinGroupBuy: (id, qty = 1) => request(`/group-buys/${id}/join`, { method: 'POST', body: JSON.stringify({ qty }) }),
+  leaveGroupBuy: (id) => request(`/group-buys/${id}/leave`, { method: 'POST' }),
+  cancelGroupBuy: (id) => request(`/group-buys/${id}/cancel`, { method: 'POST' }),
+  getGroupBuyStats: () => request('/group-buys/mine/stats'),
+  getLiveFlashDeals: (lat, lng) => request(`/flash-deals/live${toQuery({ lat, lng })}`),
+  getFlashDealsForListing: (listingId) => request(`/flash-deals/listing/${listingId}`),
+  createFlashDeal: (payload) => request('/flash-deals', { method: 'POST', body: JSON.stringify(payload) }),
+  cancelFlashDeal: (id) => request(`/flash-deals/${id}/cancel`, { method: 'POST' }),
+  getFlashDealStats: () => request('/flash-deals/mine/stats'),
+  getCheckInConfig: () => request('/check-ins/config'),
+  checkIn: (payload) => request('/check-ins', { method: 'POST', body: JSON.stringify(payload) }),
+  getMyCheckIns: () => request('/check-ins/mine'),
+  getMyShopCheckIn: () => request('/check-ins/my-shop'),
+  getMyShopCheckInStats: () => request('/check-ins/my-shop/stats'),
+  getLeaderboard: (params = {}) => request(`/leaderboard${toQuery(params)}`),
+  getLeaderboardPeriods: () => request('/leaderboard/periods'),
+  getMyBadges: () => request('/leaderboard/badges/me'),
+  getUserBadges: (userId) => request(`/leaderboard/badges/user/${userId}`),
+  toggleFollowShowroom: (sellerId) => request(`/sellers/${sellerId}/follow`, { method: 'POST' }),
+  updateMyShowroom: (payload) =>
+    request('/sellers/me/showroom', { method: 'PATCH', body: JSON.stringify(payload) }),
   searchSellers: (params = {}, options = {}) => request(`/sellers/search${toQuery(params)}`, options),
   getSellerCategoryCounts: () => request('/sellers/category-counts'),
   getFeaturedSellers: (params = {}) => request(`/sellers/featured${toQuery(params)}`),
   getPopularSellers: (params = {}) => request(`/sellers/popular${toQuery(params)}`),
   getNearbySellers: (params = {}) => request(`/sellers/nearby${toQuery(params)}`),
+  getMapNearby: (params = {}) => request(`/map/nearby${toQuery(params)}`),
 
   // Pinned stores APIs
   getPinnedStores: (params = {}) => request(`/auth/pinned-stores${toQuery(params)}`),

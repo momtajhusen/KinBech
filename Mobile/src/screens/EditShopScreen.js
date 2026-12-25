@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import { AlertModal, showErrorAlert, showSuccessAlert, showImageSafetyAlert } from '../components/AlertModal';
 import EmptyState from '../components/EmptyState';
 import { FormScroll, KeyboardForm } from '../components/FormScroll';
@@ -40,10 +41,10 @@ const PAYMENT_ICONS = {
   Card: 'card-outline',
 };
 const VERIFY_COPY = {
-  approved: { label: 'Verified', icon: 'shield-checkmark', tone: 'success' },
-  pending: { label: 'Under review', icon: 'time-outline', tone: 'warning' },
-  rejected: { label: 'Rejected', icon: 'close-circle-outline', tone: 'danger' },
-  none: { label: 'Not verified', icon: 'shield-outline', tone: 'textMuted' },
+  approved: { label: 'editShop.verifyApproved', icon: 'shield-checkmark', tone: 'success' },
+  pending: { label: 'editShop.verifyPending', icon: 'time-outline', tone: 'warning' },
+  rejected: { label: 'editShop.verifyRejected', icon: 'close-circle-outline', tone: 'danger' },
+  none: { label: 'editShop.verifyNone', icon: 'shield-outline', tone: 'textMuted' },
 };
 
 const EMPTY_FORM = {
@@ -95,6 +96,7 @@ function toggle(list, value) {
 }
 
 export default function EditShopScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -144,13 +146,13 @@ export default function EditShopScreen({ navigation }) {
     try {
       const picked = await pickFromLibrary({ aspect: [1, 1], quality: 0.85, maxWidth: 800 });
       if (picked.error === 'permission') {
-        fail('Permission Required', 'Allow photo access to update your store images.');
+        fail(t('editShop.permissionRequired'), t('editShop.photoPermissionMsg'));
         return;
       }
       if (!picked.uri) return;
       setLogoUri(picked.uri);
     } catch {
-      fail('Error', 'Could not open your photos. Please try again.');
+      fail(t('editShop.errorTitle'), t('editShop.openPhotosError'));
     }
   };
 
@@ -159,7 +161,7 @@ export default function EditShopScreen({ navigation }) {
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        fail('Location permission', 'Allow location access to auto-fill your city.');
+        fail(t('editShop.locationPermissionTitle'), t('editShop.locationPermissionMsg'));
         return;
       }
       const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
@@ -170,7 +172,7 @@ export default function EditShopScreen({ navigation }) {
       if (geocode?.[0]) set('location')(formatCityDistrict(geocode[0], 'Kathmandu'));
       setCoords({ lat: loc.coords.latitude, lng: loc.coords.longitude });
     } catch {
-      fail('Location error', 'Could not fetch location. Please enter it manually.');
+      fail(t('editShop.locationErrorTitle'), t('editShop.locationErrorMsg'));
     } finally {
       setLocating(false);
     }
@@ -188,7 +190,7 @@ export default function EditShopScreen({ navigation }) {
               issues: uploaded.issues,
               onConfirm: closeAlert,
             })
-          : showErrorAlert({ title: 'Image upload failed', message: uploaded.error, onConfirm: closeAlert })
+          : showErrorAlert({ title: t('editShop.imageUploadFailed'), message: uploaded.error, onConfirm: closeAlert })
       );
       return null;
     }
@@ -197,21 +199,21 @@ export default function EditShopScreen({ navigation }) {
 
   const validate = () => {
     const next = {};
-    if (!form.name.trim()) next.name = 'Store name is required';
-    if (!ownerName.trim()) next.ownerName = 'Your name is required';
-    if (!form.location.trim()) next.location = 'City / area is required';
-    if (form.email.trim() && !/^\S+@\S+\.\S+$/.test(form.email.trim())) next.email = 'Enter a valid email';
+    if (!form.name.trim()) next.name = t('editShop.nameRequired');
+    if (!ownerName.trim()) next.ownerName = t('editShop.ownerNameRequired');
+    if (!form.location.trim()) next.location = t('editShop.locationRequired');
+    if (form.email.trim() && !/^\S+@\S+\.\S+$/.test(form.email.trim())) next.email = t('editShop.emailInvalid');
     const year = form.establishedYear.trim();
     if (year && (!/^\d{4}$/.test(year) || Number(year) < 1900 || Number(year) > new Date().getFullYear())) {
-      next.establishedYear = 'Enter a valid year';
+      next.establishedYear = t('editShop.yearInvalid');
     }
-    if (!form.openDays.length) next.openDays = 'Pick at least one day';
+    if (!form.openDays.length) next.openDays = t('editShop.openDaysRequired');
     SOCIAL_PLATFORMS.forEach((p) => {
       const message = socialLinkError(p, form.socialLinks[p.key]);
       if (message) next[`social_${p.key}`] = message;
     });
     if (SOCIAL_PLATFORMS.filter((p) => form.socialLinks[p.key].trim()).length > SOCIAL_MAX) {
-      next.socialLinks = `You can link up to ${SOCIAL_MAX} social accounts`;
+      next.socialLinks = t('editShop.socialMax', { count: SOCIAL_MAX });
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -219,7 +221,7 @@ export default function EditShopScreen({ navigation }) {
 
   const handleSave = async () => {
     if (!validate()) {
-      fail('Check your details', 'Please fix the highlighted fields.');
+      fail(t('editShop.checkDetailsTitle'), t('editShop.checkDetailsMsg'));
       return;
     }
     setSaving(true);
@@ -240,7 +242,7 @@ export default function EditShopScreen({ navigation }) {
     const { error } = await api.updateShop(shop._id || shop.id, payload);
     if (error) {
       setSaving(false);
-      fail('Could not save store', error);
+      fail(t('editShop.saveFailed'), error);
       return;
     }
 
@@ -253,14 +255,14 @@ export default function EditShopScreen({ navigation }) {
     });
     setSaving(false);
     if (me.error) {
-      fail('Store saved, profile not updated', me.error);
+      fail(t('editShop.profileNotUpdated'), me.error);
       return;
     }
     if (me.data?.token) await saveSession(me.data.token, me.data.user);
     setAlertConfig(
       showSuccessAlert({
-        title: 'Store updated',
-        message: 'Your store profile is live with the new details.',
+        title: t('editShop.storeUpdated'),
+        message: t('editShop.storeUpdatedMsg'),
         onConfirm: () => {
           closeAlert();
           navigation.goBack();
@@ -277,9 +279,9 @@ export default function EditShopScreen({ navigation }) {
         <ThemeStatusBar variant="header" />
         <EmptyState
           icon="storefront-outline"
-          title="No store yet"
-          body="Create your store first, then come back to customise it."
-          buttonLabel="Create store"
+          title={t('editShop.noStoreTitle')}
+          body={t('editShop.noStoreBody')}
+          buttonLabel={t('editShop.createStore')}
           onButtonPress={() => navigation.replace(ROUTES.CREATE_SHOP)}
         />
       </View>
@@ -311,10 +313,10 @@ export default function EditShopScreen({ navigation }) {
           <View style={{ height: insets.top + 120 }}>
             <LinearGradient colors={colors.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.fill} />
             <View style={[styles.coverBar, { top: insets.top + 8 }]}>
-              <Pressable onPress={() => navigation.goBack()} hitSlop={10} style={styles.roundBtn}>
+              <Pressable onPress={() => navigation.goBack()} hitSlop={10} style={styles.roundBtn} accessibilityLabel={t('editShop.back')}>
                 <Icon name="chevron-back" size={20} color="#fff" />
               </Pressable>
-              <Text style={styles.coverTitle}>Edit store</Text>
+              <Text style={styles.coverTitle}>{t('editShop.title')}</Text>
               <View style={styles.roundGhost} />
             </View>
           </View>
@@ -325,7 +327,7 @@ export default function EditShopScreen({ navigation }) {
                 {logoUri ? (
                   <Image source={{ uri: resolveMediaUrl(logoUri) || logoUri }} style={styles.fill} />
                 ) : (
-                  <Icon name="storefront" size={34} color={colors.primary} />
+                  <Icon name="storefront" size={34} color={colors.icon} />
                 )}
               </View>
               <View style={styles.logoCamera}>
@@ -335,20 +337,20 @@ export default function EditShopScreen({ navigation }) {
             <View style={styles.identityText}>
               <View style={styles.nameRow}>
                 <Text style={styles.previewName} numberOfLines={1}>
-                  {form.name.trim() || 'Your store'}
+                  {form.name.trim() || t('editShop.yourStore')}
                 </Text>
-                {shop.isVerified ? <Icon name="shield-checkmark" size={15} color={colors.primary} /> : null}
+                {shop.isVerified ? <Icon name="shield-checkmark" size={15} color={colors.icon} /> : null}
               </View>
               <Text style={styles.previewTagline} numberOfLines={1}>
-                {form.tagline.trim() || form.category || 'Add a short tagline'}
+                {form.tagline.trim() || form.category || t('editShop.addTagline')}
               </Text>
             </View>
           </View>
 
           <View style={styles.progressCard}>
             <View style={styles.progressHead}>
-              <Text style={styles.progressTitle}>Store profile {completion}% complete</Text>
-              <Text style={styles.progressHint}>{completion >= 100 ? 'Looks great!' : 'Complete stores get more chats'}</Text>
+              <Text style={styles.progressTitle}>{t('editShop.profileComplete', { pct: completion })}</Text>
+              <Text style={styles.progressHint}>{completion >= 100 ? t('editShop.looksGreat') : t('editShop.completeMoreChats')}</Text>
             </View>
             <View style={styles.progressTrack}>
               <LinearGradient
@@ -361,26 +363,26 @@ export default function EditShopScreen({ navigation }) {
           </View>
 
           <View style={styles.sections}>
-            <EditSection icon="storefront-outline" title="Store details" subtitle="Name, category and what you sell">
+            <EditSection icon="storefront-outline" title={t('editShop.storeDetails')} subtitle={t('editShop.storeDetailsSub')}>
               <EditField
-                label="Store name"
+                label={t('editShop.storeName')}
                 icon="storefront-outline"
                 value={form.name}
                 onChangeText={set('name')}
-                placeholder="Your business name"
+                placeholder={t('editShop.storeNamePlaceholder')}
                 autoCapitalize="words"
                 error={errors.name}
               />
               <EditField
-                label="Tagline"
+                label={t('editShop.tagline')}
                 icon="sparkles-outline"
                 value={form.tagline}
                 onChangeText={set('tagline')}
-                placeholder="e.g. Genuine phones & accessories since 2015"
+                placeholder={t('editShop.taglinePlaceholder')}
                 maxLength={80}
               />
               <View>
-                <Text style={styles.fieldLabel}>Category</Text>
+                <Text style={styles.fieldLabel}>{t('editShop.category')}</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catRow}>
                   {shopCategories.map((cat) => {
                     const active = form.category === cat.label;
@@ -402,19 +404,19 @@ export default function EditShopScreen({ navigation }) {
                 </ScrollView>
               </View>
               <EditField
-                label="About your store"
+                label={t('editShop.aboutStore')}
                 value={form.description}
                 onChangeText={set('description')}
-                placeholder="What do you sell? What makes your store special?"
+                placeholder={t('editShop.aboutPlaceholder')}
                 multiline
                 maxLength={500}
               />
               <EditField
-                label="Established in"
+                label={t('editShop.establishedIn')}
                 icon="calendar-outline"
                 value={form.establishedYear}
-                onChangeText={(t) => set('establishedYear')(t.replace(/\D/g, '').slice(0, 4))}
-                placeholder="e.g. 2015"
+                onChangeText={(text) => set('establishedYear')(text.replace(/\D/g, '').slice(0, 4))}
+                placeholder={t('editShop.yearPlaceholder')}
                 keyboardType="number-pad"
                 error={errors.establishedYear}
               />
@@ -422,40 +424,40 @@ export default function EditShopScreen({ navigation }) {
 
             <EditSection
               icon="person-circle-outline"
-              title="Owner details"
-              subtitle="Your account uses the store logo as its photo"
+              title={t('editShop.ownerDetails')}
+              subtitle={t('editShop.ownerDetailsSub')}
               tint={colors.menuBlue}
             >
               <EditField
-                label="Your name"
+                label={t('editShop.yourName')}
                 icon="person-outline"
                 value={ownerName}
-                onChangeText={(t) => {
-                  setOwnerName(t);
+                onChangeText={(text) => {
+                  setOwnerName(text);
                   if (errors.ownerName) setErrors((prev) => ({ ...prev, ownerName: '' }));
                 }}
-                placeholder="Store owner's full name"
+                placeholder={t('editShop.ownerNamePlaceholder')}
                 autoCapitalize="words"
                 error={errors.ownerName}
               />
               <EditField
-                label={user?.phone ? 'Login phone' : 'Login email'}
+                label={user?.phone ? t('editShop.loginPhone') : t('editShop.loginEmail')}
                 icon={user?.phone ? 'call-outline' : 'mail-outline'}
                 value={user?.phone || user?.email || '—'}
                 editable={false}
                 right={
                   <View style={styles.verifiedTag}>
                     <Icon name="shield-checkmark" size={11} color={colors.success} />
-                    <Text style={styles.verifiedText}>Verified</Text>
+                    <Text style={styles.verifiedText}>{t('editShop.verified')}</Text>
                   </View>
                 }
               />
             </EditSection>
 
-            <EditSection icon="call-outline" title="Contact" subtitle="How customers reach you" tint={colors.menuBlue}>
+            <EditSection icon="call-outline" title={t('editShop.contact')} subtitle={t('editShop.contactSub')} tint={colors.menuBlue}>
               <FieldRow>
                 <EditField
-                  label="Phone"
+                  label={t('editShop.phone')}
                   icon="call-outline"
                   value={form.phone}
                   onChangeText={set('phone')}
@@ -473,20 +475,20 @@ export default function EditShopScreen({ navigation }) {
               </FieldRow>
               {form.phone && !form.whatsapp ? (
                 <Pressable onPress={() => set('whatsapp')(form.phone)} style={styles.inlineAction}>
-                  <Icon name="copy-outline" size={12} color={colors.primary} />
-                  <Text style={styles.inlineActionText}>Use phone number for WhatsApp</Text>
+                  <Icon name="copy-outline" size={12} color={colors.icon} />
+                  <Text style={styles.inlineActionText}>{t('editShop.usePhoneForWhatsapp')}</Text>
                 </Pressable>
               ) : null}
               {(form.phone || form.whatsapp) && !user?.preferences?.showPhone ? (
                 <Pressable onPress={() => navigation.navigate(ROUTES.PRIVACY)} style={styles.phoneHiddenNote}>
                   <Icon name="eye-off-outline" size={14} color={colors.textMuted} />
                   <Text style={styles.phoneHiddenText}>
-                    Hidden from buyers. Turn on <Text style={styles.inlineActionText}>Show phone number</Text> in Privacy to show it.
+                    {t('editShop.phoneHiddenBefore')}<Text style={styles.inlineActionText}>{t('editShop.phoneHiddenSetting')}</Text>{t('editShop.phoneHiddenAfter')}
                   </Text>
                 </Pressable>
               ) : null}
               <EditField
-                label="Email"
+                label={t('editShop.email')}
                 icon="mail-outline"
                 value={form.email}
                 onChangeText={set('email')}
@@ -496,7 +498,7 @@ export default function EditShopScreen({ navigation }) {
                 error={errors.email}
               />
               <EditField
-                label="Website"
+                label={t('editShop.website')}
                 icon="globe-outline"
                 value={form.website}
                 onChangeText={set('website')}
@@ -506,23 +508,23 @@ export default function EditShopScreen({ navigation }) {
               />
             </EditSection>
 
-            <EditSection icon="location-outline" title="Location" subtitle="Shown with directions on your store page" tint={colors.danger}>
+            <EditSection icon="location-outline" title={t('editShop.location')} subtitle={t('editShop.locationSub')} tint={colors.danger}>
               <EditField
-                label="Street address"
+                label={t('editShop.streetAddress')}
                 icon="home-outline"
                 value={form.address}
                 onChangeText={set('address')}
-                placeholder="Shop no., building, street"
+                placeholder={t('editShop.streetPlaceholder')}
               />
               <EditField
-                label="City / area"
+                label={t('editShop.cityArea')}
                 icon="location-outline"
                 value={form.location}
-                onChangeText={(t) => {
-                  set('location')(t);
+                onChangeText={(text) => {
+                  set('location')(text);
                   setCoords(null);
                 }}
-                placeholder="e.g. New Road, Kathmandu"
+                placeholder={t('editShop.cityPlaceholder')}
                 autoCapitalize="words"
                 error={errors.location}
                 right={
@@ -531,7 +533,7 @@ export default function EditShopScreen({ navigation }) {
                       <ActivityIndicator size="small" color={colors.primary} />
                     ) : (
                       <>
-                        <Icon name="locate" size={13} color={colors.primary} />
+                        <Icon name="locate" size={13} color={colors.icon} />
                         <Text style={styles.gpsText}>GPS</Text>
                       </>
                     )}
@@ -540,16 +542,16 @@ export default function EditShopScreen({ navigation }) {
               />
             </EditSection>
 
-            <EditSection icon="time-outline" title="Business hours" subtitle="Buyers see if you're open now" tint={colors.warning}>
+            <EditSection icon="time-outline" title={t('editShop.businessHours')} subtitle={t('editShop.businessHoursSub')} tint={colors.warning}>
               <EditField
-                label="Opening hours"
+                label={t('editShop.openingHours')}
                 icon="time-outline"
                 value={form.openingHours}
                 onChangeText={set('openingHours')}
-                placeholder="e.g. 9:00 AM - 8:00 PM"
+                placeholder={t('editShop.hoursPlaceholder')}
               />
               <View>
-                <Text style={styles.fieldLabel}>Open on</Text>
+                <Text style={styles.fieldLabel}>{t('editShop.openOn')}</Text>
                 <View style={styles.daysRow}>
                   {DAYS.map((day) => {
                     const active = form.openDays.includes(day);
@@ -559,7 +561,7 @@ export default function EditShopScreen({ navigation }) {
                         onPress={() => set('openDays')(DAYS.filter((d) => (d === day ? !active : form.openDays.includes(d))))}
                         style={[styles.dayChip, active && styles.dayChipActive]}
                       >
-                        <Text style={[styles.dayText, active && styles.dayTextActive]}>{day}</Text>
+                        <Text style={[styles.dayText, active && styles.dayTextActive]}>{t(`editShop.days.${day}`)}</Text>
                       </Pressable>
                     );
                   })}
@@ -568,11 +570,11 @@ export default function EditShopScreen({ navigation }) {
               </View>
             </EditSection>
 
-            <EditSection icon="bicycle-outline" title="Delivery & payment" subtitle="Set expectations before buyers chat" tint={colors.favorite}>
+            <EditSection icon="bicycle-outline" title={t('editShop.deliveryPayment')} subtitle={t('editShop.deliveryPaymentSub')} tint={colors.favorite}>
               <View style={styles.switchRow}>
                 <View style={styles.flex1}>
-                  <Text style={styles.switchTitle}>Home delivery available</Text>
-                  <Text style={styles.switchSub}>Show a delivery badge on your store</Text>
+                  <Text style={styles.switchTitle}>{t('editShop.homeDelivery')}</Text>
+                  <Text style={styles.switchSub}>{t('editShop.homeDeliverySub')}</Text>
                 </View>
                 <Switch
                   value={form.deliveryAvailable}
@@ -583,27 +585,28 @@ export default function EditShopScreen({ navigation }) {
               </View>
               {form.deliveryAvailable ? (
                 <EditField
-                  label="Delivery areas"
+                  label={t('editShop.deliveryAreas')}
                   icon="map-outline"
                   value={form.deliveryAreas}
                   onChangeText={set('deliveryAreas')}
-                  placeholder="e.g. Inside Kathmandu valley"
+                  placeholder={t('editShop.deliveryAreasPlaceholder')}
                 />
               ) : null}
               <View>
-                <Text style={styles.fieldLabel}>Payments accepted</Text>
+                <Text style={styles.fieldLabel}>{t('editShop.paymentsAccepted')}</Text>
                 <ChipSelect
                   options={PAYMENTS}
                   selected={form.paymentMethods}
                   onToggle={(m) => set('paymentMethods')(toggle(form.paymentMethods, m))}
                   icons={PAYMENT_ICONS}
+                  getLabel={(m) => t(`shopProfile.payments.${m}`, { defaultValue: m })}
                 />
               </View>
               <EditField
-                label="Return / exchange policy"
+                label={t('editShop.returnPolicy')}
                 value={form.returnPolicy}
                 onChangeText={set('returnPolicy')}
-                placeholder="e.g. 7-day exchange with bill"
+                placeholder={t('editShop.returnPolicyPlaceholder')}
                 multiline
                 maxLength={300}
               />
@@ -611,8 +614,8 @@ export default function EditShopScreen({ navigation }) {
 
             <EditSection
               icon="share-social-outline"
-              title="Social links"
-              subtitle={`Add up to ${SOCIAL_MAX}. Buyers see them on top of your store page`}
+              title={t('editShop.socialLinks')}
+              subtitle={t('editShop.socialLinksSub', { count: SOCIAL_MAX })}
               tint={colors.menuBlue}
               right={
                 <View style={[styles.socialCount, socialFull && styles.socialCountFull]}>
@@ -632,7 +635,7 @@ export default function EditShopScreen({ navigation }) {
                     icon={p.icon}
                     value={value}
                     onChangeText={setSocial(p.key)}
-                    placeholder={locked ? `Remove a link to add ${p.label}` : p.placeholder}
+                    placeholder={locked ? t('editShop.removeToAdd', { platform: p.label }) : p.placeholder}
                     autoCapitalize="none"
                     keyboardType="url"
                     maxLength={200}
@@ -640,7 +643,7 @@ export default function EditShopScreen({ navigation }) {
                     error={errors[`social_${p.key}`]}
                     right={
                       value ? (
-                        <Pressable onPress={() => setSocial(p.key)('')} hitSlop={8}>
+                        <Pressable onPress={() => setSocial(p.key)('')} hitSlop={8} accessibilityLabel={t('editShop.clearLink', { platform: p.label })}>
                           <Icon name="close-circle" size={18} color={colors.textMuted} />
                         </Pressable>
                       ) : null
@@ -656,11 +659,11 @@ export default function EditShopScreen({ navigation }) {
                 <Icon name={verify.icon} size={18} color={verifyColor} />
               </View>
               <View style={styles.flex1}>
-                <Text style={styles.verifyTitle}>Business verification</Text>
-                <Text style={styles.verifySub}>PAN / VAT and documents for a verified badge</Text>
+                <Text style={styles.verifyTitle}>{t('editShop.businessVerification')}</Text>
+                <Text style={styles.verifySub}>{t('editShop.businessVerificationSub')}</Text>
               </View>
               <View style={[styles.verifyPill, { backgroundColor: `${verifyColor}1A` }]}>
-                <Text style={[styles.verifyPillText, { color: verifyColor }]}>{verify.label}</Text>
+                <Text style={[styles.verifyPillText, { color: verifyColor }]}>{t(verify.label)}</Text>
               </View>
             </Pressable>
           </View>
@@ -671,8 +674,8 @@ export default function EditShopScreen({ navigation }) {
             style={styles.previewBtn}
             onPress={() => navigation.navigate(ROUTES.SHOP_PROFILE, { shopId: shop._id || shop.id })}
           >
-            <Icon name="eye-outline" size={17} color={colors.primary} />
-            <Text style={styles.previewBtnText}>View</Text>
+            <Icon name="eye-outline" size={17} color={colors.icon} />
+            <Text style={styles.previewBtnText}>{t('editShop.view')}</Text>
           </Pressable>
           <Pressable style={[styles.saveBtn, saving && styles.saveBtnDisabled]} onPress={handleSave} disabled={saving}>
             {saving ? (
@@ -680,7 +683,7 @@ export default function EditShopScreen({ navigation }) {
             ) : (
               <>
                 <Icon name="checkmark-circle" size={18} color="#fff" />
-                <Text style={styles.saveText}>Save store</Text>
+                <Text style={styles.saveText}>{t('editShop.saveStore')}</Text>
               </>
             )}
           </Pressable>

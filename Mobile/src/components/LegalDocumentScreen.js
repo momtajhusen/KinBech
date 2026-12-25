@@ -2,6 +2,7 @@ import Icon from './Icon';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import { getLegalDocument } from '../content/legalContent';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 
@@ -73,6 +74,22 @@ const createStyles = (colors) => ({
     color: colors.textMuted,
     lineHeight: 20,
   },
+  englishNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: colors.iconBackground,
+  },
+  englishNoteText: {
+    flex: 1,
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: colors.textSecondary,
+  },
   missing: {
     padding: 24,
     alignItems: 'center',
@@ -80,6 +97,7 @@ const createStyles = (colors) => ({
 });
 
 export default function LegalDocumentScreen({ navigation, route }) {
+  const { t, i18n } = useTranslation();
   const docKey = route?.params?.doc || 'privacy';
   const document = getLegalDocument(docKey);
   const { colors } = useTheme();
@@ -90,7 +108,7 @@ export default function LegalDocumentScreen({ navigation, route }) {
     return (
       <SafeAreaView style={styles.root}>
         <View style={styles.missing}>
-          <Text>Document not found.</Text>
+          <Text>{t('legalHub.notFound')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -108,7 +126,7 @@ export default function LegalDocumentScreen({ navigation, route }) {
         <Pressable onPress={() => navigation.goBack()} hitSlop={12}>
           <Icon name="arrow-back" size={24} color={colors.white} />
         </Pressable>
-        <Text style={styles.headerTitle} numberOfLines={2}>{document.title}</Text>
+        <Text style={styles.headerTitle} numberOfLines={2}>{t(`legalHub.docs.${docKey}`, { defaultValue: document.title })}</Text>
         <View style={{ width: 24 }} />
       </LinearGradient>
 
@@ -118,7 +136,13 @@ export default function LegalDocumentScreen({ navigation, route }) {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.docCard}>
-          <Text style={styles.docLastUpdated}>Last updated: {document.lastUpdated}</Text>
+          {String(i18n.language || 'en').startsWith('en') ? null : (
+            <View style={styles.englishNote}>
+              <Icon name="globe-outline" size={16} color={colors.textMuted} />
+              <Text style={styles.englishNoteText}>{t('legalHub.englishOnly')}</Text>
+            </View>
+          )}
+          <Text style={styles.docLastUpdated}>{t('legalHub.lastUpdated', { date: document.lastUpdated })}</Text>
           {document.sections.map((sec) => (
             <View key={sec.title} style={styles.section}>
               <Text style={styles.sectionTitle}>{sec.title}</Text>

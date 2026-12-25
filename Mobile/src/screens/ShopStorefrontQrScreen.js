@@ -13,6 +13,8 @@ import Icon from '../components/Icon';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
+import i18n from 'i18next';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import QRCode from 'react-native-qrcode-svg';
@@ -29,9 +31,9 @@ const QR_SIZE = 200;
 const LOGO = require('../../assets/icons/app-icon.png');
 
 const STEPS = [
-  { icon: 'camera-outline', title: 'Open camera' },
-  { icon: 'scan-outline', title: 'Scan QR' },
-  { icon: 'bag-handle-outline', title: 'Shop & chat' },
+  { icon: 'camera-outline', title: 'shopQr.stepOpenCamera' },
+  { icon: 'scan-outline', title: 'shopQr.stepScan' },
+  { icon: 'bag-handle-outline', title: 'shopQr.stepShopChat' },
 ];
 
 function safeFileName(name) {
@@ -45,6 +47,7 @@ function safeFileName(name) {
 }
 
 export default function ShopStorefrontQrScreen({ navigation }) {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -60,7 +63,7 @@ export default function ShopStorefrontQrScreen({ navigation }) {
     const { data, error: err } = await api.getMyShopStorefront();
     setLoading(false);
     if (err || !data?.storefront) {
-      setError(err || 'Could not load storefront QR');
+      setError(err || i18n.t('shopQr.loadError'));
       setStorefront(null);
       return;
     }
@@ -77,9 +80,9 @@ export default function ShopStorefrontQrScreen({ navigation }) {
     if (!storefront?.url) return;
     try {
       await Share.share({
-        message: `Shop at ${storefront.shopName} on KinBech\n${storefront.url}`,
+        message: `${t('shopQr.shareMessage', { name: storefront.shopName })}\n${storefront.url}`,
         url: storefront.url,
-        title: `${storefront.shopName} on KinBech`,
+        title: t('shopQr.shareTitle', { name: storefront.shopName }),
       });
     } catch {
       /* user dismissed */
@@ -94,7 +97,7 @@ export default function ShopStorefrontQrScreen({ navigation }) {
         UTI: mimeType === 'application/pdf' ? 'com.adobe.pdf' : 'public.png',
       });
     } else {
-      Alert.alert('Saved', 'File saved to app storage.');
+      Alert.alert(t('shopQr.savedTitle'), t('shopQr.savedMsg'));
     }
   };
 
@@ -111,12 +114,12 @@ export default function ShopStorefrontQrScreen({ navigation }) {
           { headers: token ? { Authorization: `Bearer ${token}` } : {} }
         );
         if (result.status === 200) return result.uri;
-        lastError = new Error(`Server returned ${result.status}`);
+        lastError = new Error(t('shopQr.serverReturned', { status: result.status }));
       } catch (err) {
         lastError = err;
       }
     }
-    throw lastError || new Error('Could not download file');
+    throw lastError || new Error(t('shopQr.downloadFileError'));
   };
 
   const downloadPdf = async () => {
@@ -127,9 +130,9 @@ export default function ShopStorefrontQrScreen({ navigation }) {
         pathSuffix: '/shops/mine/storefront/banner.pdf',
         filename: `${safeFileName(storefront.shopName)}-kinbech-poster.pdf`,
       });
-      await shareFile(uri, 'application/pdf', 'Print your KinBech store poster');
+      await shareFile(uri, 'application/pdf', t('shopQr.pdfDialogTitle'));
     } catch (err) {
-      Alert.alert('Download failed', err?.message || 'Could not download the poster. Please try again.');
+      Alert.alert(t('shopQr.downloadFailed'), err?.message || t('shopQr.posterError'));
     } finally {
       setBusy('');
     }
@@ -150,9 +153,9 @@ export default function ShopStorefrontQrScreen({ navigation }) {
           encoding: FileSystem.EncodingType.Base64,
         });
       }
-      await shareFile(uri, 'image/png', 'Save your KinBech store QR');
+      await shareFile(uri, 'image/png', t('shopQr.pngDialogTitle'));
     } catch (err) {
-      Alert.alert('Download failed', err?.message || 'Could not save the QR image.');
+      Alert.alert(t('shopQr.downloadFailed'), err?.message || t('shopQr.qrImageError'));
     } finally {
       setBusy('');
     }
@@ -160,15 +163,15 @@ export default function ShopStorefrontQrScreen({ navigation }) {
 
   const header = (
     <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-      <Pressable onPress={() => navigation.goBack()} hitSlop={12} style={styles.navBtn}>
+      <Pressable onPress={() => navigation.goBack()} hitSlop={12} style={styles.navBtn} accessibilityLabel={t('shopQr.back')}>
         <Icon name="chevron-back" size={20} color={colors.onPrimary} />
       </Pressable>
       <View style={styles.headerCopy}>
-        <Text style={styles.headerTitle}>Store QR poster</Text>
-        <Text style={styles.headerSub}>Print & stick at your counter</Text>
+        <Text style={styles.headerTitle}>{t('shopQr.title')}</Text>
+        <Text style={styles.headerSub}>{t('shopQr.subtitle')}</Text>
       </View>
       {storefront ? (
-        <Pressable onPress={shareLink} hitSlop={12} style={styles.navBtn}>
+        <Pressable onPress={shareLink} hitSlop={12} style={styles.navBtn} accessibilityLabel={t('shopQr.shareLink')}>
           <Icon name="share-social-outline" size={18} color={colors.onPrimary} />
         </Pressable>
       ) : (
@@ -178,7 +181,7 @@ export default function ShopStorefrontQrScreen({ navigation }) {
   );
 
   if (loading && !storefront) {
-    return <ScreenLoader label="Preparing your shop QR" />;
+    return <ScreenLoader label={t('shopQr.preparing')} />;
   }
 
   if (error || !storefront) {
@@ -189,9 +192,9 @@ export default function ShopStorefrontQrScreen({ navigation }) {
         <EmptyState
           compact
           icon="qr-code-outline"
-          title="QR not available"
-          body={error || 'Create a shop first to get your storefront QR code.'}
-          buttonLabel="Go back"
+          title={t('shopQr.notAvailableTitle')}
+          body={error || t('shopQr.notAvailableBody')}
+          buttonLabel={t('shopQr.back')}
           onButtonPress={() => navigation.goBack()}
         />
       </View>
@@ -215,7 +218,7 @@ export default function ShopStorefrontQrScreen({ navigation }) {
             <View style={[styles.bubble, styles.bubbleB]} />
             <View style={styles.heroPill}>
               <Text style={styles.heroPillText}>
-                {storefront.isVerified ? 'VERIFIED STORE' : 'KINBECH STORE'}
+                {storefront.isVerified ? t('shopQr.verifiedStore') : t('shopQr.kinbechStore')}
               </Text>
             </View>
             <View style={styles.brandBlock}>
@@ -227,8 +230,8 @@ export default function ShopStorefrontQrScreen({ navigation }) {
               </Text>
               <Text style={styles.brandTagline}>{BRAND_TAGLINE}</Text>
             </View>
-            <Text style={styles.headline}>SCAN & SHOP</Text>
-            <Text style={styles.heroLine}>View all our items & offers on the KinBech app</Text>
+            <Text style={styles.headline}>{t('shopQr.headline')}</Text>
+            <Text style={styles.heroLine}>{t('shopQr.heroLine')}</Text>
           </LinearGradient>
 
           <View style={styles.storeCard}>
@@ -238,8 +241,8 @@ export default function ShopStorefrontQrScreen({ navigation }) {
               </View>
             ) : (
               <View style={styles.storePill}>
-                <Icon name="storefront" size={10} color={colors.primary} />
-                <Text style={styles.storePillText}>OUR STORE</Text>
+                <Icon name="storefront" size={10} color={colors.icon} />
+                <Text style={styles.storePillText}>{t('shopQr.ourStore')}</Text>
               </View>
             )}
             <Text style={styles.shopName} numberOfLines={2}>
@@ -268,7 +271,7 @@ export default function ShopStorefrontQrScreen({ navigation }) {
               </View>
             </View>
 
-            <Text style={styles.scanText}>Scan QR Code with your phone camera</Text>
+            <Text style={styles.scanText}>{t('shopQr.scanText')}</Text>
             <Text style={styles.urlText} numberOfLines={1} selectable>
               {storefront.url.replace(/^https?:\/\//, '')}
             </Text>
@@ -283,14 +286,14 @@ export default function ShopStorefrontQrScreen({ navigation }) {
                     <Text style={styles.stepNumText}>{i + 1}</Text>
                   </View>
                 </View>
-                <Text style={styles.stepTitle}>{step.title}</Text>
+                <Text style={styles.stepTitle}>{t(step.title)}</Text>
               </View>
             ))}
           </View>
 
           <LinearGradient colors={POSTER_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.posterFooter}>
-            <Text style={styles.footerTitle}>Get the KinBech app</Text>
-            <Text style={styles.footerSub}>Print on A4 · Laminate · Stick at counter</Text>
+            <Text style={styles.footerTitle}>{t('shopQr.footerTitle')}</Text>
+            <Text style={styles.footerSub}>{t('shopQr.footerSub')}</Text>
           </LinearGradient>
         </View>
 
@@ -305,8 +308,8 @@ export default function ShopStorefrontQrScreen({ navigation }) {
             <>
               <Icon name="print-outline" size={18} color={colors.onPrimary} />
               <View>
-                <Text style={styles.primaryBtnText}>Download A4 poster (PDF)</Text>
-                <Text style={styles.primaryBtnSub}>Ready to print for your counter</Text>
+                <Text style={styles.primaryBtnText}>{t('shopQr.downloadPdf')}</Text>
+                <Text style={styles.primaryBtnSub}>{t('shopQr.downloadPdfSub')}</Text>
               </View>
             </>
           )}
@@ -322,26 +325,26 @@ export default function ShopStorefrontQrScreen({ navigation }) {
               <ActivityIndicator color={colors.primary} />
             ) : (
               <>
-                <Icon name="image-outline" size={16} color={colors.primary} />
-                <Text style={styles.secondaryBtnText}>QR image</Text>
+                <Icon name="image-outline" size={16} color={colors.icon} />
+                <Text style={styles.secondaryBtnText}>{t('shopQr.qrImage')}</Text>
               </>
             )}
           </Pressable>
           <Pressable style={styles.secondaryBtn} onPress={shareLink}>
-            <Icon name="share-social-outline" size={16} color={colors.primary} />
-            <Text style={styles.secondaryBtnText}>Share link</Text>
+            <Icon name="share-social-outline" size={16} color={colors.icon} />
+            <Text style={styles.secondaryBtnText}>{t('shopQr.shareLink')}</Text>
           </Pressable>
         </View>
 
         <View style={styles.tips}>
           {[
-            ['eye-outline', 'Place at eye level near billing counter'],
-            ['shield-checkmark-outline', 'Laminate it so it lasts longer'],
-            ['sunny-outline', 'Keep it in a well-lit spot for easy scanning'],
+            ['eye-outline', 'shopQr.tipEyeLevel'],
+            ['shield-checkmark-outline', 'shopQr.tipLaminate'],
+            ['sunny-outline', 'shopQr.tipWellLit'],
           ].map(([icon, text]) => (
             <View key={text} style={styles.tipRow}>
-              <Icon name={icon} size={14} color={colors.primary} />
-              <Text style={styles.tipText}>{text}</Text>
+              <Icon name={icon} size={14} color={colors.icon} />
+              <Text style={styles.tipText}>{t(text)}</Text>
             </View>
           ))}
         </View>

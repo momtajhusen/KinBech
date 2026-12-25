@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Notification = require('../models/Notification');
 const User = require('../models/User');
 const { messagingClient } = require('../utils/callPush');
+const { tokensOf } = require('../utils/pushDevices');
 
 const MEETUP_TITLE = /meetup/i;
 
@@ -187,8 +188,8 @@ async function pushBroadcast(users, title, message) {
   const messaging = messagingClient();
   if (!messaging) return 0;
   const tokens = users
-    .filter((user) => user.fcmToken && user.preferences?.notifications !== false)
-    .map((user) => user.fcmToken);
+    .filter((user) => user.preferences?.notifications !== false)
+    .flatMap((user) => tokensOf(user));
   let sent = 0;
   for (let i = 0; i < tokens.length; i += 500) {
     const chunk = tokens.slice(i, i + 500);
@@ -274,7 +275,7 @@ async function createBroadcastNotification(req, res, next) {
 
     if (!saveAsDraft) {
       const users = await User.find(await audienceFilter(targetAudience, fields.city))
-        .select('_id fcmToken preferences')
+        .select('_id fcmToken pushDevices preferences')
         .limit(2000)
         .lean();
       await deliverBroadcast(broadcast, users);

@@ -1,0 +1,495 @@
+{
+  "adminTabs": {
+    "dashboard": "Dashboard",
+    "reports": "Reports",
+    "listings": "Listings",
+    "users": "Users",
+    "more": "More"
+  },
+  "adminKit": {
+    "eyebrow": "KINBECH ADMIN",
+    "search": "Search",
+    "loadMoreFailed": "Could not load more.",
+    "loadingMore": "Loading more…",
+    "tryAgain": "Try again",
+    "showingOf": "Showing {{shown}} of {{total}}",
+    "allLoaded": "All {{total}} loaded",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "couldNotUpdate": "Could not update",
+    "pleaseTryAgain": "Please try again.",
+    "save": "Save",
+    "status": {
+      "pending": "Pending",
+      "open": "Open",
+      "initiated": "Initiated",
+      "reviewed": "Reviewed",
+      "inactive": "Inactive",
+      "active": "Active",
+      "approved": "Approved",
+      "resolved": "Resolved",
+      "verified": "Verified",
+      "unverified": "Unverified",
+      "sold": "Sold",
+      "dismissed": "Dismissed",
+      "cancelled": "Cancelled",
+      "closed": "Closed",
+      "none": "None",
+      "rejected": "Rejected",
+      "removed": "Removed",
+      "hidden": "Hidden",
+      "suspended": "Suspended",
+      "failed": "Failed"
+    },
+    "roles": {
+      "super_admin": "Super admin",
+      "admin": "Platform admin",
+      "moderator": "Moderator",
+      "support": "Support",
+      "fallback": "Admin"
+    }
+  },
+  "adminDashboard": {
+    "queues": {
+      "review": "Review",
+      "reports": "Reports",
+      "scamFlags": "Scam flags",
+      "shops": "Shops",
+      "payments": "Payments",
+      "support": "Support"
+    },
+    "states": {
+      "active": "Active",
+      "pending": "Pending",
+      "sold": "Sold",
+      "removed": "Removed",
+      "hidden": "Hidden"
+    },
+    "trends": {
+      "listings": "Listings",
+      "signups": "Sign-ups",
+      "sold": "Sold"
+    },
+    "weekdays": {
+      "Sun": "Sun",
+      "Mon": "Mon",
+      "Tue": "Tue",
+      "Wed": "Wed",
+      "Thu": "Thu",
+      "Fri": "Fri",
+      "Sat": "Sat"
+    },
+    "adminFallback": "Admin",
+    "greeting": "Namaste, {{name}}",
+    "platform": "KinBech platform",
+    "pulse": "PLATFORM PULSE",
+    "now": "now",
+    "activeToday": "active today · {{pct}}% of {{total}} users",
+    "needYou": "need you",
+    "hero": {
+      "signups": "Sign-ups",
+      "newAds": "New ads",
+      "deals": "Deals",
+      "reports": "Reports"
+    },
+    "inAppNow": "in the app right now",
+    "liveSummary": "{{signedIn}} signed in · {{guests}} guests",
+    "mostOn": "most on {{screen}}",
+    "checkingOnline": "Checking who is online…",
+    "live": "LIVE",
+    "kpi": {
+      "users": "Users",
+      "newThisWeek": "+{{count}} this week",
+      "liveAds": "Live ads",
+      "pctOf": "{{pct}}% of {{total}}",
+      "active7d": "Active 7d",
+      "pctOfUsers": "{{pct}}% of users",
+      "soldTotal": "Sold total",
+      "countToday": "{{count}} today",
+      "noneToday": "none today",
+      "shops": "Shops",
+      "verified": "{{count}} verified",
+      "messages": "Messages",
+      "today": "today",
+      "pending": "Pending",
+      "toReview": "to review",
+      "suspended": "Suspended",
+      "accounts": "accounts",
+      "testers": "Testers",
+      "sandbox": "sandbox"
+    },
+    "needsAttention": "Needs your attention",
+    "openCount": "{{count}} open",
+    "allClear": "All clear",
+    "last7Days": "Last 7 days",
+    "trend": {
+      "total": "Total",
+      "perDay": "Per day",
+      "bestDay": "Best day",
+      "usual": "Usual",
+      "perDayValue": "{{count}}/day"
+    },
+    "today": "Today",
+    "listingHealth": "Listing health",
+    "totalCount": "{{total}} total",
+    "topCategories": "Top categories",
+    "topCategoriesNote": "new ads, 7 days",
+    "alerts": "Alerts",
+    "priority": {
+      "High": "High",
+      "Medium": "Medium",
+      "Low": "Low"
+    },
+    "recentActivity": "Recent activity"
+  },
+  "adminListings": {
+    "filters": {
+      "pending": "Pending",
+      "reported": "Reported",
+      "active": "Active",
+      "sold": "Sold",
+      "removed": "Removed",
+      "all": "All"
+    },
+    "prompt": {
+      "rejectTitle": "Reject listing",
+      "removeTitle": "Remove listing",
+      "holdTitle": "Hold for review",
+      "message": "Tap one or more reasons, or type your own. The seller sees this.",
+      "placeholder": "Or type a reason, or add detail"
+    },
+    "actions": {
+      "approve": "Approve",
+      "reject": "Reject",
+      "hold": "Hold",
+      "remove": "Remove",
+      "restore": "Restore"
+    },
+    "sellerFallback": "Seller",
+    "waiting": "waiting {{time}}",
+    "reports_one": "{{count}} report",
+    "reports_other": "{{count}} reports",
+    "featured": "Featured",
+    "views_one": "{{count}} view",
+    "views_other": "{{count}} views",
+    "shop": "Shop",
+    "individual": "Individual",
+    "stockState": "Stock · {{state}}",
+    "stockItem": "Stock item",
+    "autoSold": "Auto sold",
+    "empty": {
+      "pendingTitle": "Review queue is clear",
+      "title": "No listings here",
+      "pendingBody": "New listings that need a check show up here.",
+      "body": "Try another filter or search."
+    },
+    "title": "Listings",
+    "count_one": "{{count}} listing",
+    "count_other": "{{count}} listings",
+    "search": "Search title or description"
+  },
+  "adminLive": {
+    "guest": "Guest",
+    "user": "User",
+    "tester": "Tester",
+    "idle": "Idle",
+    "inAppFor": "In app {{time}}",
+    "screens_one": "{{count}} screen",
+    "screens_other": "{{count}} screens",
+    "justOpened": "Just opened",
+    "title": "Live now",
+    "subtitle": "Updates every 5s · checked {{time}} ago",
+    "subtitleLoading": "Who is using the app right now",
+    "eyebrow": "LIVE ON KINBECH",
+    "peopleNow": "people in the app\nright now",
+    "hero": {
+      "signedIn": "Signed in",
+      "guests": "Guests",
+      "new5m": "New 5m",
+      "avgMin": "Avg min"
+    },
+    "stats": {
+      "active5m": "Active 5 min",
+      "active1h": "Active 1 hour",
+      "activeToday": "Active today",
+      "testersLive": "Testers live"
+    },
+    "whereTheyAre": "Where they are",
+    "tapToFilter": "tap to filter",
+    "filters": {
+      "all": "All",
+      "signedIn": "Signed in",
+      "guests": "Guests",
+      "testers": "Testers"
+    },
+    "onlyOn": "Only on {{screen}}",
+    "empty": {
+      "filtered": "Nobody matches this filter",
+      "title": "Nobody is in the app right now",
+      "body": "People show up here within a few seconds of opening the app. Staff accounts are not counted."
+    },
+    "detail": {
+      "guestNotSignedIn": "Guest (not signed in)",
+      "leftApp": "Left the app · last seen {{time}}",
+      "lastPing": "Live · last ping {{time}} ago",
+      "lastScreen": "LAST SCREEN",
+      "rightNow": "RIGHT NOW",
+      "onThisScreen": "On this screen {{time}} · since {{since}}",
+      "inApp": "In app",
+      "screens": "Screens",
+      "sold": "Sold",
+      "bought": "Bought",
+      "joined": "Joined {{time}}",
+      "device": "Device",
+      "appVersion": "App v{{version}}",
+      "opened": "Opened {{time}}",
+      "journey": "Journey this visit",
+      "steps_one": "{{count}} step",
+      "steps_other": "{{count}} steps",
+      "openUser": "Open user",
+      "call": "Call",
+      "guestNote": "Guests have not signed in, so there is no profile to open."
+    }
+  },
+  "adminMore": {
+    "links": {
+      "live": {
+        "label": "Live now",
+        "body": "Who is in the app right now and which screen"
+      },
+      "scam": {
+        "label": "Scam monitor",
+        "body": "Flagged chat messages: warn, restrict or strike"
+      },
+      "testers": {
+        "label": "Testers",
+        "body": "Make tester, exit tester or delete test accounts"
+      },
+      "shops": {
+        "label": "Shops",
+        "body": "Verify shops, suspend or reactivate"
+      },
+      "payments": {
+        "label": "Payments",
+        "body": "Approve plan purchases"
+      },
+      "support": {
+        "label": "Support tickets",
+        "body": "Reply to user help requests"
+      },
+      "reviews": {
+        "label": "Reviews",
+        "body": "Approve or hide buyer reviews"
+      }
+    },
+    "title": "More",
+    "subtitle": "Everything else on the platform",
+    "nameFallback": "KinBech Admin",
+    "auditInfo": "Every action here is saved in the admin audit log. Admin settings, staff and the full error log stay on the website admin panel.",
+    "switchToSeller": "Switch to seller account",
+    "noNeedLogout": "No need to log out",
+    "logout": "Log out"
+  },
+  "adminPayments": {
+    "filters": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    },
+    "approveTitle": "Approve payment?",
+    "approveMessage": "Confirm you received {{amount}} via {{method}}. {{name}} gets {{plan}} right away.",
+    "approveMessageRef": "Confirm you received {{amount}} via {{method}} (ref {{reference}}). {{name}} gets {{plan}} right away.",
+    "theUser": "The user",
+    "approve": "Approve",
+    "rejectTitle": "Reject payment",
+    "rejectMessage": "The user sees this reason.",
+    "rejectPlaceholder": "e.g. No payment found with this reference",
+    "reject": "Reject",
+    "waiting": "waiting {{time}}",
+    "detail": {
+      "user": "User",
+      "method": "Method",
+      "reference": "Reference",
+      "duration": "Duration",
+      "note": "Note",
+      "reason": "Reason",
+      "reviewedBy": "Reviewed by"
+    },
+    "unknown": "Unknown",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "testPayment": "Test payment",
+    "empty": {
+      "pendingTitle": "No payments waiting",
+      "title": "Nothing here",
+      "body": "Plan purchase requests from users show up here."
+    },
+    "title": "Payments",
+    "subtitle": "Plan purchases and receipts",
+    "last30Days": "Last 30 days",
+    "allTime": "All time · {{count}} paid",
+    "search": "Search name, phone or receipt"
+  },
+  "adminReports": {
+    "filters": {
+      "pending": "Pending",
+      "reviewed": "Reviewed",
+      "resolved": "Resolved",
+      "dismissed": "Dismissed",
+      "all": "All"
+    },
+    "prompt": {
+      "resolveTitle": "Resolve report",
+      "dismissTitle": "Dismiss report",
+      "noteMessage": "Add a note for the team (optional).",
+      "notePlaceholder": "What did you do?",
+      "removeTitle": "Remove reported listing",
+      "removeMessage": "\"{{title}}\" is hidden from buyers. Tap reasons or type your own; the seller sees this.",
+      "removePlaceholder": "Or type a reason, or add detail"
+    },
+    "actions": {
+      "resolve": "Resolve",
+      "dismiss": "Dismiss",
+      "remove": "Remove",
+      "removeListing": "Remove listing",
+      "user": "User",
+      "reviewed": "Reviewed"
+    },
+    "openFor": "open {{time}}",
+    "reporter": "REPORTER",
+    "against": "AGAINST",
+    "unknown": "Unknown",
+    "reportsOnUser": "{{count}} reports on user",
+    "strikes_one": "{{count}} strike",
+    "strikes_other": "{{count}} strikes",
+    "suspended": "Suspended",
+    "reportsOnAd": "{{count}} reports on ad",
+    "note": "Note: {{note}}",
+    "empty": {
+      "title": "No reports here",
+      "body": "User reports about listings and people show up in this list."
+    },
+    "title": "Reports",
+    "countStatus_one": "{{count}} {{status}} report",
+    "countStatus_other": "{{count}} {{status}} reports",
+    "countTotal_one": "{{count}} total report",
+    "countTotal_other": "{{count}} total reports",
+    "search": "Search reason, user or listing"
+  },
+  "adminReviews": {
+    "filters": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "all": "All"
+    },
+    "buyer": "Buyer",
+    "noWritten": "No written review",
+    "individualSeller": "Individual seller",
+    "approve": "Approve",
+    "hide": "Hide",
+    "empty": {
+      "title": "No reviews here",
+      "body": "Buyer reviews of sellers show up in this list."
+    },
+    "title": "Reviews",
+    "count_one": "{{count}} review",
+    "count_other": "{{count}} reviews",
+    "search": "Search review text"
+  },
+  "liveScreens": {
+    "unknown": "Unknown",
+    "screens": {
+      "Onboarding": "Onboarding",
+      "Login": "Login",
+      "ProfileSetup": "Profile setup",
+      "Home": "Home",
+      "Explore": "Explore",
+      "AllCategories": "Categories",
+      "SearchResults": "Search",
+      "ItemDetail": "Item detail",
+      "SellerProfile": "Seller profile",
+      "ShopProfile": "Shop page",
+      "RecentlyViewed": "Recently viewed",
+      "Wishlist": "Wishlist",
+      "Post": "Sell tab",
+      "PostListing": "Posting an ad",
+      "SellerTypeSelection": "Choosing seller type",
+      "StoreCategorySelection": "Choosing shop category",
+      "IndividualPostListing": "Posting an ad",
+      "ShopPostListing": "Posting a shop ad",
+      "ListingSuccess": "Ad posted",
+      "EditListing": "Editing an ad",
+      "MyListings": "My listings",
+      "CreateShop": "Creating a shop",
+      "ShopVerification": "Shop verification",
+      "ShopDashboard": "Shop dashboard",
+      "ShopStorefrontQr": "Shop QR",
+      "EditShop": "Editing shop",
+      "Chats": "Chat list",
+      "Chat": "Chatting",
+      "Call": "On a call",
+      "RateReview": "Writing a review",
+      "ReportBlockUser": "Reporting a user",
+      "MyPurchases": "My purchases",
+      "Profile": "Profile tab",
+      "EditProfile": "Editing profile",
+      "Settings": "Settings",
+      "Notifications": "Notifications",
+      "InviteFriends": "Invite friends",
+      "Wallet": "Wallet",
+      "Subscription": "Plans",
+      "PaymentHistory": "Payment history",
+      "PaymentMethods": "Payment methods",
+      "SavedAddresses": "Saved addresses",
+      "HelpSupport": "Help & support",
+      "ContactUs": "Contact us",
+      "TesterMode": "Tester mode",
+      "Privacy": "Privacy",
+      "LanguageSelect": "Language",
+      "CurrencySelect": "Currency",
+      "Info": "Info",
+      "Terms": "Terms",
+      "PrivacyPolicy": "Privacy policy",
+      "LegalHub": "Legal",
+      "LegalDocument": "Legal document",
+      "CheckIn": "Check-in scanner",
+      "ShopCheckInQr": "Shop check-in QR",
+      "Leaderboard": "Leaderboard",
+      "Badges": "Badges",
+      "SafeMeetupSpots": "Safe meetup spots"
+    },
+    "doing": {
+      "viewingItem": "Viewing an item",
+      "viewing": "Viewing {{title}}",
+      "viewingWithPrice": "Viewing {{title}} · {{price}}",
+      "editing": "Editing {{title}}",
+      "editingAd": "Editing an ad",
+      "lookingAtProfile": "Looking at {{name}}'s profile",
+      "lookingAtSeller": "Looking at a seller",
+      "browsing": "Browsing {{name}}",
+      "browsingShop": "Browsing a shop",
+      "searching": "Searching \"{{query}}\"",
+      "browsingResults": "Browsing results",
+      "exploringCategory": "Exploring {{category}}",
+      "exploring": "Exploring",
+      "chattingAbout": "Chatting with {{name}} about {{title}}",
+      "chattingWith": "Chatting with {{name}}",
+      "inChat": "In a chat",
+      "callAbout": "On a call about {{title}}",
+      "onCall": "On a call",
+      "onScreen": "On {{screen}}"
+    }
+  },
+  "adminTime": {
+    "justNow": "just now",
+    "minAgo": "{{count}}m ago",
+    "hrAgo": "{{count}}h ago",
+    "dayAgo": "{{count}}d ago",
+    "min": "{{count}}m",
+    "hr": "{{count}}h",
+    "day": "{{count}}d"
+  }
+}

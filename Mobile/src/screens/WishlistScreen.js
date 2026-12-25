@@ -14,39 +14,41 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import EmptyState from '../components/EmptyState';
 import { ProductCardSkeleton } from '../components/SkeletonLoader';
 import { navigateToTab, openItemDetail, TABS } from '../navigation/helpers';
 import { api } from '../services/api';
-import { attachDistanceToCard, categoryIcon, formatPrice, resolveMediaUrl, thumbUrl } from '../utils/listing';
+import { attachDistanceToCard, categoryIcon, conditionLabel, formatPrice, resolveMediaUrl, thumbUrl } from '../utils/listing';
 import { useDisplayCurrency } from '../utils/currency';
 import { getHomePlace } from '../utils/homeListingsCache';
 import LazyList, { LazyScrollProvider, useLazyScroll } from '../components/LazyList';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 import { useWishlist } from '../context/WishlistContext';
 import { usePullRefresh, refreshControl } from '../hooks/usePullRefresh';
+import { useOnReconnect } from '../services/connectivity';
 
 const GRID_GAP = 10;
 const GRID_IMAGE_RATIO = 0.82;
 
 const STATUS_FILTERS = [
-  { key: 'all', label: 'All' },
-  { key: 'available', label: 'Available' },
-  { key: 'unavailable', label: 'Sold / gone' },
+  { key: 'all', labelKey: 'wishlistScreen.status.all' },
+  { key: 'available', labelKey: 'wishlistScreen.status.available' },
+  { key: 'unavailable', labelKey: 'wishlistScreen.status.unavailable' },
 ];
 
 const SORT_OPTIONS = [
-  { key: 'recent', label: 'Recently saved', icon: 'time-outline' },
-  { key: 'oldest', label: 'Saved first', icon: 'hourglass-outline' },
-  { key: 'priceLow', label: 'Price: low to high', icon: 'trending-up-outline' },
-  { key: 'priceHigh', label: 'Price: high to low', icon: 'trending-down-outline' },
-  { key: 'nearest', label: 'Nearest first', icon: 'navigate-outline' },
+  { key: 'recent', labelKey: 'wishlistScreen.sort.recent', icon: 'time-outline' },
+  { key: 'oldest', labelKey: 'wishlistScreen.sort.oldest', icon: 'hourglass-outline' },
+  { key: 'priceLow', labelKey: 'wishlistScreen.sort.priceLow', icon: 'trending-up-outline' },
+  { key: 'priceHigh', labelKey: 'wishlistScreen.sort.priceHigh', icon: 'trending-down-outline' },
+  { key: 'nearest', labelKey: 'wishlistScreen.sort.nearest', icon: 'navigate-outline' },
 ];
 
 const SELLER_TYPES = [
-  { key: 'all', label: 'Any seller' },
-  { key: 'individual', label: 'Individuals' },
-  { key: 'shop', label: 'Stores' },
+  { key: 'all', labelKey: 'wishlistScreen.seller.all' },
+  { key: 'individual', labelKey: 'wishlistScreen.seller.individual' },
+  { key: 'shop', labelKey: 'wishlistScreen.seller.shop' },
 ];
 
 function digits(value) {
@@ -69,6 +71,7 @@ function sortItems(items, sortBy) {
 
 export default function WishlistScreen({ navigation }) {
   useDisplayCurrency();
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -129,6 +132,7 @@ export default function WishlistScreen({ navigation }) {
   }, [refresh]);
 
   const { refreshing, onRefresh } = usePullRefresh(loadWishlist);
+  useOnReconnect(loadWishlist);
 
   useFocusEffect(
     useCallback(() => {
@@ -192,7 +196,7 @@ export default function WishlistScreen({ navigation }) {
     (condition !== 'all' ? 1 : 0) +
     (sellerType !== 'all' ? 1 : 0) +
     (digits(minPrice) || digits(maxPrice) ? 1 : 0);
-  const sortLabel = SORT_OPTIONS.find((option) => option.key === sortBy)?.label || 'Recently saved';
+  const sortLabel = t(SORT_OPTIONS.find((option) => option.key === sortBy)?.labelKey || SORT_OPTIONS[0].labelKey);
 
   const resetFilters = () => {
     setSortBy('recent');
@@ -208,7 +212,7 @@ export default function WishlistScreen({ navigation }) {
 
   if (!colors) return null;
 
-  const unavailableLabel = (item) => (item.status === 'sold' ? 'SOLD' : 'NOT AVAILABLE');
+  const unavailableLabel = (item) => (item.status === 'sold' ? t('wishlistScreen.soldBadge') : t('wishlistScreen.unavailableBadge'));
 
   const renderGridCard = (item) => {
     const gone = item.status !== 'active';
@@ -223,7 +227,7 @@ export default function WishlistScreen({ navigation }) {
             <Image source={{ uri: thumbUrl(item.photo, 400) }} resizeMethod="resize" style={styles.fill} resizeMode="cover" />
           ) : (
             <View style={[styles.fill, styles.center]}>
-              <Icon name={item.icon} size={34} color={colors.primary} />
+              <Icon name={item.icon} size={34} color={colors.icon} />
             </View>
           )}
           {gone ? (
@@ -234,10 +238,10 @@ export default function WishlistScreen({ navigation }) {
           {item.featured && !gone ? (
             <View style={styles.featuredTag}>
               <Icon name="flash" size={9} color={colors.white} />
-              <Text style={styles.featuredText}>Featured</Text>
+              <Text style={styles.featuredText}>{t('productCard.featured')}</Text>
             </View>
           ) : null}
-          <Pressable style={styles.heartBtn} hitSlop={8} onPress={() => removeItem(item.id)} accessibilityLabel="Remove from saved">
+          <Pressable style={styles.heartBtn} hitSlop={8} onPress={() => removeItem(item.id)} accessibilityLabel={t('wishlistScreen.remove')}>
             <Icon name="heart" size={15} color={colors.danger} />
           </Pressable>
         </View>
@@ -250,7 +254,7 @@ export default function WishlistScreen({ navigation }) {
           <View style={styles.gridMetaRow}>
             {item.condition ? (
               <View style={styles.tag}>
-                <Text style={styles.tagText}>{item.condition}</Text>
+                <Text style={styles.tagText}>{conditionLabel(item.condition)}</Text>
               </View>
             ) : null}
             {item.distanceLabel || item.location ? (
@@ -293,7 +297,7 @@ export default function WishlistScreen({ navigation }) {
             <Image source={{ uri: thumbUrl(item.photo, 200) }} resizeMethod="resize" style={styles.fill} resizeMode="cover" />
           ) : (
             <View style={[styles.fill, styles.center]}>
-              <Icon name={item.icon} size={28} color={colors.primary} />
+              <Icon name={item.icon} size={28} color={colors.icon} />
             </View>
           )}
           {gone ? (
@@ -316,7 +320,7 @@ export default function WishlistScreen({ navigation }) {
             ) : null}
             {item.condition ? (
               <View style={styles.tag}>
-                <Text style={styles.tagText}>{item.condition}</Text>
+                <Text style={styles.tagText}>{conditionLabel(item.condition)}</Text>
               </View>
             ) : null}
           </View>
@@ -336,7 +340,7 @@ export default function WishlistScreen({ navigation }) {
           </View>
         </View>
 
-        <Pressable style={styles.listHeart} hitSlop={8} onPress={() => removeItem(item.id)} accessibilityLabel="Remove from saved">
+        <Pressable style={styles.listHeart} hitSlop={8} onPress={() => removeItem(item.id)} accessibilityLabel={t('wishlistScreen.remove')}>
           <Icon name="heart" size={16} color={colors.danger} />
         </Pressable>
       </Pressable>
@@ -362,9 +366,9 @@ export default function WishlistScreen({ navigation }) {
             <Icon name="chevron-back" size={22} color={colors.white} />
           </Pressable>
           <View style={styles.headerTitleWrap}>
-            <Text style={styles.headerTitle}>Saved Items</Text>
+            <Text style={styles.headerTitle}>{t('wishlistScreen.title')}</Text>
             <Text style={styles.headerSubtitle}>
-              {counts.all} saved · {counts.available} available
+              {t('wishlistScreen.savedCount', { count: counts.all })} · {t('wishlistScreen.availableCount', { count: counts.available })}
             </Text>
           </View>
           <Pressable onPress={() => navigateToTab(navigation, TABS.EXPLORE)} hitSlop={10} style={styles.navBtn}>
@@ -381,7 +385,7 @@ export default function WishlistScreen({ navigation }) {
               <TextInput
                 value={query}
                 onChangeText={setQuery}
-                placeholder="Search saved items"
+                placeholder={t('wishlistScreen.searchPlaceholder')}
                 placeholderTextColor={colors.textMuted}
                 style={styles.searchInput}
                 returnKeyType="search"
@@ -397,7 +401,7 @@ export default function WishlistScreen({ navigation }) {
             <Pressable
               onPress={() => setSheetOpen(true)}
               style={({ pressed }) => [styles.filterBtn, extraFilters > 0 && styles.filterBtnActive, pressed && styles.pressed]}
-              accessibilityLabel="Sort and filter"
+              accessibilityLabel={t('wishlistScreen.sortAndFilter')}
             >
               <Icon name="options-outline" size={18} color={extraFilters > 0 ? colors.white : colors.text} />
               {extraFilters > 0 ? (
@@ -413,7 +417,7 @@ export default function WishlistScreen({ navigation }) {
               const selected = status === filter.key;
               return (
                 <Pressable key={filter.key} onPress={() => setStatus(filter.key)} style={[styles.chip, selected && styles.chipActive]}>
-                  <Text style={[styles.chipText, selected && styles.chipTextActive]}>{filter.label}</Text>
+                  <Text style={[styles.chipText, selected && styles.chipTextActive]}>{t(filter.labelKey)}</Text>
                   <View style={[styles.chipCount, selected && styles.chipCountActive]}>
                     <Text style={[styles.chipCountText, selected && styles.chipCountTextActive]}>{counts[filter.key]}</Text>
                   </View>
@@ -433,7 +437,7 @@ export default function WishlistScreen({ navigation }) {
                     size={12}
                     color={selected ? colors.white : colors.textSecondary}
                   />
-                  <Text style={[styles.chipText, selected && styles.chipTextActive]}>{type.label}</Text>
+                  <Text style={[styles.chipText, selected && styles.chipTextActive]}>{t(type.labelKey)}</Text>
                 </Pressable>
               );
             })}
@@ -442,7 +446,7 @@ export default function WishlistScreen({ navigation }) {
           <View style={styles.resultsRow}>
             <View style={styles.resultsLeft}>
               <Text style={styles.resultsText}>
-                {filtered.length} {filtered.length === 1 ? 'item' : 'items'}
+                {t('home.itemCount', { count: filtered.length })}
               </Text>
               <Pressable onPress={() => setSheetOpen(true)} hitSlop={8} style={styles.sortLink}>
                 <Icon name="swap-vertical" size={13} color={colors.textSecondary} />
@@ -460,7 +464,7 @@ export default function WishlistScreen({ navigation }) {
                     key={option.key}
                     onPress={() => setViewMode(option.key)}
                     style={[styles.viewToggleBtn, selected && styles.viewToggleBtnActive]}
-                    accessibilityLabel={option.key === 'list' ? 'List view' : 'Card view'}
+                    accessibilityLabel={option.key === 'list' ? t('wishlistScreen.listView') : t('wishlistScreen.cardView')}
                   >
                     <Icon
                       name={selected ? option.icon : `${option.icon}-outline`}
@@ -493,9 +497,9 @@ export default function WishlistScreen({ navigation }) {
             <EmptyState
               compact
               icon="heart-outline"
-              title="No saved items yet"
-              body="Tap the heart on a listing to keep it here."
-              buttonLabel="Explore items"
+              title={t('wishlistScreen.emptyTitle')}
+              body={t('wishlistScreen.emptyBody')}
+              buttonLabel={t('wishlistScreen.emptyButton')}
               onButtonPress={() => navigateToTab(navigation, TABS.EXPLORE)}
             />
           ) : (
@@ -510,8 +514,8 @@ export default function WishlistScreen({ navigation }) {
             <View style={styles.noMatchIcon}>
               <Icon name="search-outline" size={26} color={colors.textMuted} />
             </View>
-            <Text style={styles.noMatchTitle}>No matching items</Text>
-            <Text style={styles.noMatchText}>Try another word or clear the filters.</Text>
+            <Text style={styles.noMatchTitle}>{t('wishlistScreen.noMatchTitle')}</Text>
+            <Text style={styles.noMatchText}>{t('wishlistScreen.noMatchBody')}</Text>
             {filtersActive ? (
               <Pressable
                 style={styles.noMatchBtn}
@@ -521,7 +525,7 @@ export default function WishlistScreen({ navigation }) {
                   setStatus('all');
                 }}
               >
-                <Text style={styles.noMatchBtnText}>Clear filters</Text>
+                <Text style={styles.noMatchBtnText}>{t('wishlistScreen.clearFilters')}</Text>
               </Pressable>
             ) : null}
           </View>
@@ -545,13 +549,13 @@ export default function WishlistScreen({ navigation }) {
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
           <View style={styles.sheetHandle} />
           <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>Sort & filter</Text>
+            <Text style={styles.sheetTitle}>{t('wishlistScreen.sheetTitle')}</Text>
             <Pressable onPress={resetFilters} hitSlop={8} disabled={extraFilters === 0}>
-              <Text style={[styles.sheetReset, extraFilters === 0 && styles.sheetResetDisabled]}>Reset</Text>
+              <Text style={[styles.sheetReset, extraFilters === 0 && styles.sheetResetDisabled]}>{t('wishlistScreen.reset')}</Text>
             </Pressable>
           </View>
           <ScrollView showsVerticalScrollIndicator={false} style={styles.sheetScroll} keyboardShouldPersistTaps="handled">
-            <Text style={styles.sheetSection}>Sort by</Text>
+            <Text style={styles.sheetSection}>{t('wishlistScreen.sortBy')}</Text>
             <View style={styles.sortList}>
               {SORT_OPTIONS.filter((option) => option.key !== 'nearest' || hasDistance).map((option) => {
                 const selected = sortBy === option.key;
@@ -562,7 +566,7 @@ export default function WishlistScreen({ navigation }) {
                     style={[styles.sortOption, selected && styles.sortOptionActive]}
                   >
                     <Icon name={option.icon} size={16} color={selected ? colors.gradientStart : colors.textSecondary} />
-                    <Text style={[styles.sortOptionText, selected && styles.sortOptionTextActive]}>{option.label}</Text>
+                    <Text style={[styles.sortOptionText, selected && styles.sortOptionTextActive]}>{t(option.labelKey)}</Text>
                     <Icon
                       name={selected ? 'radio-button-on' : 'radio-button-off'}
                       size={18}
@@ -573,12 +577,12 @@ export default function WishlistScreen({ navigation }) {
               })}
             </View>
 
-            <Text style={styles.sheetSection}>Price (NPR)</Text>
+            <Text style={styles.sheetSection}>{t('wishlistScreen.priceNpr')}</Text>
             <View style={styles.priceRow}>
               <TextInput
                 value={minPrice}
                 onChangeText={(text) => setMinPrice(digits(text))}
-                placeholder="Min"
+                placeholder={t('wishlistScreen.min')}
                 placeholderTextColor={colors.textMuted}
                 keyboardType="number-pad"
                 style={styles.priceInput}
@@ -587,20 +591,20 @@ export default function WishlistScreen({ navigation }) {
               <TextInput
                 value={maxPrice}
                 onChangeText={(text) => setMaxPrice(digits(text))}
-                placeholder="Max"
+                placeholder={t('wishlistScreen.max')}
                 placeholderTextColor={colors.textMuted}
                 keyboardType="number-pad"
                 style={styles.priceInput}
               />
             </View>
 
-            <Text style={styles.sheetSection}>Seller</Text>
+            <Text style={styles.sheetSection}>{t('wishlistScreen.sellerTitle')}</Text>
             <View style={styles.wrapChips}>
               {SELLER_TYPES.map((type) => {
                 const selected = sellerType === type.key;
                 return (
                   <Pressable key={type.key} onPress={() => setSellerType(type.key)} style={[styles.chip, selected && styles.chipActive]}>
-                    <Text style={[styles.chipText, selected && styles.chipTextActive]}>{type.label}</Text>
+                    <Text style={[styles.chipText, selected && styles.chipTextActive]}>{t(type.labelKey)}</Text>
                   </Pressable>
                 );
               })}
@@ -608,14 +612,14 @@ export default function WishlistScreen({ navigation }) {
 
             {categories.length > 1 ? (
               <>
-                <Text style={styles.sheetSection}>Category</Text>
+                <Text style={styles.sheetSection}>{t('wishlistScreen.category')}</Text>
                 <View style={styles.wrapChips}>
                   {['all', ...categories].map((name) => {
                     const selected = category === name;
                     return (
                       <Pressable key={name} onPress={() => setCategory(name)} style={[styles.chip, selected && styles.chipActive]}>
                         <Text style={[styles.chipText, selected && styles.chipTextActive]}>
-                          {name === 'all' ? 'All categories' : name}
+                          {name === 'all' ? t('wishlistScreen.allCategories') : name}
                         </Text>
                       </Pressable>
                     );
@@ -626,14 +630,14 @@ export default function WishlistScreen({ navigation }) {
 
             {conditions.length > 1 ? (
               <>
-                <Text style={styles.sheetSection}>Condition</Text>
+                <Text style={styles.sheetSection}>{t('wishlistScreen.condition')}</Text>
                 <View style={styles.wrapChips}>
                   {['all', ...conditions].map((name) => {
                     const selected = condition === name;
                     return (
                       <Pressable key={name} onPress={() => setCondition(name)} style={[styles.chip, selected && styles.chipActive]}>
                         <Text style={[styles.chipText, selected && styles.chipTextActive]}>
-                          {name === 'all' ? 'Any condition' : name}
+                          {name === 'all' ? t('wishlistScreen.anyCondition') : conditionLabel(name)}
                         </Text>
                       </Pressable>
                     );
@@ -644,7 +648,7 @@ export default function WishlistScreen({ navigation }) {
           </ScrollView>
           <Pressable style={styles.sheetDone} onPress={() => setSheetOpen(false)}>
             <Text style={styles.sheetDoneText}>
-              Show {filtered.length} {filtered.length === 1 ? 'item' : 'items'}
+              {t('exploreFilterSheet.showItems', { count: filtered.length })}
             </Text>
           </Pressable>
         </View>

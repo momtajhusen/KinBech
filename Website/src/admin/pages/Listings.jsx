@@ -13,6 +13,8 @@ import PromptModal from '../components/PromptModal';
 import { toast } from '../components/Feedback';
 import { LISTING_REJECT_REASONS, heldReason } from '../utils/moderationReasons';
 
+const isVideoUrl = (url) => /\.(mp4|mov|m4v|webm|3gp)(\?|$)/i.test(String(url || '')) || String(url || '').includes('/video');
+
 const Listings = () => {
   const { colors } = useTheme();
   const [params] = useSearchParams();
@@ -22,6 +24,7 @@ const Listings = () => {
   const [prompt, setPrompt] = useState(null);
   const [filter, setFilter] = useState('all');
   const [view, setView] = useViewMode('listings', 'card');
+  const [playingVideoId, setPlayingVideoId] = useState(null);
   const debouncedSearch = useDebounce(searchTerm);
   
   const limit = 20;
@@ -190,12 +193,41 @@ const Listings = () => {
             <div className="card-grid cols-5">
               {listings.map((listing) => (
                 <article className="data-card" key={listing.id}>
-                  <div className="data-card-media">
-                    {listing.photos[0] ? (
-                      <img src={mediaUrl(listing.photos[0])} alt={listing.title} loading="lazy" />
-                    ) : (
-                      <ImageIcon className="item-icon" aria-hidden />
-                    )}
+                  <div className="data-card-media" style={{ position: 'relative' }}>
+                    {(() => {
+                      const videoUrl = listing.photos.find(isVideoUrl);
+                      const coverUrl = listing.photos.find((p) => !isVideoUrl(p));
+                      const showVideo = videoUrl && (playingVideoId === listing.id || !coverUrl);
+                      if (showVideo) {
+                        return (
+                          <video
+                            src={mediaUrl(videoUrl)}
+                            controls
+                            playsInline
+                            preload="metadata"
+                            style={{ width: '100%', height: '100%', objectFit: 'cover', background: '#000' }}
+                          />
+                        );
+                      }
+                      if (coverUrl) {
+                        return (
+                          <>
+                            <img src={mediaUrl(coverUrl)} alt={listing.title} loading="lazy" />
+                            {videoUrl ? (
+                              <button
+                                type="button"
+                                className="status-badge"
+                                onClick={() => setPlayingVideoId(listing.id)}
+                                style={{ position: 'absolute', right: 8, bottom: 8, cursor: 'pointer', border: 'none' }}
+                              >
+                                ▶ Video
+                              </button>
+                            ) : null}
+                          </>
+                        );
+                      }
+                      return <ImageIcon className="item-icon" aria-hidden />;
+                    })()}
                   </div>
                   <div className="data-card-body">
                     <div className="data-card-title">{listing.title}</div>

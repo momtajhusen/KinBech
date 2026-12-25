@@ -10,12 +10,19 @@ const { ensureSeedKeywords } = require('./utils/listingModeration');
 const { startHealthMonitor } = require('./utils/securityAlerts');
 const { startAccountPurgeJob } = require('./utils/accountDeletion');
 const { startDealJobs } = require('./utils/deals');
+const { startScheduledListingJob } = require('./utils/scheduledListings');
 const { startListingTrustJobs } = require('./utils/listingTrust');
 const { backfillReviewSellers } = require('./controllers/reviewController');
 const { startSellerScoreJob } = require('./utils/sellerScore');
 const { startBoostJobs } = require('./utils/referral');
+const { startPaidBoostJobs } = require('./utils/paidBoost');
+const { startGroupBuyJobs } = require('./utils/groupBuy');
+const { startFlashDealJobs } = require('./utils/flashDeal');
+const { startLeaderboardJobs } = require('./utils/leaderboard');
 const { startDailyDigestJob } = require('./utils/dailyDigest');
+const { startInterestAlertJob } = require('./utils/interestAlerts');
 const { startCategoryFixJob } = require('./utils/categoryFix');
+const { ensureMeetupSpots } = require('./utils/meetupSpots');
 
 const PORT = process.env.PORT || 5001;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -32,16 +39,25 @@ async function start() {
     startHealthMonitor();
     startAccountPurgeJob();
     startDealJobs();
+    startScheduledListingJob();
     startListingTrustJobs();
     startSellerScoreJob();
     startBoostJobs();
+    startPaidBoostJobs();
+    startGroupBuyJobs();
+    startFlashDealJobs();
+    startLeaderboardJobs();
     startDailyDigestJob();
+    startInterestAlertJob();
     startCategoryFixJob();
     backfillReviewSellers().catch((error) => {
       console.warn('Review seller backfill skipped:', error.message);
     });
     ensureSeedKeywords().catch((error) => {
       console.warn('Restricted keyword seed skipped:', error.message);
+    });
+    ensureMeetupSpots().catch((error) => {
+      console.warn('Meetup spot seed skipped:', error.message);
     });
 
     const server = http.createServer(app);

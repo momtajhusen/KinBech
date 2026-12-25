@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTranslation } from 'react-i18next';
 import { Dimensions, Pressable, Text, View } from 'react-native';
 import Animated, {
   Easing,
@@ -29,58 +30,58 @@ const ART_SIZE = Math.round(Math.min(SCREEN_WIDTH - 56, SCREEN_HEIGHT * 0.37));
 // `icon` is the fallback when a slide has no image. `accentDark` keeps text readable on dark bg.
 const SLIDES = [
   {
-    kicker: 'Buy nearby',
-    title: 'Find Deals\nNear You',
-    body: 'Phones, furniture, bikes and more from people in your area.',
+    kicker: 'onboarding.slide1.kicker',
+    title: 'onboarding.slide1.title',
+    body: 'onboarding.slide1.body',
     icon: 'location-outline',
     accent: '#047857',
     accentDark: '#34D399',
     chips: [
-      ['navigate-outline', 'Near you'],
-      ['flash-outline', 'New daily'],
-      ['eye-outline', 'Browse free'],
+      ['navigate-outline', 'onboarding.slide1.chip1'],
+      ['flash-outline', 'onboarding.slide1.chip2'],
+      ['eye-outline', 'onboarding.slide1.chip3'],
     ],
     image: require('../../assets/images/onboarding/step1.webp'),
   },
   {
-    kicker: 'Sell fast',
-    title: 'Sell in\nSeconds',
-    body: 'Snap a photo and AI writes the title, details and a fair price for you.',
+    kicker: 'onboarding.slide2.kicker',
+    title: 'onboarding.slide2.title',
+    body: 'onboarding.slide2.body',
     icon: 'camera-outline',
     accent: '#059669',
     accentDark: '#6EE7B7',
     chips: [
-      ['camera-outline', '1 photo'],
-      ['sparkles-outline', 'AI details'],
-      ['pricetag-outline', 'Fair price'],
+      ['camera-outline', 'onboarding.slide2.chip1'],
+      ['sparkles-outline', 'onboarding.slide2.chip2'],
+      ['pricetag-outline', 'onboarding.slide2.chip3'],
     ],
     image: require('../../assets/images/onboarding/step2.webp'),
   },
   {
-    kicker: 'Safe deals',
-    title: 'Chat & Meet\nSafely',
-    body: 'Talk to sellers inside KinBech, then meet in a public place to check the item.',
+    kicker: 'onboarding.slide3.kicker',
+    title: 'onboarding.slide3.title',
+    body: 'onboarding.slide3.body',
     icon: 'chatbubbles-outline',
     accent: '#0D9488',
     accentDark: '#5EEAD4',
     chips: [
-      ['chatbubble-ellipses-outline', 'In-app chat'],
-      ['call-outline', 'Calls'],
-      ['people-outline', 'Public meetups'],
+      ['chatbubble-ellipses-outline', 'onboarding.slide3.chip1'],
+      ['call-outline', 'onboarding.slide3.chip2'],
+      ['people-outline', 'onboarding.slide3.chip3'],
     ],
     image: require('../../assets/images/onboarding/step3.webp'),
   },
   {
-    kicker: 'Trusted',
-    title: 'Trusted Sellers,\nPay Your Way',
-    body: 'Buy from verified shops with real ratings and pay in person, your way.',
+    kicker: 'onboarding.slide4.kicker',
+    title: 'onboarding.slide4.title',
+    body: 'onboarding.slide4.body',
     icon: 'shield-checkmark-outline',
     accent: '#065F46',
     accentDark: '#86EFAC',
     chips: [
-      ['shield-checkmark-outline', 'Verified'],
-      ['star-outline', 'Ratings'],
-      ['wallet-outline', 'Cash · eSewa · Khalti'],
+      ['shield-checkmark-outline', 'onboarding.slide4.chip1'],
+      ['star-outline', 'onboarding.slide4.chip2'],
+      ['wallet-outline', 'onboarding.slide4.chip3'],
     ],
     image: require('../../assets/images/onboarding/step4.webp'),
   },
@@ -191,7 +192,8 @@ function Drift({ index, scrollX, offset, style, children }) {
 }
 
 function SlideText({ slide, tone, index, scrollX, intro, styles }) {
-  const [lead, highlight] = slide.title.split('\n');
+  const { t } = useTranslation();
+  const [lead, highlight] = t(slide.title).split('\n');
 
   return (
     <View style={styles.textBlock}>
@@ -202,7 +204,7 @@ function SlideText({ slide, tone, index, scrollX, intro, styles }) {
           style={[styles.kicker, { backgroundColor: `${tone}1A`, borderColor: `${tone}3D` }]}
         >
           <Icon name={slide.icon.replace('-outline', '')} size={13} color={tone} />
-          <Text style={[styles.kickerText, { color: tone }]}>{slide.kicker}</Text>
+          <Text style={[styles.kickerText, { color: tone }]}>{t(slide.kicker)}</Text>
         </Rise>
 
         <Rise intro={intro} from={0.28}>
@@ -215,14 +217,14 @@ function SlideText({ slide, tone, index, scrollX, intro, styles }) {
 
       <Drift index={index} scrollX={scrollX} offset={140} style={styles.textGroup}>
         <Rise intro={intro} from={0.36} style={styles.bodyWrap}>
-          <Text style={styles.body}>{slide.body}</Text>
+          <Text style={styles.body}>{t(slide.body)}</Text>
         </Rise>
 
         <Rise intro={intro} from={0.44} style={styles.chipsRow}>
           {slide.chips.map(([icon, label]) => (
             <View key={label} style={[styles.chip, { backgroundColor: `${tone}12`, borderColor: `${tone}2E` }]}>
               <Icon name={icon} size={13} color={tone} />
-              <Text style={styles.chipText}>{label}</Text>
+              <Text style={styles.chipText}>{t(label)}</Text>
             </View>
           ))}
         </Rise>
@@ -262,6 +264,7 @@ function Dot({ index, scrollX, tone, border, onPress, styles }) {
  * of the whole screen snaps settled animated styles (text, footer, dots) back to their first-render values.
  */
 function NextButton({ lastRef, onPress, colors, styles }) {
+  const { t } = useTranslation();
   const [isLast, setIsLast] = useState(false);
   const ctaScale = useSharedValue(1);
   const label = useSharedValue(1);
@@ -297,7 +300,7 @@ function NextButton({ lastRef, onPress, colors, styles }) {
       >
         <LinearGradient colors={colors.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.nextButton}>
           <Animated.View style={[styles.nextInner, labelStyle]}>
-            <Text style={styles.nextText}>{isLast ? 'Get Started' : 'Next'}</Text>
+            <Text style={styles.nextText}>{isLast ? t('onboarding.getStarted') : t('onboarding.next')}</Text>
             <Animated.View key={isLast ? 'sparkles' : 'arrow'} style={arrowStyle}>
               <Icon name={isLast ? 'sparkles' : 'arrow-forward'} size={20} color={colors.onGradient} />
             </Animated.View>
@@ -309,6 +312,7 @@ function NextButton({ lastRef, onPress, colors, styles }) {
 }
 
 export default function OnboardingScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -390,7 +394,7 @@ export default function OnboardingScreen({ navigation }) {
 
       <Animated.View style={[styles.skipBtn, { top: insets.top }, skipStyle]}>
         <Pressable onPress={() => targetRef.current < LAST && finishOnboarding()} hitSlop={10}>
-          <Text style={styles.skipText}>Skip</Text>
+          <Text style={styles.skipText}>{t('onboarding.skip')}</Text>
         </Pressable>
       </Animated.View>
 

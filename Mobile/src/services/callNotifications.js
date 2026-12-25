@@ -1,3 +1,4 @@
+import i18n from 'i18next';
 import KinBechCall from '../../modules/kinbech-call';
 
 const CALL_CHANNEL_ID = 'incoming-calls-v2';
@@ -111,7 +112,7 @@ export function callFromData(data) {
   if (isStaleCallPush(data)) return null;
   return {
     chatId: String(data.chatId),
-    callerName: String(data.callerName || data.name || 'KinBech user'),
+    callerName: String(data.callerName || data.name || i18n.t('callNotify.defaultCaller')),
     callerImage: String(data.callerImage || data.image || ''),
     itemTitle: String(data.itemTitle || ''),
     itemPrice: String(data.itemPrice || ''),
@@ -144,7 +145,7 @@ export async function ensureCallChannel() {
   }
   await notifee.createChannel({
     id: CALL_CHANNEL_ID,
-    name: 'Incoming calls',
+    name: i18n.t('callNotify.channelName'),
     importance: AndroidImportance.HIGH,
     vibration: true,
     bypassDnd: true,
@@ -162,7 +163,7 @@ async function displayNativeCallStyle(call, avatarUrl) {
     return Boolean(
       await KinBechCall.showIncomingCall({
         chatId: String(call.chatId),
-        callerName: call.callerName || 'KinBech user',
+        callerName: call.callerName || i18n.t('callNotify.defaultCaller'),
         callerImage: avatarUrl,
         timeoutMs: RING_TIMEOUT_MS,
         itemTitle: call.itemTitle || '',
@@ -206,9 +207,9 @@ export async function displayIncomingCall(call, { fullScreen = false } = {}) {
       launchActivity: 'default',
     },
     actions: [
-      { title: 'Decline', pressAction: { id: 'decline' } },
+      { title: i18n.t('callNotify.decline'), pressAction: { id: 'decline' } },
       {
-        title: 'Answer',
+        title: i18n.t('callNotify.answer'),
         pressAction: { id: 'answer', launchActivity: 'default' },
       },
     ],
@@ -216,13 +217,13 @@ export async function displayIncomingCall(call, { fullScreen = false } = {}) {
   // No circularLargeIcon: Notifee crops a bitmap it already recycled ("Canvas: trying to use a recycled bitmap").
   if (avatarUrl) android.largeIcon = avatarUrl;
   if (!fullScreen && avatarUrl && AndroidStyle?.MESSAGING) {
-    const person = { name: call.callerName || 'KinBech user', icon: avatarUrl };
+    const person = { name: call.callerName || i18n.t('callNotify.defaultCaller'), icon: avatarUrl };
     android.style = {
       type: AndroidStyle.MESSAGING,
       person,
       messages: [
         {
-          text: 'Incoming voice call',
+          text: i18n.t('callNotify.incomingVoiceCall'),
           timestamp: Date.now(),
           person,
         },
@@ -239,8 +240,8 @@ export async function displayIncomingCall(call, { fullScreen = false } = {}) {
   }
   const notification = {
     id: callNotificationId(call.chatId),
-    title: call.callerName || 'Incoming call',
-    body: 'Incoming voice call',
+    title: call.callerName || i18n.t('callNotify.incomingCall'),
+    body: i18n.t('callNotify.incomingVoiceCall'),
     subtitle: 'KinBech',
     data: {
       type: 'incoming_call',
@@ -263,7 +264,7 @@ export function startOngoingCallService(call) {
   try {
     KinBechCall?.startOngoingCall?.({
       chatId: String(call.chatId),
-      callerName: call.callerName || 'KinBech user',
+      callerName: call.callerName || i18n.t('callNotify.defaultCaller'),
       callerImage: call.callerImage || '',
       timeoutMs: 60000,
     });
@@ -308,7 +309,7 @@ function callFromNativeAction(event) {
   if (!event?.chatId) return null;
   return {
     chatId: String(event.chatId),
-    callerName: String(event.callerName || 'KinBech user'),
+    callerName: String(event.callerName || i18n.t('callNotify.defaultCaller')),
     callerImage: String(event.callerImage || ''),
   };
 }

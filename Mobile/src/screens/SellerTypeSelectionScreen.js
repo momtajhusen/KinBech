@@ -3,6 +3,8 @@ import Icon from '../components/Icon';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTranslation } from 'react-i18next';
+import i18n from 'i18next';
 import HeroHeader from '../components/HeroHeader';
 import { PressableScale, Reanimated, enterUp } from '../components/Motion';
 import { AlertModal, showErrorAlert, showWarningAlert } from '../components/AlertModal';
@@ -16,32 +18,30 @@ const OPTIONS = [
     key: 'individual',
     icon: 'person',
     tint: '#10B981',
-    title: 'Individual',
-    tagline: 'Sell your own new or used items',
+    titleKey: 'sellerType.individual',
+    taglineKey: 'sellerType.individualTagline',
     perks: [
-      { icon: 'flash-outline', text: 'Post an item in about 30 seconds' },
-      { icon: 'chatbubbles-outline', text: 'Chat and meet buyers nearby' },
-      { icon: 'shield-checkmark-outline', text: 'No business details needed' },
+      { icon: 'flash-outline', textKey: 'sellerType.individualPerk1' },
+      { icon: 'chatbubbles-outline', textKey: 'sellerType.individualPerk2' },
+      { icon: 'shield-checkmark-outline', textKey: 'sellerType.individualPerk3' },
     ],
   },
   {
     key: 'shop',
     icon: 'storefront',
     tint: '#3B82F6',
-    title: 'Shop',
-    tagline: 'Sell products from your business',
+    titleKey: 'sellerType.shop',
+    taglineKey: 'sellerType.shopTagline',
     perks: [
-      { icon: 'storefront-outline', text: 'Your own store page and QR code' },
-      { icon: 'analytics-outline', text: 'Visitor and sales stats' },
-      { icon: 'ribbon-outline', text: 'Verified badge with PAN/VAT' },
+      { icon: 'storefront-outline', textKey: 'sellerType.shopPerk1' },
+      { icon: 'analytics-outline', textKey: 'sellerType.shopPerk2' },
+      { icon: 'ribbon-outline', textKey: 'sellerType.shopPerk3' },
     ],
   },
 ];
 
-const MODE_TITLE = { individual: 'Individual', shop: 'Shop' };
+const MODE_TITLE_KEY = { individual: 'sellerType.individual', shop: 'sellerType.shop' };
 const kindsFor = (mode) => [mode === 'shop' ? 'store' : 'personal'];
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const isAre = (n) => (n === 1 ? 'is' : 'are');
 const formatDate = (value) =>
   value ? new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 const formatTime = (value) =>
@@ -57,16 +57,20 @@ function switchPlan(status, from, to) {
 
   for (const kind of leaving) {
     const counts = status.listings?.[kind] || {};
-    const label = kind === 'store' ? 'store' : 'personal';
+    const label = i18n.t(kind === 'store' ? 'sellerType.kindStore' : 'sellerType.kindPersonal');
     if (!blocker && counts.scheduledDeals) {
-      blocker = `You have ${plural(counts.scheduledDeals, 'meetup')} scheduled for ${label} items. Finish or cancel ${counts.scheduledDeals === 1 ? 'it' : 'them'} first, so no buyer is left waiting.`;
+      blocker = i18n.t('sellerType.blockerMeetups', { count: counts.scheduledDeals, kind: label });
     } else if (!blocker && counts.pending) {
-      blocker = `${plural(counts.pending, `${label} listing`)} ${isAre(counts.pending)} still under review. Try again once the review is done.`;
+      blocker = i18n.t('sellerType.blockerPending', { count: counts.pending, kind: label });
     }
     if (kind === 'store') {
-      effects.push(`Your store page is hidden from buyers${counts.active ? ` and ${plural(counts.active, 'store listing')} ${isAre(counts.active)} paused` : ''}.`);
+      effects.push(
+        counts.active
+          ? i18n.t('sellerType.effectStoreHiddenPaused', { count: counts.active })
+          : i18n.t('sellerType.effectStoreHidden')
+      );
     } else if (counts.active) {
-      effects.push(`${plural(counts.active, 'personal listing')} ${isAre(counts.active)} paused and hidden from buyers.`);
+      effects.push(i18n.t('sellerType.effectPersonalPaused', { count: counts.active }));
     }
   }
 
@@ -74,22 +78,27 @@ function switchPlan(status, from, to) {
     const counts = status.listings?.[kind] || {};
     if (kind === 'store') {
       if (status.store?.unavailable) {
-        blocker = blocker || 'Your store is not active right now. Contact KinBech support to reopen it.';
+        blocker = blocker || i18n.t('sellerType.blockerStoreUnavailable');
       } else if (!status.store?.exists) {
         needsStore = true;
       } else if (status.store?.paused) {
-        effects.push(`Your store page comes back${counts.paused ? ` with ${plural(counts.paused, 'paused listing')}` : ''}.`);
+        effects.push(
+          counts.paused
+            ? i18n.t('sellerType.effectStoreBackPaused', { count: counts.paused })
+            : i18n.t('sellerType.effectStoreBack')
+        );
       }
     } else if (counts.paused) {
-      effects.push(`${plural(counts.paused, 'paused personal listing')} come${counts.paused === 1 ? 's' : ''} back live.`);
+      effects.push(i18n.t('sellerType.effectPersonalBack', { count: counts.paused }));
     }
   }
 
-  if (leaving.length) effects.push('Nothing is deleted. Paused items come back when you switch again.');
+  if (leaving.length) effects.push(i18n.t('sellerType.effectNothingDeleted'));
   return { blocker, needsStore, effects };
 }
 
 export default function SellerTypeSelectionScreen({ navigation, route }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -134,7 +143,7 @@ export default function SellerTypeSelectionScreen({ navigation, route }) {
         openStoreSetup();
         return false;
       }
-      setAlertConfig(showErrorAlert({ title: 'Could not switch', message: data?.message || error, onConfirm: closeAlert }));
+      setAlertConfig(showErrorAlert({ title: t('sellerType.couldNotSwitch'), message: data?.message || error, onConfirm: closeAlert }));
       if (fromSettings) loadStatus();
       return false;
     }
@@ -154,15 +163,15 @@ export default function SellerTypeSelectionScreen({ navigation, route }) {
 
   const confirmSwitch = () => {
     const rule = isUndo
-      ? `Switching back is free this once. Your next change opens on ${formatDate(status.nextChangeAt)}.`
-      : `After this you can change again in ${status.cooldownDays} days. Changed your mind? You can switch back once within ${status.undoHours} hours.`;
+      ? t('sellerType.ruleUndo', { date: formatDate(status.nextChangeAt) })
+      : t('sellerType.ruleCooldown', { days: status.cooldownDays, hours: status.undoHours });
     const alert = showWarningAlert({
-      title: `Switch to ${MODE_TITLE[selected]}?`,
+      title: t('sellerType.switchTo', { mode: t(MODE_TITLE_KEY[selected]) }),
       message: [...plan.effects, rule].join('\n\n'),
       onConfirm: applySwitch,
       onCancel: closeAlert,
     });
-    setAlertConfig({ ...alert, primaryButton: { ...alert.primaryButton, text: 'Switch' } });
+    setAlertConfig({ ...alert, primaryButton: { ...alert.primaryButton, text: t('sellerType.switch') } });
   };
 
   const handleContinue = async () => {
@@ -197,13 +206,16 @@ export default function SellerTypeSelectionScreen({ navigation, route }) {
   };
 
   const selectedMeta = OPTIONS.find((o) => o.key === selected) || OPTIONS[0];
+  const selectedTitle = t(selectedMeta.titleKey);
   const ctaLabel = unchanged
-    ? 'Done'
+    ? t('sellerType.done')
     : cooldownBlocked
-      ? `Locked until ${formatDate(status.nextChangeAt)}`
+      ? t('sellerType.lockedUntil', { date: formatDate(status.nextChangeAt) })
       : fromSettings
-        ? `${isUndo ? 'Switch back to' : 'Save as'} ${selectedMeta.title}`
-        : `Continue as ${selectedMeta.title}`;
+        ? isUndo
+          ? t('sellerType.switchBackTo', { mode: selectedTitle })
+          : t('sellerType.saveAs', { mode: selectedTitle })
+        : t('sellerType.continueAs', { mode: selectedTitle });
   const ctaIcon = unchanged ? 'checkmark' : ctaLocked && status ? 'lock-closed' : 'arrow-forward';
 
   return (
@@ -211,8 +223,8 @@ export default function SellerTypeSelectionScreen({ navigation, route }) {
       <ThemeStatusBar variant="header" />
       <HeroHeader
         icon="storefront"
-        title={fromSettings ? 'Seller Preference' : 'How do you want to sell?'}
-        subtitle={fromSettings ? 'Choose how you sell on KinBech. You can change it once a month.' : 'Pick the option that fits you. You can change it later.'}
+        title={fromSettings ? t('sellerType.titleSettings') : t('sellerType.title')}
+        subtitle={fromSettings ? t('sellerType.subtitleSettings') : t('sellerType.subtitle')}
         onBack={() => navigation.goBack()}
       />
 
@@ -234,14 +246,14 @@ export default function SellerTypeSelectionScreen({ navigation, route }) {
                 </View>
                 <View style={styles.flex1}>
                   <View style={styles.optionTitleRow}>
-                    <Text style={styles.optionTitle}>{option.title}</Text>
+                    <Text style={styles.optionTitle}>{t(option.titleKey)}</Text>
                     {isCurrent ? (
                       <View style={styles.currentBadge}>
-                        <Text style={styles.currentBadgeText}>Current</Text>
+                        <Text style={styles.currentBadgeText}>{t('sellerType.current')}</Text>
                       </View>
                     ) : null}
                   </View>
-                  <Text style={styles.optionTagline}>{option.tagline}</Text>
+                  <Text style={styles.optionTagline}>{t(option.taglineKey)}</Text>
                 </View>
                 <View style={[styles.radio, active && { borderColor: option.tint }]}>
                   {active ? <View style={[styles.radioDot, { backgroundColor: option.tint }]} /> : null}
@@ -250,11 +262,11 @@ export default function SellerTypeSelectionScreen({ navigation, route }) {
               {active ? (
                 <View style={styles.perks}>
                   {option.perks.map((perk) => (
-                    <View key={perk.text} style={styles.perk}>
+                    <View key={perk.textKey} style={styles.perk}>
                       <View style={[styles.perkIcon, { backgroundColor: `${option.tint}1F` }]}>
                         <Icon name={perk.icon} size={14} color={option.tint} />
                       </View>
-                      <Text style={styles.perkText}>{perk.text}</Text>
+                      <Text style={styles.perkText}>{t(perk.textKey)}</Text>
                     </View>
                   ))}
                 </View>
@@ -268,12 +280,12 @@ export default function SellerTypeSelectionScreen({ navigation, route }) {
             statusFailed ? (
               <Pressable style={[styles.note, styles.noteWarn]} onPress={loadStatus}>
                 <Icon name="refresh" size={16} color={colors.danger} />
-                <Text style={styles.noteText}>Could not check your listings. Tap to try again.</Text>
+                <Text style={styles.noteText}>{t('sellerType.statusFailed')}</Text>
               </Pressable>
             ) : (
               <View style={styles.note}>
                 <ActivityIndicator size="small" color={colors.info} />
-                <Text style={styles.noteText}>Checking your store and listings…</Text>
+                <Text style={styles.noteText}>{t('sellerType.checking')}</Text>
               </View>
             )
           ) : (
@@ -286,10 +298,13 @@ export default function SellerTypeSelectionScreen({ navigation, route }) {
                 />
                 <Text style={styles.noteText}>
                   {status.canChange
-                    ? `You can change how you sell once every ${status.cooldownDays} days, with one free switch back within ${status.undoHours} hours.`
-                    : `You changed this recently. Next change on ${formatDate(status.nextChangeAt)}.${
+                    ? t('sellerType.canChangeNote', { days: status.cooldownDays, hours: status.undoHours })
+                    : `${t('sellerType.changedRecently', { date: formatDate(status.nextChangeAt) })}${
                       status.undoTarget
-                        ? ` You can still switch back to ${MODE_TITLE[status.undoTarget]} until ${formatTime(status.undoUntil)}.`
+                        ? ` ${t('sellerType.canStillSwitchBack', {
+                          mode: t(MODE_TITLE_KEY[status.undoTarget]),
+                          time: formatTime(status.undoUntil),
+                        })}`
                         : ''
                     }`}
                 </Text>
@@ -303,11 +318,11 @@ export default function SellerTypeSelectionScreen({ navigation, route }) {
                 ) : plan.needsStore ? (
                   <View style={styles.note}>
                     <Icon name="storefront-outline" size={16} color={colors.info} />
-                    <Text style={styles.noteText}>No store yet? We will help you set one up next. Your mode switches once the store is saved.</Text>
+                    <Text style={styles.noteText}>{t('sellerType.noStoreSettings')}</Text>
                   </View>
                 ) : plan.effects.length ? (
                   <View style={styles.effects}>
-                    <Text style={styles.effectsTitle}>What changes</Text>
+                    <Text style={styles.effectsTitle}>{t('sellerType.whatChanges')}</Text>
                     {plan.effects.map((line) => (
                       <View key={line} style={styles.effectRow}>
                         <View style={styles.effectDot} />
@@ -322,7 +337,7 @@ export default function SellerTypeSelectionScreen({ navigation, route }) {
         ) : selected !== 'individual' ? (
           <View style={styles.note}>
             <Icon name="information-circle-outline" size={16} color={colors.info} />
-            <Text style={styles.noteText}>No store yet? We will help you set one up next. It takes about a minute.</Text>
+            <Text style={styles.noteText}>{t('sellerType.noStore')}</Text>
           </View>
         ) : null}
       </ScrollView>

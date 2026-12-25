@@ -3,9 +3,11 @@ import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'rea
 import * as Location from 'expo-location';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import i18n from 'i18next';
+import { useTranslation } from 'react-i18next';
 import Icon from '../components/Icon';
 import EmptyState from '../components/EmptyState';
-import FilterBottomSheet from '../components/FilterBottomSheet';
+import FilterBottomSheet, { sortLabel } from '../components/FilterBottomSheet';
 import LazyList, { LazyScrollProvider, useLazyScroll } from '../components/LazyList';
 import { photoForAi } from '../hooks/useListingAiFill';
 import { openItemDetail } from '../navigation/helpers';
@@ -15,6 +17,7 @@ import {
   attachDistanceToCard,
   cardPrice,
   categoryIcon,
+  conditionLabel,
   resolveMediaUrl,
   thumbUrl,
   toCardItem,
@@ -29,9 +32,9 @@ const SORT_OPTIONS = [
 ];
 
 function matchLevel(score) {
-  if (score >= 90) return { label: 'Exact match', tone: 'success' };
-  if (score >= 75) return { label: 'Very close', tone: 'primary' };
-  return { label: 'Similar', tone: 'warning' };
+  if (score >= 90) return { labelKey: 'similarProductsScreen.level.exact', tone: 'success' };
+  if (score >= 75) return { labelKey: 'similarProductsScreen.level.close', tone: 'primary' };
+  return { labelKey: 'similarProductsScreen.level.similar', tone: 'warning' };
 }
 
 function priceStats(prices) {
@@ -49,9 +52,9 @@ function priceStats(prices) {
 /** Where the seller's own price sits against what the same item sells for. */
 function priceVerdict(price, stats) {
   if (!price || !stats) return null;
-  if (price > stats.high * 1.1) return { text: 'Your price is higher than similar items', icon: 'trending-up', tone: 'warning' };
-  if (price < stats.low * 0.9) return { text: 'Your price is lower than similar items', icon: 'trending-down', tone: 'info' };
-  return { text: 'Your price is in the market range', icon: 'checkmark-circle', tone: 'success' };
+  if (price > stats.high * 1.1) return { textKey: 'similarProductsScreen.verdict.higher', icon: 'trending-up', tone: 'warning' };
+  if (price < stats.low * 0.9) return { textKey: 'similarProductsScreen.verdict.lower', icon: 'trending-down', tone: 'info' };
+  return { textKey: 'similarProductsScreen.verdict.inRange', icon: 'checkmark-circle', tone: 'success' };
 }
 
 /** Prefers what the server already has (the AI-read cover, a stored upload); only a fresh local photo is sent. */
@@ -62,13 +65,14 @@ async function similarPayload(photoUri, photoKey) {
     return { photoUrl: uri };
   }
   const prepared = await photoForAi(uri);
-  if (!prepared?.base64) throw new Error('Could not read that photo');
+  if (!prepared?.base64) throw new Error(i18n.t('similarProductsScreen.photoReadError'));
   return { image: prepared.base64, mimeType: 'image/jpeg' };
 }
 
 /** Before posting: the same product from other sellers (matched by AI from the cover photo) and its market price. */
 export default function SimilarProductsScreen({ navigation, route }) {
   const { photoUri, photoKey, excludeId, title = '', category = '', description = '', price } = route.params || {};
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -87,7 +91,7 @@ export default function SimilarProductsScreen({ navigation, route }) {
     setStatus('loading');
     setError('');
     try {
-      if (!photoUri) throw new Error('Add a cover photo first');
+      if (!photoUri) throw new Error(i18n.t('similarProductsScreen.needPhoto'));
       const query = { title, category, description, ...(excludeId ? { excludeId } : {}) };
       let res = await api.findSimilarProducts({ ...(await similarPayload(photoUri, photoKey)), ...query });
       if (photoKey && res.data?.code === 'PHOTO_EXPIRED' && id === requestId.current) {
@@ -95,13 +99,13 @@ export default function SimilarProductsScreen({ navigation, route }) {
       }
       const { data, error: apiError } = res;
       if (id !== requestId.current) return;
-      if (apiError || !data) throw new Error(apiError || 'Could not find similar products');
+      if (apiError || !data) throw new Error(apiError || i18n.t('similarProductsScreen.loadError'));
       setResult(data);
       setFilters(null);
       setStatus('done');
     } catch (err) {
       if (id !== requestId.current) return;
-      setError(err?.message || 'Could not find similar products');
+      setError(err?.message || i18n.t('similarProductsScreen.loadError'));
       setStatus('error');
     }
   }, [photoUri, photoKey, excludeId, title, category, description]);
@@ -184,11 +188,11 @@ export default function SimilarProductsScreen({ navigation, route }) {
       chips.push(`${formatMoney(filters.priceMin)} – ${formatMoney(filters.priceMax)}`);
     }
     if (filters.category && filters.category !== 'All') chips.push(filters.category);
-    if (filters.condition && filters.condition !== 'All') chips.push(filters.condition);
-    if (filters.radiusKm != null) chips.push(`Within ${filters.radiusKm} km`);
-    if (filters.sortKey && filters.sortKey !== 'match') chips.push(filters.sortBy);
+    if (filters.condition && filters.condition !== 'All') chips.push(conditionLabel(filters.condition));
+    if (filters.radiusKm != null) chips.push(t('similarProductsScreen.withinKm', { km: filters.radiusKm }));
+    if (filters.sortKey && filters.sortKey !== 'match') chips.push(sortLabel(filters.sortKey, filters.sortBy));
     return chips;
-  }, [filters, priceBounds]);
+  }, [filters, priceBounds, t]);
 
   const source = result?.source;
   const readChips = source
@@ -222,12 +226,12 @@ export default function SimilarProductsScreen({ navigation, route }) {
           <View style={styles.tagRow}>
             <View style={[styles.levelTag, { backgroundColor: `${tint}1A` }]}>
               <Icon name="sparkles" size={10} color={tint} />
-              <Text style={[styles.levelText, { color: tint }]}>{level.label}</Text>
+              <Text style={[styles.levelText, { color: tint }]}>{t(level.labelKey)}</Text>
             </View>
             {item.own ? (
               <View style={[styles.levelTag, styles.ownTag]}>
                 <Icon name="person" size={10} color={colors.info} />
-                <Text style={[styles.levelText, { color: colors.info }]}>Your listing</Text>
+                <Text style={[styles.levelText, { color: colors.info }]}>{t('similarProductsScreen.yourListing')}</Text>
               </View>
             ) : null}
           </View>
@@ -236,8 +240,8 @@ export default function SimilarProductsScreen({ navigation, route }) {
           <View style={styles.metaItem}>
             <Icon name={isShop ? 'storefront-outline' : 'person-outline'} size={12} color={colors.textMuted} />
             <Text style={styles.metaText} numberOfLines={1}>
-              {item.own ? 'You' : item.sellerName}
-              {item.condition ? ` · ${item.condition}` : ''}
+              {item.own ? t('similarProductsScreen.you') : item.sellerName}
+              {item.condition ? ` · ${conditionLabel(item.condition)}` : ''}
             </Text>
           </View>
           {place ? (
@@ -263,15 +267,16 @@ export default function SimilarProductsScreen({ navigation, route }) {
         <Icon name="arrow-back" size={20} color={colors.onGradient} />
       </Pressable>
       <View style={styles.headerCopy}>
-        <Text style={styles.headerTitle}>Similar products</Text>
+        <Text style={styles.headerTitle}>{t('similarProductsScreen.title')}</Text>
         <Text style={styles.headerSubtitle} numberOfLines={1}>
-          {status === 'done' ? `${cards.length} match${cards.length === 1 ? '' : 'es'} · ` : ''}What this sells for nearby
+          {status === 'done' ? `${t('similarProductsScreen.matches', { count: cards.length })} · ` : ''}
+          {t('similarProductsScreen.subtitle')}
         </Text>
       </View>
       {status === 'done' && cards.length > 0 ? (
         <Pressable onPress={() => setFilterOpen(true)} hitSlop={8} style={styles.filterBtn}>
           <Icon name="options-outline" size={15} color={colors.onGradient} />
-          <Text style={styles.filterText}>Filter</Text>
+          <Text style={styles.filterText}>{t('similarProductsScreen.filter')}</Text>
           {activeChips.length ? <View style={styles.filterDot} /> : null}
         </Pressable>
       ) : null}
@@ -288,14 +293,14 @@ export default function SimilarProductsScreen({ navigation, route }) {
         )}
       </View>
       <View style={styles.sourceBody}>
-        <Text style={styles.sourceLabel}>Your item</Text>
-        <Text style={styles.sourceTitle} numberOfLines={2}>{title || source?.product || 'Cover photo'}</Text>
+        <Text style={styles.sourceLabel}>{t('similarProductsScreen.yourItem')}</Text>
+        <Text style={styles.sourceTitle} numberOfLines={2}>{title || source?.product || t('similarProductsScreen.coverPhoto')}</Text>
         {myPrice > 0 ? <Text style={styles.sourcePrice}>{formatMoney(myPrice)}</Text> : null}
         {status === 'done' && (source?.product || readChips.length) ? (
           <View style={styles.readRow}>
-            <Icon name="sparkles" size={11} color={colors.primary} />
+            <Icon name="sparkles" size={11} color={colors.icon} />
             <Text style={styles.readText} numberOfLines={2}>
-              AI sees: {[source?.product, ...readChips].filter(Boolean).join(' · ')}
+              {t('similarProductsScreen.aiSees', { text: [source?.product, ...readChips].filter(Boolean).join(' · ') })}
             </Text>
           </View>
         ) : null}
@@ -312,8 +317,8 @@ export default function SimilarProductsScreen({ navigation, route }) {
           {sourceCard}
           <View style={styles.loadingBox}>
             <ActivityIndicator color={colors.primary} />
-            <Text style={styles.loadingTitle}>Matching your photo…</Text>
-            <Text style={styles.loadingBody}>AI is comparing product, brand, model and colour with listings on KinBech.</Text>
+            <Text style={styles.loadingTitle}>{t('similarProductsScreen.loadingTitle')}</Text>
+            <Text style={styles.loadingBody}>{t('similarProductsScreen.loadingBody')}</Text>
           </View>
         </View>
       </View>
@@ -325,7 +330,13 @@ export default function SimilarProductsScreen({ navigation, route }) {
       <View style={styles.container}>
         <ThemeStatusBar variant="header" />
         {header}
-        <EmptyState icon="cloud-offline-outline" title="Could not match right now" body={error} buttonLabel="Try again" onButtonPress={load} />
+        <EmptyState
+          icon="cloud-offline-outline"
+          title={t('similarProductsScreen.errorTitle')}
+          body={error}
+          buttonLabel={t('similarProductsScreen.tryAgain')}
+          onButtonPress={load}
+        />
       </View>
     );
   }
@@ -349,13 +360,15 @@ export default function SimilarProductsScreen({ navigation, route }) {
             <EmptyState
               compact
               icon="search-outline"
-              title="No exact matches yet"
-              body="Nobody nearby is selling this product right now. You may be the first, so set a fair price and post."
+              title={t('similarProductsScreen.emptyTitle')}
+              body={t('similarProductsScreen.emptyBody')}
             />
           ) : (
             <>
               <View style={styles.marketCard}>
-                <Text style={styles.marketLabel}>Market price{activeChips.length ? ' (filtered)' : ''}</Text>
+                <Text style={styles.marketLabel}>
+                  {activeChips.length ? t('similarProductsScreen.marketPriceFiltered') : t('similarProductsScreen.marketPrice')}
+                </Text>
                 {stats ? (
                   <>
                     <Text style={styles.marketRange}>
@@ -364,18 +377,18 @@ export default function SimilarProductsScreen({ navigation, route }) {
                         : `${formatMoney(stats.low)} – ${formatMoney(stats.high)}`}
                     </Text>
                     <Text style={styles.marketMeta}>
-                      Typical {formatMoney(stats.median)} · from {stats.count} listing{stats.count === 1 ? '' : 's'}
+                      {t('similarProductsScreen.typical', { price: formatMoney(stats.median), count: stats.count })}
                     </Text>
                     {verdict ? (
                       <View style={[styles.verdict, { backgroundColor: `${toneColor(verdict.tone)}1A` }]}>
                         <Icon name={verdict.icon} size={14} color={toneColor(verdict.tone)} />
-                        <Text style={[styles.verdictText, { color: toneColor(verdict.tone) }]}>{verdict.text}</Text>
+                        <Text style={[styles.verdictText, { color: toneColor(verdict.tone) }]}>{t(verdict.textKey)}</Text>
                       </View>
                     ) : null}
                   </>
                 ) : (
                   <Text style={styles.marketMeta}>
-                    {ownCount ? 'Only your own listings so far. No other sellers to compare with yet.' : 'No listings match these filters.'}
+                    {ownCount ? t('similarProductsScreen.onlyOwn') : t('similarProductsScreen.noFilterMatch')}
                   </Text>
                 )}
               </View>
@@ -388,14 +401,14 @@ export default function SimilarProductsScreen({ navigation, route }) {
                     </Pressable>
                   ))}
                   <Pressable style={styles.clearChip} onPress={() => setFilters(null)}>
-                    <Text style={styles.clearChipText}>Clear</Text>
+                    <Text style={styles.clearChipText}>{t('similarProductsScreen.clear')}</Text>
                   </Pressable>
                 </ScrollView>
               ) : null}
 
               <Text style={styles.sectionTitle}>
-                {otherCount} other seller{otherCount === 1 ? '' : 's'} selling this
-                {ownCount ? ` · ${ownCount} yours` : ''}
+                {t('similarProductsScreen.otherSellers', { count: otherCount })}
+                {ownCount ? ` · ${t('similarProductsScreen.yours', { count: ownCount })}` : ''}
               </Text>
               <LazyList data={shown} gap={10} estimatedRowHeight={130} renderItem={renderRow} />
             </>

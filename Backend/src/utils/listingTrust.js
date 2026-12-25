@@ -10,6 +10,7 @@ const { sendUserPush } = require('./callPush');
 const listingQueryCache = require('./listingQueryCache');
 const { scheduleJob } = require('./jobLock');
 const { statusChange } = require('./listing');
+const { undoSale } = require('./leaderboard');
 
 /**
  * Keeps listings honest without asking sellers to do anything first:
@@ -442,6 +443,7 @@ async function confirmAvailable(listing, { stock } = {}) {
     set['trust.autoSoldAt'] = null;
     if (listing.sellerType === 'shop' && !listing.hasVariants && !(Number(listing.stock) > 0)) set.stock = 1;
     await User.updateOne({ _id: listing.seller, soldCount: { $gt: 0 } }, { $inc: { soldCount: -1 } });
+    undoSale(listing._id).catch(() => {});
   }
   await Listing.updateOne({ _id: listing._id }, { $set: set, ...(wasHidden ? { $inc: { 'autoHidden.restoreCount': 1 } } : {}) });
   if (undoAutoSold) listingQueryCache.invalidateAll();

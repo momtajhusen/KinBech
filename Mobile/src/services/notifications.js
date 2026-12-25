@@ -1,11 +1,14 @@
 import { getApps } from '@react-native-firebase/app';
 import {
+  AuthorizationStatus,
   getInitialNotification as getInitialFcmNotification,
   getMessaging,
   getToken,
+  hasPermission,
   onMessage,
   onNotificationOpenedApp,
   onTokenRefresh,
+  requestPermission,
 } from '@react-native-firebase/messaging';
 import { PermissionsAndroid, Platform } from 'react-native';
 import { api, getAuthToken } from './api';
@@ -37,8 +40,21 @@ function getMessagingInstance() {
 
 const needsRuntimeNotificationPermission = () => Platform.OS === 'android' && Platform.Version >= 33;
 
+/** iOS asks once; after "Don't Allow" only Settings can turn alerts back on. */
+function iosPermissionState(status) {
+  return {
+    granted: status === AuthorizationStatus.AUTHORIZED || status === AuthorizationStatus.PROVISIONAL || status === AuthorizationStatus.EPHEMERAL,
+    canAskAgain: status === AuthorizationStatus.NOT_DETERMINED,
+  };
+}
+
 /** Checks without prompting. */
 export async function getNotificationPermission() {
+  if (Platform.OS === 'ios') {
+    const messaging = getMessagingInstance();
+    if (!messaging) return { granted: true, canAskAgain: true };
+    return iosPermissionState(await hasPermission(messaging));
+  }
   if (!needsRuntimeNotificationPermission()) return { granted: true, canAskAgain: true };
   const granted = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
   return { granted, canAskAgain: true };
@@ -46,6 +62,11 @@ export async function getNotificationPermission() {
 
 /** Shows the system dialog. Only call from a user tap (the permission prompt), never at startup. */
 export async function requestNotificationPermission() {
+  if (Platform.OS === 'ios') {
+    const messaging = getMessagingInstance();
+    if (!messaging) return { granted: true, canAskAgain: true };
+    return iosPermissionState(await requestPermission(messaging, { alert: true, badge: true, sound: true }));
+  }
   if (!needsRuntimeNotificationPermission()) return { granted: true, canAskAgain: true };
   const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
   return {
@@ -96,6 +117,12 @@ export async function getFCMToken() {
     console.warn('Error getting FCM token:', error?.message || error);
     return null;
   }
+}
+
+/** After the user allows alerts: channels, a fresh token, and a forced save so this phone is linked again. */
+export async function enableDeviceAlerts() {
+  await getFCMToken();
+  return syncDeviceToken({ force: true });
 }
 
 /** Saves this device's token for the signed-in user. Safe to call often. */

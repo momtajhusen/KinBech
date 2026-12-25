@@ -3,6 +3,8 @@ import { Modal, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import i18n from 'i18next';
+import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
 import { useTheme, useThemedStyles } from '../theme';
 
@@ -25,38 +27,45 @@ export const billDate = (value, withTime = false) => {
 export function billStatus(status, colors) {
   switch (status) {
     case 'approved':
-      return { label: 'Paid', icon: 'checkmark-circle', color: colors.success };
+      return { label: i18n.t('planBill.status.paid'), icon: 'checkmark-circle', color: colors.success };
     case 'pending':
-      return { label: 'Under review', icon: 'time', color: colors.warning };
+      return { label: i18n.t('planBill.status.underReview'), icon: 'time', color: colors.warning };
     case 'rejected':
-      return { label: 'Not approved', icon: 'close-circle', color: colors.error };
+      return { label: i18n.t('planBill.status.notApproved'), icon: 'close-circle', color: colors.error };
     case 'failed':
-      return { label: 'Failed', icon: 'alert-circle', color: colors.error };
+      return { label: i18n.t('planBill.status.failed'), icon: 'alert-circle', color: colors.error };
     default:
-      return { label: 'Cancelled', icon: 'remove-circle', color: colors.textMuted };
+      return { label: i18n.t('planBill.status.cancelled'), icon: 'remove-circle', color: colors.textMuted };
   }
 }
 
 const paidWith = (bill) =>
-  bill.gateway ? `${bill.methodLabel} online${bill.gatewayMode === 'sandbox' ? ' (test)' : ''}` : bill.methodLabel;
+  bill.gateway
+    ? i18n.t(bill.gatewayMode === 'sandbox' ? 'planBill.paidOnlineTest' : 'planBill.paidOnline', { method: bill.methodLabel })
+    : bill.methodLabel;
 
 function receiptText(bill) {
   const lines = [
-    'KinBech plan receipt',
-    `Bill no: ${bill.receiptNo}`,
-    `Date: ${billDate(bill.createdAt, true)}`,
-    `Plan: ${bill.planName} (${bill.durationDays} days)`,
-    bill.startsAt && bill.endsAt ? `Valid: ${billDate(bill.startsAt)} to ${billDate(bill.endsAt)}` : null,
-    `Amount: ${npr(bill.price)}`,
-    `Paid with: ${paidWith(bill)}`,
-    bill.gatewayRef ? `eSewa ref: ${bill.gatewayRef}` : `Transaction ID: ${bill.reference}`,
-    `Status: ${billStatus(bill.status, {}).label}`,
+    i18n.t('planBill.receipt.title'),
+    i18n.t('planBill.receipt.billNo', { value: bill.receiptNo }),
+    i18n.t('planBill.receipt.date', { value: billDate(bill.createdAt, true) }),
+    i18n.t('planBill.receipt.plan', { plan: bill.planName, days: i18n.t('planBill.days', { count: bill.durationDays }) }),
+    bill.startsAt && bill.endsAt
+      ? i18n.t('planBill.receipt.valid', { from: billDate(bill.startsAt), to: billDate(bill.endsAt) })
+      : null,
+    i18n.t('planBill.receipt.amount', { value: npr(bill.price) }),
+    i18n.t('planBill.receipt.paidWith', { value: paidWith(bill) }),
+    bill.gatewayRef
+      ? i18n.t('planBill.receipt.esewaRef', { value: bill.gatewayRef })
+      : i18n.t('planBill.receipt.transactionId', { value: bill.reference }),
+    i18n.t('planBill.receipt.status', { value: billStatus(bill.status, {}).label }),
   ];
   return lines.filter(Boolean).join('\n');
 }
 
 /** One bill in a list. */
 export function BillRow({ bill, onPress, last }) {
+  useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const meta = billStatus(bill.status, colors);
@@ -91,6 +100,7 @@ function Line({ label, value, styles, mono }) {
 
 /** Bill detail, styled as a receipt, with copy and share. */
 export function ReceiptSheet({ bill, onClose }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -113,10 +123,10 @@ export function ReceiptSheet({ bill, onClose }) {
   };
 
   const explain = {
-    pending: 'We are checking this payment. You get a notification when the plan is on.',
-    rejected: bill.rejectReason ? `Reason: ${bill.rejectReason}` : 'This payment was not approved.',
-    failed: 'The payment did not go through. No money was taken.',
-    cancelled: 'You cancelled this request.',
+    pending: t('planBill.explain.pending'),
+    rejected: bill.rejectReason ? t('planBill.explain.rejectedReason', { reason: bill.rejectReason }) : t('planBill.explain.rejected'),
+    failed: t('planBill.explain.failed'),
+    cancelled: t('planBill.explain.cancelled'),
   }[bill.status];
 
   return (
@@ -135,7 +145,7 @@ export function ReceiptSheet({ bill, onClose }) {
               <View style={styles.ticketBadge}>
                 <Icon name={meta.icon} size={26} color={meta.color} />
               </View>
-              <Text style={styles.ticketStatus}>{paid ? 'Payment successful' : meta.label}</Text>
+              <Text style={styles.ticketStatus}>{paid ? t('planBill.paymentSuccessful') : meta.label}</Text>
               <Text style={styles.ticketAmount}>{npr(bill.price)}</Text>
               <Text style={styles.ticketBrand}>KinBech · {bill.planName}</Text>
             </LinearGradient>
@@ -147,15 +157,15 @@ export function ReceiptSheet({ bill, onClose }) {
             </View>
 
             <View style={styles.ticketBody}>
-              <Line label="Bill no" value={bill.receiptNo} styles={styles} mono />
-              <Line label="Date" value={billDate(bill.createdAt, true)} styles={styles} />
-              <Line label="Plan" value={`${bill.planName} · ${bill.durationDays} days`} styles={styles} />
+              <Line label={t('planBill.label.billNo')} value={bill.receiptNo} styles={styles} mono />
+              <Line label={t('planBill.label.date')} value={billDate(bill.createdAt, true)} styles={styles} />
+              <Line label={t('planBill.label.plan')} value={`${bill.planName} · ${t('planBill.days', { count: bill.durationDays })}`} styles={styles} />
               {paid && bill.startsAt ? (
-                <Line label="Valid" value={`${billDate(bill.startsAt)} – ${billDate(bill.endsAt)}`} styles={styles} />
+                <Line label={t('planBill.label.valid')} value={`${billDate(bill.startsAt)} – ${billDate(bill.endsAt)}`} styles={styles} />
               ) : null}
-              <Line label="Paid with" value={paidWith(bill)} styles={styles} />
-              <Line label={bill.gateway ? 'eSewa ref' : 'Transaction ID'} value={bill.gatewayRef || bill.reference} styles={styles} mono />
-              {bill.reviewedAt && !bill.gateway ? <Line label="Checked" value={billDate(bill.reviewedAt, true)} styles={styles} /> : null}
+              <Line label={t('planBill.label.paidWith')} value={paidWith(bill)} styles={styles} />
+              <Line label={bill.gateway ? t('planBill.label.esewaRef') : t('planBill.label.transactionId')} value={bill.gatewayRef || bill.reference} styles={styles} mono />
+              {bill.reviewedAt && !bill.gateway ? <Line label={t('planBill.label.checked')} value={billDate(bill.reviewedAt, true)} styles={styles} /> : null}
               {explain ? (
                 <View style={[styles.explain, { backgroundColor: `${meta.color}12`, borderColor: `${meta.color}40` }]}>
                   <Icon name="information-circle-outline" size={16} color={meta.color} />
@@ -167,16 +177,16 @@ export function ReceiptSheet({ bill, onClose }) {
 
           <View style={styles.actions}>
             <Pressable onPress={copy} style={({ pressed }) => [styles.actionBtn, pressed && { opacity: 0.8 }]}>
-              <Icon name={copied ? 'checkmark' : 'copy-outline'} size={16} color={colors.primary} />
-              <Text style={styles.actionText}>{copied ? 'Copied' : 'Copy bill no'}</Text>
+              <Icon name={copied ? 'checkmark' : 'copy-outline'} size={16} color={colors.icon} />
+              <Text style={styles.actionText}>{copied ? t('planBill.copied') : t('planBill.copyBillNo')}</Text>
             </Pressable>
             <Pressable onPress={share} style={({ pressed }) => [styles.actionBtn, styles.actionPrimary, pressed && { opacity: 0.85 }]}>
               <Icon name="share-social-outline" size={16} color="#FFFFFF" />
-              <Text style={[styles.actionText, { color: '#FFFFFF' }]}>Share receipt</Text>
+              <Text style={[styles.actionText, { color: '#FFFFFF' }]}>{t('planBill.shareReceipt')}</Text>
             </Pressable>
           </View>
           <Pressable onPress={onClose} hitSlop={8} style={styles.close}>
-            <Text style={styles.closeText}>Close</Text>
+            <Text style={styles.closeText}>{t('planBill.close')}</Text>
           </Pressable>
         </ScrollView>
       </View>

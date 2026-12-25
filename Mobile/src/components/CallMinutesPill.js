@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import Icon from './Icon';
@@ -18,6 +19,7 @@ function formatLeft(seconds) {
 
 /** Today's free call time, from `callAllowance` on GET /chats. Hidden for unlimited accounts. */
 export default function CallMinutesPill({ allowance }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [infoOpen, setInfoOpen] = useState(false);
@@ -38,7 +40,7 @@ export default function CallMinutesPill({ allowance }) {
         onPress={() => setInfoOpen(true)}
         contentStyle={styles.pill}
         accessibilityRole="button"
-        accessibilityLabel={`${formatLeft(left)} call minutes left today`}
+        accessibilityLabel={t('callMinutes.a11yLeft', { time: formatLeft(left) })}
       >
         <View style={styles.ring}>
           <Svg width={RING} height={RING}>
@@ -62,10 +64,10 @@ export default function CallMinutesPill({ allowance }) {
         </View>
         <View>
           <Text style={[styles.value, { color: usedUp ? colors.error : colors.text }]}>
-            {usedUp ? 'Used up' : formatLeft(left)}
+            {usedUp ? t('callMinutes.usedUp') : formatLeft(left)}
           </Text>
           <Text style={styles.caption}>
-            {usedUp ? 'Back at midnight' : `of ${allowance.limitMinutes} min today`}
+            {usedUp ? t('callMinutes.backAtMidnight') : t('callMinutes.ofToday', { minutes: allowance.limitMinutes })}
           </Text>
         </View>
       </PressableScale>
@@ -74,13 +76,13 @@ export default function CallMinutesPill({ allowance }) {
         visible={infoOpen}
         onClose={() => setInfoOpen(false)}
         type={usedUp ? 'warning' : 'info'}
-        title="Daily call time"
+        title={t('callMinutes.infoTitle')}
         message={
           usedUp
-            ? `You have used all ${allowance.limitMinutes} free call minutes for today. Calls open again at midnight. You can still send messages.`
-            : `You get ${allowance.limitMinutes} free call minutes every day. ${formatLeft(left)} left today. Only answered calls count, and the time resets at midnight.`
+            ? t('callMinutes.infoUsedUp', { minutes: allowance.limitMinutes })
+            : t('callMinutes.infoLeft', { minutes: allowance.limitMinutes, time: formatLeft(left) })
         }
-        primaryButton={{ text: 'Got it', onPress: () => setInfoOpen(false) }}
+        primaryButton={{ text: t('callMinutes.gotIt'), onPress: () => setInfoOpen(false) }}
       />
     </>
   );

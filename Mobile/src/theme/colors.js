@@ -210,6 +210,7 @@ export function buildColors(modeKey = 'dark') {
     tabBarBorder: m.border.default,
     tabBarInactive: m.text.tertiary,
 
+    icon: isDark ? '#FFFFFF' : m.primary,
     iconBackground: m.background.elevated,
     categoryIconBg: m.background.elevated,
 

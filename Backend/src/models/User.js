@@ -63,6 +63,10 @@ const userSchema = new mongoose.Schema(
     dealsCompleted: { type: Number, default: 0 },
     boughtCount: { type: Number, default: 0 },
     bio: { type: String, trim: true, default: '', maxlength: 200 },
+    showroomCoverImage: { type: String, default: '' },
+    showroomTagline: { type: String, trim: true, default: '', maxlength: 140 },
+    showroomHours: { type: String, trim: true, default: '', maxlength: 80 },
+    showroomVisits: { type: Number, default: 0, min: 0 },
     addresses: {
       type: [
         {
@@ -133,6 +137,8 @@ const userSchema = new mongoose.Schema(
     referralRewardGranted: { type: Boolean, default: false },
     /** Each credit = 1 day featured listing */
     featuredCredits: { type: Number, default: 0, min: 0 },
+    /** NPR reward credit from shop check-ins; shown in the wallet, not withdrawable cash. */
+    walletCredit: { type: Number, default: 0, min: 0 },
     /**
      * Admin override of new listings per 24 hours, by seller type. null = platform default
      * (and the new-account / watch-tier caps); 0 = no limit; N = exactly N.
@@ -150,7 +156,22 @@ const userSchema = new mongoose.Schema(
       startsAt: { type: Date, default: null },
       endsAt: { type: Date, default: null },
     },
+    /** Newest entry of pushDevices (or '' when none); kept for "can this user get push" queries. */
     fcmToken: { type: String, default: '', index: true },
+    /** One FCM token per phone the user is signed in on; utils/pushDevices keeps it and fcmToken in step. */
+    pushDevices: {
+      type: [
+        {
+          _id: false,
+          token: { type: String, required: true },
+          installId: { type: String, default: '' },
+          platform: { type: String, default: '' },
+          deviceName: { type: String, default: '' },
+          updatedAt: { type: Date, default: Date.now },
+        },
+      ],
+      default: [],
+    },
     /** Pinned stores - synced across devices */
     pinnedStores: [
       {

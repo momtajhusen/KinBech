@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTranslation } from 'react-i18next';
 import Icon from '../components/Icon';
 import * as Clipboard from 'expo-clipboard';
 import ListingShareCard from '../components/ListingShareCard';
@@ -26,6 +27,7 @@ import {
 } from '../utils/shareListingCard';
 
 export default function ListingSuccessScreen({ navigation, route }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const cardRef = useRef(null);
@@ -72,7 +74,7 @@ export default function ListingSuccessScreen({ navigation, route }) {
     try {
       await action();
     } catch (error) {
-      Alert.alert('Could not share', error?.message || 'Please try again.');
+      Alert.alert(t('listingSuccess.couldNotShare'), error?.message || t('listingSuccess.tryAgain'));
     } finally {
       setSharing(null);
     }
@@ -86,13 +88,13 @@ export default function ListingSuccessScreen({ navigation, route }) {
     if (error) {
       if (data?.code === 'NO_FEATURED_CREDITS') setFeaturedCredits(0);
       if (data?.code === 'ALREADY_FEATURED') setIsFeatured(true);
-      Alert.alert('Could not boost', error);
+      Alert.alert(t('listingSuccess.couldNotBoost'), error);
       return;
     }
     setIsFeatured(true);
     setFeaturedCredits(data?.featuredCredits ?? Math.max(0, featuredCredits - 1));
     await refreshUser();
-    Alert.alert('Boosted for 24 hours', 'Your listing is now Featured and shown higher to nearby buyers.');
+    Alert.alert(t('listingSuccess.boostedTitle'), t('listingSuccess.boostedBody'));
   };
 
   const handleViewListing = () => {
@@ -122,36 +124,40 @@ export default function ListingSuccessScreen({ navigation, route }) {
         </LinearGradient>
 
         <Text style={styles.title}>
-          {shareMode ? 'Share your listing' : inReview ? 'Sent for review' : 'Listing is live!'}
+          {shareMode
+            ? t('listingSuccess.titleShare')
+            : inReview
+              ? t('listingSuccess.titleReview')
+              : t('listingSuccess.titleLive')}
         </Text>
         <Text style={styles.subtitle}>
           {shareMode
-            ? 'Send the card. WhatsApp and Facebook open with your listing.'
+            ? t('listingSuccess.subtitleShare')
             : inReview
-              ? 'It goes live after a quick check. You can get the share card ready now.'
-              : 'Your listing is ready to share. Tap an app to post it.'}
+              ? t('listingSuccess.subtitleReview')
+              : t('listingSuccess.subtitleLive')}
         </Text>
 
         {!shareMode && !inReview && featuredCredits > 0 && !isFeatured ? (
           <Pressable style={styles.featureCard} onPress={handleFeature} disabled={featuring}>
-            <Icon name="flash" size={20} color={colors.primary} />
+            <Icon name="flash" size={20} color={colors.icon} />
             <View style={{ flex: 1 }}>
               <Text style={styles.featureTitle}>
-                {featuring ? 'Boosting…' : 'Boost for 24 hours, free'}
+                {featuring ? t('listingSuccess.boosting') : t('listingSuccess.boostFree')}
               </Text>
               <Text style={styles.featureHint}>
-                Uses 1 of your {featuredCredits} {featuredCredits === 1 ? 'credit' : 'credits'}. Shown higher to nearby buyers.
+                {t('listingSuccess.usesCredit', { count: featuredCredits })}
               </Text>
             </View>
-            <Icon name="chevron-forward" size={18} color={colors.primary} />
+            <Icon name="chevron-forward" size={18} color={colors.icon} />
           </Pressable>
         ) : null}
 
         {!shareMode && inReview && featuredCredits > 0 ? (
           <View style={styles.featureCardDone}>
-            <Icon name="flash-outline" size={18} color={colors.primary} />
+            <Icon name="flash-outline" size={18} color={colors.icon} />
             <Text style={[styles.featureDoneText, { flex: 1 }]}>
-              You can boost it from My Listings once it is approved.
+              {t('listingSuccess.boostAfterApproval')}
             </Text>
           </View>
         ) : null}
@@ -159,7 +165,7 @@ export default function ListingSuccessScreen({ navigation, route }) {
         {isFeatured ? (
           <View style={styles.featureCardDone}>
             <Icon name="checkmark-circle" size={18} color={colors.success || colors.primary} />
-            <Text style={styles.featureDoneText}>Featured for 24 hours</Text>
+            <Text style={styles.featureDoneText}>{t('listingSuccess.featured24h')}</Text>
           </View>
         ) : null}
 
@@ -168,19 +174,19 @@ export default function ListingSuccessScreen({ navigation, route }) {
             style={styles.inviteLink}
             onPress={() => navigation.navigate(ROUTES.INVITE_FRIENDS)}
           >
-            <Icon name="gift-outline" size={16} color={colors.primary} />
+            <Icon name="gift-outline" size={16} color={colors.icon} />
             <Text style={styles.inviteLinkText}>
-              Invite a friend → earn a free boost
+              {t('listingSuccess.invite')}
             </Text>
           </Pressable>
         ) : null}
 
         <View style={styles.cardPreviewWrap}>
-          <Text style={styles.sectionLabel}>Share card preview</Text>
+          <Text style={styles.sectionLabel}>{t('listingSuccess.cardPreview')}</Text>
           <View style={styles.cardShadow}>
             <ListingShareCard ref={cardRef} listing={shareListing} />
           </View>
-          <Text style={styles.cardHint}>Portrait card · optimized for Status & groups</Text>
+          <Text style={styles.cardHint}>{t('listingSuccess.cardHint')}</Text>
         </View>
 
         <View style={styles.shareRow}>
@@ -210,9 +216,9 @@ export default function ListingSuccessScreen({ navigation, route }) {
 
         <View style={styles.toolRow}>
           {[
-            { key: 'image', label: 'Share', icon: 'share-social-outline', action: () => shareListingImage(cardRef, shareListing) },
-            { key: 'save', label: 'Save', icon: 'download-outline', action: () => saveListingShareCard(cardRef) },
-            { key: 'link', label: 'Link', icon: 'link-outline', action: () => shareListingLink(shareListing) },
+            { key: 'image', label: t('listingSuccess.toolShare'), icon: 'share-social-outline', action: () => shareListingImage(cardRef, shareListing) },
+            { key: 'save', label: t('listingSuccess.toolSave'), icon: 'download-outline', action: () => saveListingShareCard(cardRef) },
+            { key: 'link', label: t('listingSuccess.toolLink'), icon: 'link-outline', action: () => shareListingLink(shareListing) },
           ].map((item) => (
             <Pressable
               key={item.key}
@@ -234,11 +240,11 @@ export default function ListingSuccessScreen({ navigation, route }) {
           style={styles.copyBtn}
           onPress={async () => {
             await Clipboard.setStringAsync(buildShareMessage(shareListing));
-            Alert.alert('Copied', 'Listing message copied to clipboard.');
+            Alert.alert(t('listingSuccess.copiedTitle'), t('listingSuccess.copiedBody'));
           }}
         >
           <Icon name="copy-outline" size={16} color={colors.textSecondary} />
-          <Text style={styles.copyBtnText}>Copy share message</Text>
+          <Text style={styles.copyBtnText}>{t('listingSuccess.copyMessage')}</Text>
         </Pressable>
 
         <Pressable style={styles.viewButtonWrap} onPress={handleViewListing}>
@@ -249,7 +255,7 @@ export default function ListingSuccessScreen({ navigation, route }) {
             style={styles.viewButton}
           >
             <Icon name="eye-outline" size={18} color={colors.onPrimary} />
-            <Text style={styles.viewLabel}>View listing</Text>
+            <Text style={styles.viewLabel}>{t('listingSuccess.viewListing')}</Text>
           </LinearGradient>
         </Pressable>
 
@@ -257,7 +263,7 @@ export default function ListingSuccessScreen({ navigation, route }) {
           style={styles.doneBtn}
           onPress={() => (shareMode ? navigation.goBack() : goHome())}
         >
-          <Text style={styles.doneBtnText}>{shareMode ? 'Done' : 'Back to home'}</Text>
+          <Text style={styles.doneBtnText}>{shareMode ? t('listingSuccess.done') : t('listingSuccess.backHome')}</Text>
         </Pressable>
       </ScrollView>
     </SafeAreaView>

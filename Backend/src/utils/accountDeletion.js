@@ -13,6 +13,7 @@ const SellerScore = require('../models/SellerScore');
 const LivePresence = require('../models/LivePresence');
 const listingQueryCache = require('./listingQueryCache');
 const { revokeAllSessions, presentSession } = require('./sessions');
+const { clearDevicesUpdate } = require('./pushDevices');
 const { openField } = require('./fieldCrypto');
 const { removeOrphanUploads } = require('./mediaCleanup');
 
@@ -44,7 +45,7 @@ async function scheduleDeletion(user) {
   await User.updateOne(
     { _id: user._id },
     {
-      $set: { deletionRequestedAt: now, deletionScheduledFor: scheduledFor, deletionHidden: hidden, fcmToken: '' },
+      $set: { deletionRequestedAt: now, deletionScheduledFor: scheduledFor, deletionHidden: hidden, ...clearDevicesUpdate() },
       $inc: { tokenVersion: 1 },
     }
   );
@@ -117,7 +118,7 @@ async function purgeUser(userId) {
         blockedUserIds: [],
         blocks: [],
         pinnedStores: [],
-        fcmToken: '',
+        ...clearDevicesUpdate(),
         deletionHidden: [],
         deletedAt: new Date(),
       },

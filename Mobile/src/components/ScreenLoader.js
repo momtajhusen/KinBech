@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, Modal, StyleSheet, Text, View } from 'react-native';
 import { NavigationContext } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 
 const APP_LOGO = require('../../assets/icons/app-icon.png');
 
@@ -83,7 +84,9 @@ function LoaderMark({ label, compact }) {
  * Full mode covers the whole phone screen (status bar and tab bar included)
  * with the mark in the exact centre. `compact` stays inline inside its parent.
  */
-export default function ScreenLoader({ label = 'Loading', overlay = false, compact = false }) {
+export default function ScreenLoader({ label: labelProp, overlay = false, compact = false }) {
+  const { t } = useTranslation();
+  const label = labelProp === undefined ? t('screenLoader.loading') : labelProp;
   const fade = useRef(new Animated.Value(0)).current;
   const { focused, navigation } = useScreenFocused();
 

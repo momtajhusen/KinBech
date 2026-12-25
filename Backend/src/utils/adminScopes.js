@@ -15,12 +15,16 @@ const ALL_SCOPES = [
   'settings',
   'audit',
   'admins',
+  'push',
 ];
+
+/** Scopes only a super admin holds: managing admins and sending custom push notifications. */
+const SUPER_ADMIN_ONLY = new Set(['admins', 'push']);
 
 /** What each admin role may touch. Only super_admin manages other admins. */
 const ROLE_SCOPES = {
   super_admin: ALL_SCOPES,
-  admin: ALL_SCOPES.filter((scope) => scope !== 'admins'),
+  admin: ALL_SCOPES.filter((scope) => !SUPER_ADMIN_ONLY.has(scope)),
   moderator: ['dashboard', 'listings', 'shops', 'reports', 'reviews', 'moderation'],
   support: ['dashboard', 'users', 'reports', 'errors'],
 };

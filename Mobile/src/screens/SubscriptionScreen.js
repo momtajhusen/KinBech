@@ -3,6 +3,8 @@ import { AppState, Linking, Pressable, ScrollView, Text, View } from 'react-nati
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import i18n from 'i18next';
+import { useTranslation } from 'react-i18next';
 import Icon from '../components/Icon';
 import ScreenLoader from '../components/ScreenLoader';
 import EsewaCheckoutModal from '../components/EsewaCheckoutModal';
@@ -15,19 +17,28 @@ import { usePullRefresh, refreshControl } from '../hooks/usePullRefresh';
 import { timeUntil } from '../hooks/usePostQuota';
 
 const STEP_ICONS = ['hand-left-outline', 'wallet-outline', 'rocket-outline'];
-const SCREEN_DEFAULTS = {
-  headerSubtitle: 'Post more items every day',
-  freePlanName: 'Free plan',
-  sectionTitle: 'Choose a plan',
-  sectionNote: 'Pay one time. No auto cut from your eSewa.',
-  stepsTitle: 'How it works',
-  steps: [
-    { title: 'Pick a plan', sub: 'More posts every day.' },
-    { title: 'Pay in eSewa', sub: 'Type your eSewa MPIN.' },
-    { title: 'Post more', sub: 'Starts right away.' },
-  ],
-  helpText: 'Need help? Talk to us',
-};
+const SCREEN_TEXT_FIELDS = ['headerSubtitle', 'freePlanName', 'sectionTitle', 'sectionNote', 'stepsTitle', 'helpText'];
+const STEP_KEYS = ['pick', 'pay', 'post'];
+
+/** Admins can rewrite this copy; text still equal to the English default is shown in the app language. */
+function localizeScreen(server, t) {
+  const tEn = i18n.getFixedT('en');
+  const pick = (value, key) => (!value || value === tEn(key) ? t(key) : value);
+  const screen = { ...server };
+  SCREEN_TEXT_FIELDS.forEach((field) => {
+    screen[field] = pick(server[field], `subscription.screen.${field}`);
+  });
+  const steps = Array.isArray(server.steps) && server.steps.length ? server.steps : STEP_KEYS.map(() => ({}));
+  screen.steps = steps.map((step, index) => {
+    const key = STEP_KEYS[index];
+    if (!key) return step;
+    return {
+      title: pick(step?.title, `subscription.steps.${key}.title`),
+      sub: pick(step?.sub, `subscription.steps.${key}.sub`),
+    };
+  });
+  return screen;
+}
 
 const npr = (value) => `Rs ${Number(value || 0).toLocaleString('en-IN')}`;
 const dateLabel = (value) => {
@@ -38,27 +49,30 @@ const dateLabel = (value) => {
   }
 };
 
-function planTiles(plan) {
+function planTiles(plan, t) {
   const both = plan.shopDailyListings != null;
-  const tile = (key, icon, value, label) => ({ key, icon, value: value === 0 ? 'No limit' : String(value), label });
+  const tile = (key, icon, value, label) => ({ key, icon, value: value === 0 ? t('subscription.noLimit') : String(value), label });
   return [
-    both ? tile('shop', 'storefront-outline', plan.shopDailyListings, 'Shop posts / day') : null,
+    both ? tile('shop', 'storefront-outline', plan.shopDailyListings, t('subscription.tile.shopPerDay')) : null,
     plan.individualDailyListings != null
-      ? tile('own', 'person-outline', plan.individualDailyListings, both ? 'Own posts / day' : 'Posts / day')
+      ? tile('own', 'person-outline', plan.individualDailyListings, both ? t('subscription.tile.ownPerDay') : t('subscription.tile.postsPerDay'))
       : null,
-    tile('days', 'calendar-outline', plan.durationDays, plan.durationDays === 1 ? 'Day' : 'Days'),
+    tile('days', 'calendar-outline', plan.durationDays, t('subscription.tile.days', { count: plan.durationDays })),
   ].filter(Boolean);
 }
 
-function planSummary(plan) {
-  const days = `${plan.durationDays} day${plan.durationDays === 1 ? '' : 's'}`;
-  const count = (value, what) => (value === 0 ? `unlimited ${what}` : `up to ${value} ${what}`);
+function planSummary(plan, t) {
+  const days = t('subscription.days', { count: plan.durationDays });
+  const count = (value, what) =>
+    value === 0 ? t(`subscription.qty.${what}Unlimited`) : t(`subscription.qty.${what}`, { count: value });
   if (plan.shopDailyListings != null) {
-    const own = plan.individualDailyListings != null ? ` and ${count(plan.individualDailyListings, 'own items')}` : '';
-    return `Post ${count(plan.shopDailyListings, 'shop items')}${own} every day, for ${days}.`;
+    const shop = count(plan.shopDailyListings, 'shopItems');
+    if (plan.individualDailyListings != null) {
+      return t('subscription.summary.shopAndOwn', { shop, own: count(plan.individualDailyListings, 'ownItems'), days });
+    }
+    return t('subscription.summary.single', { items: shop, days });
   }
-  const n = plan.individualDailyListings;
-  return `Post ${count(n, n === 1 ? 'item' : 'items')} every day, for ${days}.`;
+  return t('subscription.summary.single', { items: count(plan.individualDailyListings, 'items'), days });
 }
 
 function planIcon(plan) {
@@ -68,14 +82,15 @@ function planIcon(plan) {
 }
 
 function PlanCard({ plan, current, disabled, onChoose, styles, colors }) {
-  const tiles = planTiles(plan);
+  const { t } = useTranslation();
+  const tiles = planTiles(plan, t);
   const perDay = plan.durationDays > 1 ? Math.max(1, Math.round(plan.price / plan.durationDays)) : null;
   return (
     <View style={[styles.planCard, plan.highlight && styles.planCardHighlight]}>
       {plan.highlight ? (
         <LinearGradient colors={['#F59E0B', '#EA580C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.ribbon}>
           <Icon name="star" size={11} color="#FFFFFF" />
-          <Text style={styles.ribbonText}>{plan.badge || 'Most popular'}</Text>
+          <Text style={styles.ribbonText}>{plan.badge || t('subscription.mostPopular')}</Text>
         </LinearGradient>
       ) : null}
 
@@ -88,8 +103,8 @@ function PlanCard({ plan, current, disabled, onChoose, styles, colors }) {
             <Text style={styles.planName} numberOfLines={1}>{plan.name}</Text>
             {current ? (
               <View style={styles.currentPill}>
-                <Icon name="checkmark-circle" size={12} color={colors.primary} />
-                <Text style={styles.currentPillText}>Your plan</Text>
+                <Icon name="checkmark-circle" size={12} color={colors.icon} />
+                <Text style={styles.currentPillText}>{t('subscription.yourPlan')}</Text>
               </View>
             ) : null}
           </View>
@@ -99,28 +114,28 @@ function PlanCard({ plan, current, disabled, onChoose, styles, colors }) {
 
       <View style={styles.priceRow}>
         <Text style={styles.price}>{npr(plan.price)}</Text>
-        <Text style={styles.priceFor}>/ {plan.durationDays} day{plan.durationDays === 1 ? '' : 's'}</Text>
+        <Text style={styles.priceFor}>/ {t('subscription.days', { count: plan.durationDays })}</Text>
         {perDay ? (
           <View style={styles.perDayPill}>
-            <Text style={styles.perDayText}>≈ {npr(perDay)}/day</Text>
+            <Text style={styles.perDayText}>{t('subscription.perDay', { price: npr(perDay) })}</Text>
           </View>
         ) : null}
       </View>
 
       <View style={styles.statStrip}>
-        {tiles.map((t, index) => (
-          <View key={t.key} style={[styles.stat, index > 0 && styles.statDivider]}>
-            <Icon name={t.icon} size={15} color={colors.primary} />
-            <Text style={[styles.statValue, t.value.length > 4 && styles.statValueSmall]} numberOfLines={1}>
-              {t.value}
+        {tiles.map((tile, index) => (
+          <View key={tile.key} style={[styles.stat, index > 0 && styles.statDivider]}>
+            <Icon name={tile.icon} size={15} color={colors.icon} />
+            <Text style={[styles.statValue, tile.value.length > 4 && styles.statValueSmall]} numberOfLines={1}>
+              {tile.value}
             </Text>
-            <Text style={styles.statLabel} numberOfLines={1}>{t.label}</Text>
+            <Text style={styles.statLabel} numberOfLines={1}>{tile.label}</Text>
           </View>
         ))}
       </View>
 
       <View style={styles.summaryList}>
-        {[plan.description || planSummary(plan), ...(plan.features || [])].map((line, index) => (
+        {[plan.description || planSummary(plan, t), ...(plan.features || [])].map((line, index) => (
           <View key={`${index}-${line}`} style={styles.summaryRow}>
             <Icon name="checkmark-circle" size={16} color={colors.success} />
             <Text style={[styles.summaryText, index > 0 && styles.featureText]}>{line}</Text>
@@ -138,7 +153,7 @@ function PlanCard({ plan, current, disabled, onChoose, styles, colors }) {
             <Text style={styles.esewaMarkText}>e</Text>
           </View>
           <Text style={styles.chooseText}>
-            {current ? 'Renew' : 'Pay'} {npr(plan.price)} with eSewa
+            {t(current ? 'subscription.renewWithEsewa' : 'subscription.payWithEsewa', { price: npr(plan.price) })}
           </Text>
         </LinearGradient>
       </Pressable>
@@ -147,6 +162,7 @@ function PlanCard({ plan, current, disabled, onChoose, styles, colors }) {
 }
 
 export default function SubscriptionScreen({ navigation, route }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -155,7 +171,7 @@ export default function SubscriptionScreen({ navigation, route }) {
   const [loading, setLoading] = useState(true);
   const [alertConfig, setAlertConfig] = useState(null);
   const [gateways, setGateways] = useState({});
-  const [screen, setScreen] = useState(SCREEN_DEFAULTS);
+  const [serverScreen, setScreen] = useState({});
   const [checkout, setCheckout] = useState(null);
   const intentRef = useRef(null);
   const [confirming, setConfirming] = useState(false);
@@ -167,7 +183,7 @@ export default function SubscriptionScreen({ navigation, route }) {
     if (plansRes.data) {
       setPlans(plansRes.data.plans || []);
       setGateways(plansRes.data.gateways || {});
-      if (plansRes.data.screen) setScreen({ ...SCREEN_DEFAULTS, ...plansRes.data.screen });
+      if (plansRes.data.screen) setScreen(plansRes.data.screen);
     }
     if (mineRes.data) setMine(mineRes.data);
     setLoading(false);
@@ -180,14 +196,15 @@ export default function SubscriptionScreen({ navigation, route }) {
     }, [load])
   );
 
+  const screen = localizeScreen(serverScreen, t);
   const sub = mine?.subscription;
   const pending = mine?.pending;
   const lastRejected = !pending && mine?.history?.[0]?.status === 'rejected' ? mine.history[0] : null;
   const recentBills = (mine?.history || []).slice(0, 3);
   const freeLimit = !sub && !mine?.quota?.individual?.unlimited ? mine?.quota?.individual?.limit : null;
   const meters = useMemo(() => {
-    const rows = [{ key: 'individual', icon: 'person', label: 'Your posts today', quota: mine?.quota?.individual }];
-    if (mine?.hasShop) rows.push({ key: 'shop', icon: 'storefront', label: 'Shop posts today', quota: mine?.quota?.shop });
+    const rows = [{ key: 'individual', icon: 'person', labelKey: 'subscription.meter.yourPosts', quota: mine?.quota?.individual }];
+    if (mine?.hasShop) rows.push({ key: 'shop', icon: 'storefront', labelKey: 'subscription.meter.shopPosts', quota: mine?.quota?.shop });
     return rows.filter((row) => row.quota);
   }, [mine]);
 
@@ -195,13 +212,13 @@ export default function SubscriptionScreen({ navigation, route }) {
     if (!gateways.esewa?.enabled) {
       setAlertConfig({
         type: 'info',
-        title: 'Payment is not open yet',
+        title: t('subscription.alert.notOpenTitle'),
         message:
           gateways.esewa?.reason === 'testers_only'
-            ? 'eSewa is in test mode right now and open only to test accounts. Please try again later or message support.'
-            : 'eSewa payment for plans is not available right now. Please try again later or message support.',
-        primaryButton: { text: 'Contact support', onPress: () => navigation.navigate(ROUTES.CONTACT_US) },
-        secondaryButton: { text: 'OK' },
+            ? t('subscription.alert.notOpenTesters')
+            : t('subscription.alert.notOpenOff'),
+        primaryButton: { text: t('subscription.contactSupport'), onPress: () => navigation.navigate(ROUTES.CONTACT_US) },
+        secondaryButton: { text: t('subscription.ok') },
       });
       return;
     }
@@ -209,7 +226,7 @@ export default function SubscriptionScreen({ navigation, route }) {
     const { data, error } = await api.startEsewaPayment(plan.id);
     setConfirming(false);
     if (error) {
-      setAlertConfig(showErrorAlert({ title: 'Could not open eSewa', message: data?.message || error }));
+      setAlertConfig(showErrorAlert({ title: t('subscription.alert.couldNotOpenEsewa'), message: data?.message || error }));
       return;
     }
     if (data.flow === 'intent' && data.deeplink) {
@@ -229,7 +246,7 @@ export default function SubscriptionScreen({ navigation, route }) {
     } catch (_) {
       intentRef.current = null;
       api.verifyEsewaPayment(pay.paymentId, { outcome: 'failure' });
-      setAlertConfig(showErrorAlert({ title: 'Could not open eSewa', message: 'Install the eSewa app and try again.' }));
+      setAlertConfig(showErrorAlert({ title: t('subscription.alert.couldNotOpenEsewa'), message: t('subscription.alert.installEsewa') }));
     }
   };
 
@@ -257,16 +274,16 @@ export default function SubscriptionScreen({ navigation, route }) {
     const { data: result, error } = await api.verifyEsewaPayment(pay.paymentId, outcome ? { outcome } : {});
     setConfirming(false);
     if (error) {
-      setAlertConfig(showErrorAlert({ title: 'Could not check the payment', message: `${result?.message || error}. Pull down on this screen in a minute to refresh.` }));
+      setAlertConfig(showErrorAlert({ title: t('subscription.alert.checkFailedTitle'), message: t('subscription.alert.checkFailedMsg', { reason: result?.message || error }) }));
       return;
     }
     if (result.state === 'unpaid') {
       setAlertConfig({
         type: 'info',
-        title: 'Payment not finished',
-        message: `You have not paid for ${pay.planName} in eSewa yet.`,
-        primaryButton: { text: 'Open eSewa again', onPress: payAgain },
-        secondaryButton: { text: 'Cancel payment', onPress: () => settleIntent('failure') },
+        title: t('subscription.alert.notFinishedTitle'),
+        message: t('subscription.alert.notFinishedMsg', { plan: pay.planName }),
+        primaryButton: { text: t('subscription.alert.openEsewaAgain'), onPress: payAgain },
+        secondaryButton: { text: t('subscription.alert.cancelPayment'), onPress: () => settleIntent('failure') },
       });
       return;
     }
@@ -301,7 +318,7 @@ export default function SubscriptionScreen({ navigation, route }) {
     setConfirming(false);
     load();
     if (error) {
-      setAlertConfig(showErrorAlert({ title: 'Could not check the payment', message: `${result?.message || error}. Pull down on this screen in a minute to refresh.` }));
+      setAlertConfig(showErrorAlert({ title: t('subscription.alert.checkFailedTitle'), message: t('subscription.alert.checkFailedMsg', { reason: result?.message || error }) }));
       return;
     }
     showPaymentResult(result, planName, outcome);
@@ -309,26 +326,28 @@ export default function SubscriptionScreen({ navigation, route }) {
 
   const showPaymentResult = (result, planName, outcome) => {
     if (result.state === 'approved') {
-      const until = result.subscription?.endsAt ? ` until ${dateLabel(result.subscription.endsAt)}` : '';
+      const endsAt = result.subscription?.endsAt;
       setAlertConfig({
         type: 'success',
-        title: `${planName} is active`,
-        message: `Payment received. Your new daily post limit works right away${until}.`,
-        primaryButton: { text: 'Start posting', onPress: () => navigation.goBack() },
-        secondaryButton: { text: 'Stay here' },
+        title: t('subscription.alert.activeTitle', { plan: planName }),
+        message: endsAt
+          ? t('subscription.alert.activeMsgUntil', { date: dateLabel(endsAt) })
+          : t('subscription.alert.activeMsg'),
+        primaryButton: { text: t('subscription.alert.startPosting'), onPress: () => navigation.goBack() },
+        secondaryButton: { text: t('subscription.alert.stayHere') },
       });
       return;
     }
     if (result.state === 'pending') {
-      setAlertConfig({ type: 'info', title: 'Checking your payment', message: result.message, primaryButton: { text: 'OK' } });
+      setAlertConfig({ type: 'info', title: t('subscription.alert.checkingTitle'), message: result.message, primaryButton: { text: t('subscription.ok') } });
       return;
     }
     if (outcome) {
       setAlertConfig({
         type: 'warning',
-        title: 'Payment not completed',
-        message: `${result.message}. No money was taken. You can try again.`,
-        primaryButton: { text: 'OK' },
+        title: t('subscription.alert.notCompletedTitle'),
+        message: t('subscription.alert.notCompletedMsg', { reason: result.message }),
+        primaryButton: { text: t('subscription.ok') },
       });
     }
   };
@@ -336,20 +355,20 @@ export default function SubscriptionScreen({ navigation, route }) {
   const cancelPending = () => {
     setAlertConfig({
       type: 'warning',
-      title: 'Cancel this request?',
-      message: 'Only cancel if you have not paid yet. If you already paid, wait for our check.',
+      title: t('subscription.alert.cancelTitle'),
+      message: t('subscription.alert.cancelMsg'),
       primaryButton: {
-        text: 'Cancel request',
+        text: t('subscription.cancelRequest'),
         onPress: async () => {
           const { error } = await api.cancelSubscriptionRequest(pending.id);
           if (error) {
-            setAlertConfig(showErrorAlert({ title: 'Could not cancel', message: error, onConfirm: () => setAlertConfig(null) }));
+            setAlertConfig(showErrorAlert({ title: t('subscription.alert.couldNotCancel'), message: error, onConfirm: () => setAlertConfig(null) }));
             return;
           }
           load();
         },
       },
-      secondaryButton: { text: 'Keep it' },
+      secondaryButton: { text: t('subscription.alert.keepIt') },
     });
   };
 
@@ -361,7 +380,7 @@ export default function SubscriptionScreen({ navigation, route }) {
           <Icon name="chevron-back" size={22} color={colors.text} />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>Plans & limits</Text>
+          <Text style={styles.headerTitle}>{t('subscription.title')}</Text>
           <Text style={styles.headerSubtitle} numberOfLines={1}>{screen.headerSubtitle}</Text>
         </View>
         <Pressable onPress={() => navigation.navigate(ROUTES.PAYMENT_HISTORY)} hitSlop={10} style={styles.navBtn}>
@@ -378,7 +397,7 @@ export default function SubscriptionScreen({ navigation, route }) {
         {fromLimit && !sub ? (
           <View style={styles.limitStrip}>
             <Icon name="hourglass-outline" size={16} color={colors.warning} />
-            <Text style={styles.limitStripText}>You used today's free posts. Pick a plan to keep posting today.</Text>
+            <Text style={styles.limitStripText}>{t('subscription.limitStrip')}</Text>
           </View>
         ) : null}
 
@@ -388,11 +407,11 @@ export default function SubscriptionScreen({ navigation, route }) {
           <View style={styles.heroTop}>
             <View style={styles.heroLabel}>
               <Icon name="ribbon" size={12} color="#FFFFFF" />
-              <Text style={styles.heroLabelText}>CURRENT PLAN</Text>
+              <Text style={styles.heroLabelText}>{t('subscription.currentPlan')}</Text>
             </View>
             <View style={styles.heroStatus}>
               <View style={[styles.heroStatusDot, { backgroundColor: sub ? '#4ADE80' : '#FCD34D' }]} />
-              <Text style={styles.heroStatusText}>{sub ? 'Active' : 'Free'}</Text>
+              <Text style={styles.heroStatusText}>{sub ? t('subscription.active') : t('subscription.free')}</Text>
             </View>
           </View>
 
@@ -404,13 +423,15 @@ export default function SubscriptionScreen({ navigation, route }) {
               <Text style={styles.heroTitle} numberOfLines={1}>{sub ? sub.name : screen.freePlanName}</Text>
               <Text style={styles.heroSub} numberOfLines={1}>
                 {sub
-                  ? `${sub.daysLeft} day${sub.daysLeft === 1 ? '' : 's'} left · ends ${dateLabel(sub.endsAt)}`
-                  : `${freeLimit || 'A few'} free posts every day`}
+                  ? t('subscription.daysLeftEnds', { count: sub.daysLeft, date: dateLabel(sub.endsAt) })
+                  : freeLimit
+                    ? t('subscription.freePosts', { count: freeLimit })
+                    : t('subscription.freePostsFew')}
               </Text>
             </View>
           </View>
 
-          {meters.map(({ key, icon, label, quota }) => {
+          {meters.map(({ key, icon, labelKey, quota }) => {
             const limit = Number(quota.limit) || 0;
             const left = Math.max(0, Number(quota.remaining) || 0);
             const used = Math.max(0, limit - left);
@@ -420,9 +441,9 @@ export default function SubscriptionScreen({ navigation, route }) {
                 <View style={styles.meterHead}>
                   <View style={styles.meterLabelRow}>
                     <Icon name={icon} size={13} color="rgba(255,255,255,0.85)" />
-                    <Text style={styles.meterLabel}>{label}</Text>
+                    <Text style={styles.meterLabel}>{t(labelKey)}</Text>
                   </View>
-                  <Text style={styles.meterValue}>{quota.unlimited ? 'No limit' : `${left} left`}</Text>
+                  <Text style={styles.meterValue}>{quota.unlimited ? t('subscription.noLimit') : t('subscription.meter.left', { count: left })}</Text>
                 </View>
                 {!quota.unlimited ? (
                   <View style={styles.meterTrack}>
@@ -436,10 +457,10 @@ export default function SubscriptionScreen({ navigation, route }) {
                 ) : null}
                 <Text style={styles.meterHint}>
                   {quota.unlimited
-                    ? 'Post as much as you want'
+                    ? t('subscription.meter.unlimitedHint')
                     : full
-                      ? `Limit reached · more in ${timeUntil(quota.resetsAt) || '24h'}`
-                      : `${used} of ${limit} used`}
+                      ? t('subscription.meter.limitReached', { time: timeUntil(quota.resetsAt) || t('subscription.hours24') })
+                      : t('subscription.meter.used', { used, limit })}
                 </Text>
               </View>
             );
@@ -452,13 +473,13 @@ export default function SubscriptionScreen({ navigation, route }) {
               <Icon name="time-outline" size={20} color={colors.warning} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.statusTitle}>Payment under review</Text>
+              <Text style={styles.statusTitle}>{t('subscription.pending.title')}</Text>
               <Text style={styles.statusSub}>
                 {pending.planName} · {npr(pending.price)} · {pending.methodLabel} {pending.reference}
               </Text>
-              <Text style={styles.statusSub}>Sent {dateLabel(pending.createdAt)}. We will notify you when it is on.</Text>
+              <Text style={styles.statusSub}>{t('subscription.pending.sent', { date: dateLabel(pending.createdAt) })}</Text>
               <Pressable onPress={cancelPending} hitSlop={6}>
-                <Text style={styles.statusLink}>Cancel request</Text>
+                <Text style={styles.statusLink}>{t('subscription.cancelRequest')}</Text>
               </Pressable>
             </View>
           </View>
@@ -470,9 +491,9 @@ export default function SubscriptionScreen({ navigation, route }) {
               <Icon name="alert-circle-outline" size={20} color={colors.error} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.statusTitle}>Last request was not approved</Text>
+              <Text style={styles.statusTitle}>{t('subscription.rejected.title')}</Text>
               <Text style={styles.statusSub}>{lastRejected.planName}: {lastRejected.rejectReason}</Text>
-              <Text style={styles.statusSub}>Check the transaction ID and send it again, or message support.</Text>
+              <Text style={styles.statusSub}>{t('subscription.rejected.sub')}</Text>
             </View>
           </View>
         ) : null}
@@ -487,8 +508,8 @@ export default function SubscriptionScreen({ navigation, route }) {
         {!loading && !plans.length ? (
           <View style={styles.empty}>
             <Icon name="pricetags-outline" size={28} color={colors.textMuted} />
-            <Text style={styles.emptyTitle}>Plans are coming soon</Text>
-            <Text style={styles.emptySub}>Your free posts reset 24 hours after each post.</Text>
+            <Text style={styles.emptyTitle}>{t('subscription.empty.title')}</Text>
+            <Text style={styles.emptySub}>{t('subscription.empty.sub')}</Text>
           </View>
         ) : null}
         {plans.map((plan) => (
@@ -502,15 +523,15 @@ export default function SubscriptionScreen({ navigation, route }) {
             colors={colors}
           />
         ))}
-        {pending && plans.length ? <Text style={styles.hint}>You can choose another plan once the current request is reviewed.</Text> : null}
+        {pending && plans.length ? <Text style={styles.hint}>{t('subscription.pendingHint')}</Text> : null}
 
         {recentBills.length ? (
           <View style={styles.billsCard}>
             <View style={styles.billsHead}>
-              <Text style={styles.howTitle}>Recent bills</Text>
+              <Text style={styles.howTitle}>{t('subscription.recentBills')}</Text>
               <Pressable onPress={() => navigation.navigate(ROUTES.PAYMENT_HISTORY)} hitSlop={8} style={styles.billsAll}>
-                <Text style={styles.billsAllText}>See all</Text>
-                <Icon name="chevron-forward" size={14} color={colors.primary} />
+                <Text style={styles.billsAllText}>{t('subscription.seeAll')}</Text>
+                <Icon name="chevron-forward" size={14} color={colors.icon} />
               </Pressable>
             </View>
             {recentBills.map((item, index) => (
@@ -521,7 +542,7 @@ export default function SubscriptionScreen({ navigation, route }) {
 
         <View style={styles.howCard}>
           <Text style={styles.howTitle}>{screen.stepsTitle}</Text>
-          {(screen.steps || SCREEN_DEFAULTS.steps).map((step, index) => (
+          {screen.steps.map((step, index) => (
             <View key={index} style={styles.step}>
               <View style={styles.stepNum}>
                 <Text style={styles.stepNumText}>{index + 1}</Text>
@@ -530,11 +551,11 @@ export default function SubscriptionScreen({ navigation, route }) {
                 <Text style={styles.stepTitle}>{step.title}</Text>
                 <Text style={styles.stepSub}>{step.sub}</Text>
               </View>
-              <Icon name={STEP_ICONS[index] || 'checkmark-circle-outline'} size={18} color={colors.primary} />
+              <Icon name={STEP_ICONS[index] || 'checkmark-circle-outline'} size={18} color={colors.icon} />
             </View>
           ))}
           <Pressable onPress={() => navigation.navigate(ROUTES.CONTACT_US)} style={styles.helpRow}>
-            <Icon name="chatbubbles-outline" size={16} color={colors.primary} />
+            <Icon name="chatbubbles-outline" size={16} color={colors.icon} />
             <Text style={styles.helpText}>{screen.helpText}</Text>
           </Pressable>
         </View>
@@ -543,8 +564,8 @@ export default function SubscriptionScreen({ navigation, route }) {
       <ReceiptSheet bill={bill} onClose={() => setBill(null)} />
       <EsewaCheckoutModal checkout={checkout} onReturn={finishEsewa} onClose={() => finishEsewa()} />
       <AlertModal visible={!!alertConfig} onClose={() => setAlertConfig(null)} {...(alertConfig || {})} />
-      {loading ? <ScreenLoader overlay label="Loading plans" /> : null}
-      {confirming ? <ScreenLoader overlay label="Talking to eSewa" /> : null}
+      {loading ? <ScreenLoader overlay label={t('subscription.loadingPlans')} /> : null}
+      {confirming ? <ScreenLoader overlay label={t('subscription.talkingToEsewa')} /> : null}
     </View>
   );
 }

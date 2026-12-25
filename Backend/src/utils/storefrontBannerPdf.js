@@ -74,13 +74,27 @@ function cornerBrackets(doc, x, y, size, { offset = 16, length = 34, width = 5, 
   doc.restore();
 }
 
-async function generateStorefrontBannerPdf({ shopName, url, category, location, isVerified, shopLogo }) {
+/** `copy` and `palette` let other posters (e.g. check-in rewards) reuse this layout. */
+async function generateStorefrontBannerPdf({ shopName, url, category, location, isVerified, shopLogo, copy = {}, palette = {} }) {
+  const P = { ...C, ...palette };
+  const text = {
+    title: 'SCAN & SHOP',
+    headline: HEADLINE,
+    cta: `${CTA} with your phone camera`,
+    docTitle: `${shopName} - KinBech Store QR`,
+    steps: [
+      ['Open camera', 'Point your phone at the QR'],
+      ['Scan the code', 'Our store opens in KinBech'],
+      ['Shop & chat', 'Browse items, ask, and buy'],
+    ],
+    ...copy,
+  };
   const qrBuffer = await QRCode.toBuffer(url, {
     type: 'png',
     width: 1000,
     margin: 1,
     errorCorrectionLevel: 'H',
-    color: { dark: C.ink, light: C.white },
+    color: { dark: P.ink, light: P.white },
   });
   const logo = logoBuffer();
 
@@ -89,7 +103,7 @@ async function generateStorefrontBannerPdf({ shopName, url, category, location, 
       size: 'A4',
       margin: 0,
       info: {
-        Title: `${shopName} - KinBech Store QR`,
+        Title: text.docTitle,
         Author: 'KinBech',
         Subject: 'Printable shop counter QR poster',
       },
@@ -107,47 +121,47 @@ async function generateStorefrontBannerPdf({ shopName, url, category, location, 
     // Hero
     const heroH = 340;
     const hero = doc.linearGradient(0, 0, W, heroH);
-    hero.stop(0, C.deep).stop(1, C.brand);
+    hero.stop(0, P.deep).stop(1, P.brand);
     doc.rect(0, 0, W, heroH).fill(hero);
     doc.save().fillOpacity(0.07);
-    doc.circle(W - 30, 20, 130).fill(C.white);
-    doc.circle(20, heroH - 20, 80).fill(C.white);
-    doc.circle(W * 0.62, heroH - 10, 36).fill(C.white);
+    doc.circle(W - 30, 20, 130).fill(P.white);
+    doc.circle(20, heroH - 20, 80).fill(P.white);
+    doc.circle(W * 0.62, heroH - 10, 36).fill(P.white);
     doc.restore();
 
     pill(doc, {
       label: isVerified ? 'VERIFIED STORE' : 'KINBECH STORE',
       x: W - 24,
       y: 22,
-      fill: C.white,
+      fill: P.white,
       opacity: 0.16,
-      color: C.white,
+      color: P.white,
     });
 
     const heroLogo = 88;
-    doc.save().fillOpacity(0.25).roundedRect(W / 2 - heroLogo / 2 - 4, 26, heroLogo + 8, heroLogo + 8, 27).fill(C.white).restore();
-    logoBadge(doc, logo, W / 2 - heroLogo / 2, 30, heroLogo);
+    doc.save().fillOpacity(0.25).roundedRect(W / 2 - heroLogo / 2 - 4, 26, heroLogo + 8, heroLogo + 8, 27).fill(P.white).restore();
+    logoBadge(doc, logo, W / 2 - heroLogo / 2, 30, heroLogo, P.deep);
     doc
-      .fillColor(C.white)
+      .fillColor(P.white)
       .font(BOLD)
       .fontSize(50)
       .text('KinBech App', 0, 128, { width: W, align: 'center', characterSpacing: 1, lineBreak: false });
     doc
-      .fillColor(C.mint)
+      .fillColor(P.mint)
       .font(BOLD)
       .fontSize(13)
       .text(BRAND_TAGLINE, 0, 184, { width: W, align: 'center', characterSpacing: 1, lineBreak: false });
 
     doc
-      .fillColor(C.white)
+      .fillColor(P.white)
       .font(BOLD)
       .fontSize(18)
-      .text('SCAN & SHOP', 0, 212, { width: W, align: 'center', characterSpacing: 4, lineBreak: false });
+      .text(text.title, 0, 212, { width: W, align: 'center', characterSpacing: 4, lineBreak: false });
     doc
-      .fillColor(C.mintSoft)
+      .fillColor(P.mintSoft)
       .font(REGULAR)
       .fontSize(11)
-      .text(HEADLINE, M, 236, { width: W - M * 2, align: 'center', lineBreak: false });
+      .text(text.headline, M, 236, { width: W - M * 2, align: 'center', lineBreak: false });
 
     // Store card
     const cardX = M;
@@ -155,8 +169,8 @@ async function generateStorefrontBannerPdf({ shopName, url, category, location, 
     const cardW = W - M * 2;
     const cardH = 418;
     doc.save().fillOpacity(0.07).roundedRect(cardX, cardY + 8, cardW, cardH, 26).fill('#000000').restore();
-    doc.roundedRect(cardX, cardY, cardW, cardH, 24).fill(C.white);
-    doc.roundedRect(cardX, cardY, cardW, cardH, 24).lineWidth(1).stroke(C.line);
+    doc.roundedRect(cardX, cardY, cardW, cardH, 24).fill(P.white);
+    doc.roundedRect(cardX, cardY, cardW, cardH, 24).lineWidth(1).stroke(P.line);
 
     const shift = shopLogo ? 30 : 0;
     if (shopLogo) {
@@ -166,9 +180,9 @@ async function generateStorefrontBannerPdf({ shopName, url, category, location, 
       doc.save().roundedRect(lx, ly, size, size, 14).clip();
       doc.image(shopLogo, lx, ly, { width: size, height: size });
       doc.restore();
-      doc.roundedRect(lx, ly, size, size, 14).lineWidth(2).stroke(C.mintSoft);
+      doc.roundedRect(lx, ly, size, size, 14).lineWidth(2).stroke(P.mintSoft);
     } else {
-      pill(doc, { label: 'OUR STORE', centerX: W / 2, y: cardY + 22, fill: C.mintBg, color: C.brandDark });
+      pill(doc, { label: 'OUR STORE', centerX: W / 2, y: cardY + 22, fill: P.mintBg, color: P.brandDark });
     }
 
     const fullName = String(shopName || 'Your Store').trim();
@@ -176,7 +190,7 @@ async function generateStorefrontBannerPdf({ shopName, url, category, location, 
     const single = fitText(doc, fullName, BOLD, 32, 20, nameW);
     let extra = 0;
     if (single.text === fullName) {
-      doc.fillColor(C.ink).font(BOLD).fontSize(single.size).text(fullName, cardX + 30, cardY + 50 + shift, {
+      doc.fillColor(P.ink).font(BOLD).fontSize(single.size).text(fullName, cardX + 30, cardY + 50 + shift, {
         width: nameW,
         align: 'center',
         lineBreak: false,
@@ -184,7 +198,7 @@ async function generateStorefrontBannerPdf({ shopName, url, category, location, 
     } else {
       doc.font(BOLD).fontSize(20);
       extra = 24;
-      doc.fillColor(C.ink).text(fullName, cardX + 30, cardY + 50 + shift, {
+      doc.fillColor(P.ink).text(fullName, cardX + 30, cardY + 50 + shift, {
         width: nameW,
         align: 'center',
         height: 50,
@@ -196,7 +210,7 @@ async function generateStorefrontBannerPdf({ shopName, url, category, location, 
     const meta = [category, location].filter(Boolean).join('   ·   ');
     if (meta) {
       const metaFit = fitText(doc, meta, REGULAR, 11, 9, nameW);
-      doc.fillColor(C.muted).font(REGULAR).fontSize(metaFit.size).text(metaFit.text, cardX, cardY + 92 + extra + shift, {
+      doc.fillColor(P.muted).font(REGULAR).fontSize(metaFit.size).text(metaFit.text, cardX, cardY + 92 + extra + shift, {
         width: cardW,
         align: 'center',
         lineBreak: false,
@@ -207,18 +221,18 @@ async function generateStorefrontBannerPdf({ shopName, url, category, location, 
     const qrX = (W - qrSize) / 2;
     const qrY = cardY + 120 + extra + shift;
     doc.image(qrBuffer, qrX, qrY, { width: qrSize, height: qrSize });
-    cornerBrackets(doc, qrX, qrY, qrSize);
+    cornerBrackets(doc, qrX, qrY, qrSize, { color: P.brand });
     const badge = 50;
-    doc.roundedRect(W / 2 - badge / 2 - 4, qrY + qrSize / 2 - badge / 2 - 4, badge + 8, badge + 8, 14).fill(C.white);
-    logoBadge(doc, logo, W / 2 - badge / 2, qrY + qrSize / 2 - badge / 2, badge);
+    doc.roundedRect(W / 2 - badge / 2 - 4, qrY + qrSize / 2 - badge / 2 - 4, badge + 8, badge + 8, 14).fill(P.white);
+    logoBadge(doc, logo, W / 2 - badge / 2, qrY + qrSize / 2 - badge / 2, badge, P.deep);
 
     doc
-      .fillColor(C.text)
+      .fillColor(P.text)
       .font(BOLD)
       .fontSize(14)
-      .text(`${CTA} with your phone camera`, cardX, qrY + qrSize + 30, { width: cardW, align: 'center' });
+      .text(text.cta, cardX, qrY + qrSize + 30, { width: cardW, align: 'center' });
     doc
-      .fillColor(C.muted)
+      .fillColor(P.muted)
       .font(REGULAR)
       .fontSize(9.5)
       .text(String(url || '').replace(/^https?:\/\//, ''), cardX + 30, qrY + qrSize + 52, {
@@ -228,32 +242,28 @@ async function generateStorefrontBannerPdf({ shopName, url, category, location, 
       });
 
     // Steps
-    const steps = [
-      ['Open camera', 'Point your phone at the QR'],
-      ['Scan the code', 'Our store opens in KinBech'],
-      ['Shop & chat', 'Browse items, ask, and buy'],
-    ];
+    const steps = text.steps;
     const colW = cardW / 3;
     const stepY = cardY + cardH + 18;
     steps.forEach(([title, body], i) => {
       const cx = cardX + colW * i + colW / 2;
-      doc.circle(cx, stepY + 13, 13).fill(C.brand);
-      doc.fillColor(C.white).font(BOLD).fontSize(12).text(String(i + 1), cx - 13, stepY + 7.5, {
+      doc.circle(cx, stepY + 13, 13).fill(P.brand);
+      doc.fillColor(P.white).font(BOLD).fontSize(12).text(String(i + 1), cx - 13, stepY + 7.5, {
         width: 26,
         align: 'center',
         lineBreak: false,
       });
-      doc.fillColor(C.text).font(BOLD).fontSize(11).text(title, cardX + colW * i, stepY + 34, {
+      doc.fillColor(P.text).font(BOLD).fontSize(11).text(title, cardX + colW * i, stepY + 34, {
         width: colW,
         align: 'center',
         lineBreak: false,
       });
-      doc.fillColor(C.muted).font(REGULAR).fontSize(9).text(body, cardX + colW * i + 8, stepY + 50, {
+      doc.fillColor(P.muted).font(REGULAR).fontSize(9).text(body, cardX + colW * i + 8, stepY + 50, {
         width: colW - 16,
         align: 'center',
       });
       if (i > 0) {
-        doc.save().dash(2, { space: 3 }).lineWidth(1).strokeColor(C.mint);
+        doc.save().dash(2, { space: 3 }).lineWidth(1).strokeColor(P.mint);
         doc.moveTo(cardX + colW * i - 22, stepY + 13).lineTo(cardX + colW * i + 22, stepY + 13).stroke();
         doc.undash().restore();
       }
@@ -263,13 +273,13 @@ async function generateStorefrontBannerPdf({ shopName, url, category, location, 
     const footH = 66;
     const footY = H - footH;
     const foot = doc.linearGradient(0, footY, W, H);
-    foot.stop(0, C.deep).stop(1, C.brandDark);
+    foot.stop(0, P.deep).stop(1, P.brandDark);
     doc.rect(0, footY, W, footH).fill(foot);
-    logoBadge(doc, logo, M, footY + 15, 36, C.brandDark);
-    doc.fillColor(C.white).font(BOLD).fontSize(13).text('Get the KinBech app', M + 48, footY + 18, { lineBreak: false });
-    doc.fillColor(C.mint).font(REGULAR).fontSize(9.5).text(BRAND_TAGLINE, M + 48, footY + 36, { lineBreak: false });
+    logoBadge(doc, logo, M, footY + 15, 36, P.brandDark);
+    doc.fillColor(P.white).font(BOLD).fontSize(13).text('Get the KinBech app', M + 48, footY + 18, { lineBreak: false });
+    doc.fillColor(P.mint).font(REGULAR).fontSize(9.5).text(BRAND_TAGLINE, M + 48, footY + 36, { lineBreak: false });
     doc
-      .fillColor(C.mint)
+      .fillColor(P.mint)
       .font(REGULAR)
       .fontSize(8.5)
       .text('Print on A4  ·  Laminate  ·  Stick at your counter', W - M - 240, footY + 28, {

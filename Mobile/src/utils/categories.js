@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import i18n from 'i18next';
 import { getApiBaseUrlCandidates } from '../config/apiUrl';
 import { api, getAuthToken } from '../services/api';
 
@@ -49,22 +50,33 @@ export const FALLBACK_PRODUCT_CATEGORIES = [
   { label: 'Sports & Fitness', icon: 'barbell-outline', color: '#0D9488', tint: '#0D9488' },
 ];
 
+// `label` is the category name the server knows, so it stays English; `description` is read in the current language.
+const shopCategory = (label, icon, color, descriptionKey) => ({
+  label,
+  icon,
+  color,
+  tint: color,
+  get description() {
+    return i18n.t(`categoriesUtils.shopDescription.${descriptionKey}`);
+  },
+});
+
 export const FALLBACK_SHOP_CATEGORIES = [
-  { label: 'Grocery & Kirana', icon: 'basket-outline', color: '#5B39C6', tint: '#5B39C6', description: 'Daily essentials, grains, spices' },
-  { label: 'Electronics', icon: 'hardware-chip-outline', color: '#16A34A', tint: '#16A34A', description: 'Mobiles, laptops, appliances' },
-  { label: 'Clothing & Fashion', icon: 'shirt-outline', color: '#DB2777', tint: '#DB2777', description: 'Men, women, kids clothing' },
-  { label: 'Furniture & Home', icon: 'home-outline', color: '#059669', tint: '#059669', description: 'Furniture, home decor, kitchen' },
-  { label: 'Medical & Pharmacy', icon: 'medkit-outline', color: '#4F46E5', tint: '#4F46E5', description: 'Medicines, health products' },
-  { label: 'Food & Restaurant', icon: 'restaurant-outline', color: '#DC2626', tint: '#DC2626', description: 'Food items, restaurants, cafes' },
-  { label: 'Books & Stationery', icon: 'book-outline', color: '#0D9488', tint: '#0D9488', description: 'Books, school supplies, office' },
-  { label: 'Sports & Fitness', icon: 'bicycle-outline', color: '#2563EB', tint: '#2563EB', description: 'Sports equipment, gym gear' },
-  { label: 'Automotive', icon: 'car-outline', color: '#7C3AED', tint: '#7C3AED', description: 'Vehicle parts, accessories' },
-  { label: 'Beauty & Personal Care', icon: 'flower-outline', color: '#EC4899', tint: '#EC4899', description: 'Cosmetics, personal care' },
-  { label: 'Jewelry & Accessories', icon: 'diamond-outline', color: '#D97706', tint: '#D97706', description: 'Jewelry, watches, accessories' },
-  { label: 'Hardware & Tools', icon: 'construct-outline', color: '#64748B', tint: '#64748B', description: 'Construction tools, hardware' },
-  { label: 'Pet Supplies', icon: 'paw-outline', color: '#CA8A04', tint: '#CA8A04', description: 'Pet food, accessories' },
-  { label: 'Toys & Games', icon: 'game-controller-outline', color: '#EA580C', tint: '#EA580C', description: 'Toys, games, entertainment' },
-  { label: 'Other', icon: 'ellipsis-horizontal-outline', color: '#6B7280', tint: '#6B7280', description: 'Other business types' },
+  shopCategory('Grocery & Kirana', 'basket-outline', '#5B39C6', 'grocery'),
+  shopCategory('Electronics', 'hardware-chip-outline', '#16A34A', 'electronics'),
+  shopCategory('Clothing & Fashion', 'shirt-outline', '#DB2777', 'clothing'),
+  shopCategory('Furniture & Home', 'home-outline', '#059669', 'furniture'),
+  shopCategory('Medical & Pharmacy', 'medkit-outline', '#4F46E5', 'medical'),
+  shopCategory('Food & Restaurant', 'restaurant-outline', '#DC2626', 'food'),
+  shopCategory('Books & Stationery', 'book-outline', '#0D9488', 'books'),
+  shopCategory('Sports & Fitness', 'bicycle-outline', '#2563EB', 'sports'),
+  shopCategory('Automotive', 'car-outline', '#7C3AED', 'automotive'),
+  shopCategory('Beauty & Personal Care', 'flower-outline', '#EC4899', 'beauty'),
+  shopCategory('Jewelry & Accessories', 'diamond-outline', '#D97706', 'jewelry'),
+  shopCategory('Hardware & Tools', 'construct-outline', '#64748B', 'hardware'),
+  shopCategory('Pet Supplies', 'paw-outline', '#CA8A04', 'pets'),
+  shopCategory('Toys & Games', 'game-controller-outline', '#EA580C', 'toys'),
+  shopCategory('Other', 'ellipsis-horizontal-outline', '#6B7280', 'other'),
 ];
 
 export function mapApiCategory(item) {

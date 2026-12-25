@@ -1,6 +1,7 @@
 import { useState, useEffect, memo, useCallback, useRef } from 'react';
 import Icon from './Icon';
 import { Image, Pressable, Text, View, Animated, Dimensions } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useTheme, useThemedStyles } from '../theme';
 import { resolveMediaUrl, formatDistanceLabel, thumbUrl } from '../utils/listing';
 
@@ -308,6 +309,7 @@ const SellerProfileCard = memo(function SellerProfileCard({
   onPress,
   onPinToggle,
 }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [pinned, setPinned] = useState(isPinned);
@@ -345,7 +347,7 @@ const SellerProfileCard = memo(function SellerProfileCard({
     seller?.sellerType ||
     (seller?.shopId && seller?.sellerType !== 'individual' ? 'shop' : 'individual');
   const isShop = resolvedType === 'shop';
-  const displayName = storeName || sellerName || seller?.name || (isShop ? 'Store' : 'Seller');
+  const displayName = storeName || sellerName || seller?.name || (isShop ? t('sellerProfileCard.store') : t('sellerProfileCard.seller'));
   const rawRating = rating ?? seller?.ratingAverage ?? seller?.rating;
   const displayRating =
     rawRating != null && rawRating !== ''
@@ -356,7 +358,7 @@ const SellerProfileCard = memo(function SellerProfileCard({
   const displayReviews = Number(reviewCount ?? seller?.reviewsCount ?? seller?.reviewCount ?? 0);
   const hasRating = isShop && displayReviews > 0;
   const displayListings = listingCount || seller?.listingCount || 0;
-  const displayLocation = location || seller?.location || 'Unknown location';
+  const displayLocation = location || seller?.location || t('sellerProfileCard.unknownLocation');
   const displayAvatar = resolveMediaUrl(avatar || seller?.avatarUrl || '');
   const isVerified = verified ?? Boolean(seller?.verified);
   const category =
@@ -368,7 +370,7 @@ const SellerProfileCard = memo(function SellerProfileCard({
   const km = rawDistance == null || rawDistance === '' ? null : Number(rawDistance);
   const distanceLabel = formatDistanceLabel(Number.isFinite(km) ? km : null);
 
-  const itemsLabel = `${displayListings} ${displayListings === 1 ? 'item' : 'items'}`;
+  const itemsLabel = t('sellerProfileCard.items', { count: Number(displayListings) || 0 });
   const cardWidth = width || CARD_WIDTH;
 
   // Banner-free card: fixed height keeps the grid tidy and content readable.
@@ -418,7 +420,7 @@ const SellerProfileCard = memo(function SellerProfileCard({
                 <View style={[styles.compactTag, { backgroundColor: accentSoft }]}>
                   <Icon name={typeIcon} size={8} color={accent} />
                   <Text style={[styles.compactTagText, { color: accent }]} numberOfLines={1}>
-                    {isShop ? 'STORE' : 'INDIVIDUAL'}
+                    {isShop ? t('item.store') : t('item.individual')}
                   </Text>
                 </View>
               </View>
@@ -474,7 +476,7 @@ const SellerProfileCard = memo(function SellerProfileCard({
             <View style={[styles.typeBadge, { backgroundColor: accentSoft }]}>
               <Icon name={typeIcon} size={9} color={accent} />
               <Text style={[styles.typeBadgeText, { color: accent }]}>
-                {isShop ? 'STORE' : 'INDIVIDUAL'}
+                {isShop ? t('item.store') : t('item.individual')}
               </Text>
             </View>
             <Animated.View style={{ transform: [{ scale: pinScaleAnim }] }}>
@@ -522,13 +524,13 @@ const SellerProfileCard = memo(function SellerProfileCard({
                 <Icon
                   name={isShop ? 'shield-checkmark' : 'checkmark-circle'}
                   size={14}
-                  color={colors.primary}
+                  color={colors.icon}
                 />
               ) : null}
             </View>
             <View style={styles.subtitleRow}>
               <Text style={[styles.subtitle, { color: accent }]} numberOfLines={1}>
-                {category || (isShop ? 'Local Store' : 'Individual Seller')}
+                {category || (isShop ? t('sellerProfileCard.localStore') : t('sellerProfileCard.individualSeller'))}
               </Text>
             </View>
 
@@ -574,7 +576,7 @@ const SellerProfileCard = memo(function SellerProfileCard({
                 { color: isShop ? colors.onPrimary || '#fff' : colors.menuBlue },
               ]}
             >
-              View Profile
+              {t('item.viewProfile')}
             </Text>
           </View>
         </View>

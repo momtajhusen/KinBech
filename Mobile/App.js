@@ -1,3 +1,4 @@
+import './src/i18n';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -6,8 +7,12 @@ import DeveloperOptionsScreen, { useDeveloperOptionsBlocked } from './src/screen
 import { ImageCropSheetHost } from './src/components/ImageCropSheet';
 import { ListingCameraHost } from './src/components/ListingCamera';
 import { LoginPromptHost } from './src/components/LoginPrompt';
+import FirstLaunchLanguageModal from './src/components/FirstLaunchLanguageModal';
+import ReferralLinkHost from './src/components/ReferralLinkHost';
+import OfflineBanner from './src/components/OfflineBanner';
 import { PhotoSourceSheetHost } from './src/components/PhotoSourceSheet';
 import { AuthProvider } from './src/context/AuthContext';
+import { LanguageProvider } from './src/context/LanguageContext';
 import { WishlistProvider } from './src/context/WishlistContext';
 import { ThemeProvider } from './src/theme';
 import { getAuthToken, getWorkingApiBaseUrl } from './src/services/api';
@@ -104,15 +109,20 @@ export default function App() {
       <SafeAreaProvider>
         <ThemeProvider>
           <AuthProvider>
-            <WishlistProvider>
-              <GlobalErrorBridge>
-                <AppNavigator />
-                <PhotoSourceSheetHost />
-                <ListingCameraHost />
-                <ImageCropSheetHost />
-                <LoginPromptHost />
-              </GlobalErrorBridge>
-            </WishlistProvider>
+            <LanguageProvider>
+              <WishlistProvider>
+                <GlobalErrorBridge>
+                  <AppNavigator />
+                  <PhotoSourceSheetHost />
+                  <ListingCameraHost />
+                  <ImageCropSheetHost />
+                  <LoginPromptHost />
+                  <FirstLaunchLanguageModal />
+                  <ReferralLinkHost />
+                  <OfflineBanner />
+                </GlobalErrorBridge>
+              </WishlistProvider>
+            </LanguageProvider>
           </AuthProvider>
         </ThemeProvider>
       </SafeAreaProvider>

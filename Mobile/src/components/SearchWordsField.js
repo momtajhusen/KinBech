@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
 import { formInputStyle, formLabelStyle, useTheme, useThemedStyles } from '../theme';
 
@@ -22,6 +23,7 @@ export function mergeSearchWords(current, incoming) {
 }
 
 export default function SearchWordsField({ words, onChange, onFocus }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [draft, setDraft] = useState('');
@@ -38,13 +40,13 @@ export default function SearchWordsField({ words, onChange, onFocus }) {
 
   return (
     <View style={styles.wrap}>
-      <Text style={styles.label}>Search words</Text>
+      <Text style={styles.label}>{t('searchWords.label')}</Text>
       <View style={styles.row}>
         <TextInput
           value={draft}
           onChangeText={setDraft}
           onSubmitEditing={addDraft}
-          placeholder="Type a word, then add"
+          placeholder={t('searchWords.placeholder')}
           placeholderTextColor={colors.textMuted}
           style={styles.input}
           returnKeyType="done"
@@ -59,7 +61,7 @@ export default function SearchWordsField({ words, onChange, onFocus }) {
           {words.map((word) => (
             <Pressable key={word} style={styles.pill} onPress={() => removeWord(word)}>
               <Text style={styles.pillText}>{word}</Text>
-              <Icon name="close" size={14} color={colors.primary} />
+              <Icon name="close" size={14} color={colors.icon} />
             </Pressable>
           ))}
         </View>

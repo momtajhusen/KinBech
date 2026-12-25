@@ -6,6 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/icons/app-icon.png",
     "userInterfaceStyle": "automatic",
+    "scheme": "kinbech",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.codersalpha.kinbech",
@@ -27,6 +28,13 @@
       },
       "softwareKeyboardLayoutMode": "resize",
       "package": "com.codersalpha.kinbech",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "data": [{ "scheme": "https", "host": "kinbech.codersalpha.com", "pathPrefix": "/ref/" }],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
       "versionCode": 958200,
       "googleServicesFile": "./google-services.json",
       "newArchEnabled": false,
@@ -174,7 +182,8 @@
         }
       ],
       "expo-video",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-localization"
     ]
   }
 }

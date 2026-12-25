@@ -16,10 +16,13 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureHandlerRootView, ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { useIsFocused } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import ZoomableImage from '../components/ZoomableImage';
 import { useAuth } from '../context/AuthContext';
 import { useWishlist } from '../context/WishlistContext';
 import { useRequireLogin } from '../components/LoginPrompt';
+import GroupBuyBanner from '../components/GroupBuyBanner';
+import FlashDealBanner from '../components/FlashDealBanner';
 import { INFO_COPY, ROUTES } from '../navigation/helpers';
 import { api } from '../services/api';
 import EmptyState from '../components/EmptyState';
@@ -51,14 +54,14 @@ const AUTO_SLIDE_MS = 2500;
 const HERO_WIDTH = SCREEN_WIDTH - 32;
 
 const RELATED_FILTERS = [
-  { key: 'all', label: 'All', icon: 'apps-outline' },
-  { key: 'nearest', label: 'Nearest', icon: 'navigate-outline', sort: true },
-  { key: 'cheapest', label: 'Lowest price', icon: 'trending-down-outline', sort: true },
-  { key: 'cheaper', label: 'Cheaper than this', icon: 'pricetag-outline' },
-  { key: 'new', label: 'New', icon: 'sparkles-outline' },
-  { key: 'used', label: 'Used', icon: 'refresh-outline' },
-  { key: 'shop', label: 'Shops', icon: 'storefront-outline' },
-  { key: 'individual', label: 'Individuals', icon: 'person-outline' },
+  { key: 'all', icon: 'apps-outline' },
+  { key: 'nearest', icon: 'navigate-outline', sort: true },
+  { key: 'cheapest', icon: 'trending-down-outline', sort: true },
+  { key: 'cheaper', icon: 'pricetag-outline' },
+  { key: 'new', icon: 'sparkles-outline' },
+  { key: 'used', icon: 'refresh-outline' },
+  { key: 'shop', icon: 'storefront-outline' },
+  { key: 'individual', icon: 'person-outline' },
 ];
 
 const amountOf = (card) => Number(card?.listing?.price) || 0;
@@ -117,6 +120,7 @@ function collectMedia(listing, detail) {
 export default function ItemDetailScreen({ navigation, route }) {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const requireLogin = useRequireLogin();
@@ -265,9 +269,9 @@ export default function ItemDetailScreen({ navigation, route }) {
         <EmptyState
           compact
           icon="cube-outline"
-          title="Item not found"
-          body="This item may have been removed or is no longer available."
-          buttonLabel="Go back"
+          title={t('item.notFoundTitle')}
+          body={t('item.notFoundBody')}
+          buttonLabel={t('common.goBack')}
           onButtonPress={() => navigation.goBack()}
         />
       </View>
@@ -275,12 +279,12 @@ export default function ItemDetailScreen({ navigation, route }) {
   }
 
   const item = toDetailItem(listing) || {
-    title: 'Listing',
+    title: t('item.fallbackTitle'),
     price: '',
     condition: 'Good',
     location: '',
     posted: '',
-    seller: 'Seller',
+    seller: t('item.fallbackSeller'),
     rating: '',
     description: '',
     mapAddress: '',
@@ -295,12 +299,12 @@ export default function ItemDetailScreen({ navigation, route }) {
     ? [
         signals.badge,
         signals.replyText,
-        signals.dealsCompleted ? `${signals.dealsCompleted} deal${signals.dealsCompleted === 1 ? '' : 's'}` : '',
+        signals.dealsCompleted ? t('item.dealCount', { count: signals.dealsCompleted }) : '',
         signals.reviewCount ? `★ ${Number(signals.ratingAverage).toFixed(1)} (${signals.reviewCount})` : '',
       ].filter(Boolean).join(' · ')
     : '';
-  const stockLine = { low_stock: 'Only a few left', out_of_stock: 'Out of stock' }[listing.stockState] || '';
-  const shopOpenLine = listing.shopId?.openNow === true ? 'Open now' : listing.shopId?.openNow === false ? 'Closed now' : '';
+  const stockLine = { low_stock: t('item.lowStock'), out_of_stock: t('item.outOfStock') }[listing.stockState] || '';
+  const shopOpenLine = listing.shopId?.openNow === true ? t('item.openNow') : listing.shopId?.openNow === false ? t('item.closedNow') : '';
   const shopTrustLine = [shopOpenLine, stockLine].filter(Boolean).join(' · ');
 
   const handleOpenMap = async () => {
@@ -309,7 +313,7 @@ export default function ItemDetailScreen({ navigation, route }) {
       ? `${coords.lat},${coords.lng}`
       : String(listing.location || item.mapAddress || '').trim();
     if (!query) {
-      Alert.alert('Location not available', 'This listing has no location set.');
+      Alert.alert(t('item.noLocationTitle'), t('item.noLocationBody'));
       return;
     }
     try {
@@ -317,7 +321,7 @@ export default function ItemDetailScreen({ navigation, route }) {
         `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`,
       );
     } catch {
-      Alert.alert('Map failed', 'Could not open a map app on this device.');
+      Alert.alert(t('item.mapFailedTitle'), t('item.mapFailedBody'));
     }
   };
 
@@ -401,7 +405,7 @@ export default function ItemDetailScreen({ navigation, route }) {
       return;
     }
     if (user?.id && String(user.id) === String(sellerId)) {
-      Alert.alert('Your listing', 'You cannot chat with yourself on this item.');
+      Alert.alert(t('item.ownListingTitle'), t('item.ownListingBody'));
       return;
     }
     const { data, error } = await api.createChat({
@@ -409,7 +413,7 @@ export default function ItemDetailScreen({ navigation, route }) {
       userId: sellerId,
     });
     if (error) {
-      Alert.alert('Chat failed', error);
+      Alert.alert(t('item.chatFailedTitle'), error);
       return;
     }
     navigation.navigate(ROUTES.CHAT, {
@@ -452,7 +456,7 @@ export default function ItemDetailScreen({ navigation, route }) {
     <View style={styles.priceActions}>
       <Pressable style={styles.viewMapBtn} onPress={() => requireLogin('map', handleOpenMap)}>
         <Icon name="map-outline" size={14} color={colors.link} />
-        <Text style={styles.viewMapText}>View map</Text>
+        <Text style={styles.viewMapText}>{t('item.viewMap')}</Text>
       </Pressable>
       <Pressable
         style={styles.chatBtnWrap}
@@ -465,7 +469,7 @@ export default function ItemDetailScreen({ navigation, route }) {
           style={styles.chatBtn}
         >
           <Icon name="chatbubble-ellipses" size={15} color={colors.onGradient} />
-          <Text style={styles.chatText}>Chat Now</Text>
+          <Text style={styles.chatText}>{t('item.chatNow')}</Text>
         </LinearGradient>
       </Pressable>
     </View>
@@ -514,7 +518,7 @@ export default function ItemDetailScreen({ navigation, route }) {
                         color="rgba(255,255,255,0.9)"
                       />
                       {photo.type === 'video' ? (
-                        <Text style={styles.heroHint}>Tap to view video</Text>
+                        <Text style={styles.heroHint}>{t('item.tapToViewVideo')}</Text>
                       ) : null}
                     </View>
                   )}
@@ -604,11 +608,23 @@ export default function ItemDetailScreen({ navigation, route }) {
             />
           ) : null}
 
+          <FlashDealBanner
+            listing={listing}
+            navigation={navigation}
+            isOwner={Boolean(user?.id && item.sellerId && String(user.id) === String(item.sellerId))}
+          />
+
+          <GroupBuyBanner
+            listing={listing}
+            navigation={navigation}
+            isOwner={Boolean(user?.id && item.sellerId && String(user.id) === String(item.sellerId))}
+          />
+
           <View style={styles.metaRow}>
             <View style={styles.metaPlace}>
-              <Icon name="location" size={15} color={colors.primary} />
+              <Icon name="location" size={15} color={colors.icon} />
               <Text style={styles.metaText} numberOfLines={1}>
-                {String(item.location || '').split(',')[0].trim() || 'Location'}
+                {String(item.location || '').split(',')[0].trim() || t('item.fallbackLocation')}
               </Text>
               {distanceLabel ? (
                 <Text style={styles.metaDistance}>{distanceLabel}</Text>
@@ -649,10 +665,10 @@ export default function ItemDetailScreen({ navigation, route }) {
                 </View>
                 <View style={styles.shopSide}>
                   <View style={styles.shopTag}>
-                    <Text style={styles.shopTagText}>INDIVIDUAL</Text>
+                    <Text style={styles.shopTagText}>{t('item.individual')}</Text>
                   </View>
                   <View style={styles.viewProfileRow}>
-                    <Text style={styles.viewProfile}>View Profile</Text>
+                    <Text style={styles.viewProfile}>{t('item.viewProfile')}</Text>
                     <Icon name="chevron-forward" size={16} color={colors.link} />
                   </View>
                 </View>
@@ -669,11 +685,11 @@ export default function ItemDetailScreen({ navigation, route }) {
                   {listing.shopId?.logo ? (
                     <Image source={{ uri: resolveMediaUrl(listing.shopId.logo) }} style={styles.sellerAvatarImage} />
                   ) : (
-                    <Icon name="storefront" size={22} color={colors.primary} />
+                    <Icon name="storefront" size={22} color={colors.icon} />
                   )}
                 </View>
                 <View style={styles.sellerInfo}>
-                  <Text style={styles.sellerName} numberOfLines={1}>{listing.shopId?.name || 'Shop'}</Text>
+                  <Text style={styles.sellerName} numberOfLines={1}>{listing.shopId?.name || t('item.fallbackShop')}</Text>
                   {listing.shopId?.tagline ? (
                     <Text style={styles.shopTagline} numberOfLines={1}>
                       {listing.shopId.tagline}
@@ -695,10 +711,10 @@ export default function ItemDetailScreen({ navigation, route }) {
                 </View>
                 <View style={styles.shopSide}>
                   <View style={styles.shopTag}>
-                    <Text style={styles.shopTagText}>STORE</Text>
+                    <Text style={styles.shopTagText}>{t('item.store')}</Text>
                   </View>
                   <View style={styles.viewProfileRow}>
-                    <Text style={styles.viewProfile}>View Store</Text>
+                    <Text style={styles.viewProfile}>{t('item.viewStore')}</Text>
                     <Icon name="chevron-forward" size={16} color={colors.link} />
                   </View>
                 </View>
@@ -734,15 +750,45 @@ export default function ItemDetailScreen({ navigation, route }) {
                 </View>
                 <View style={styles.shopSide}>
                   <View style={styles.shopTag}>
-                    <Text style={styles.shopTagText}>INDIVIDUAL</Text>
+                    <Text style={styles.shopTagText}>{t('item.individual')}</Text>
                   </View>
                   <View style={styles.viewProfileRow}>
-                    <Text style={styles.viewProfile}>View Profile</Text>
+                    <Text style={styles.viewProfile}>{t('item.viewProfile')}</Text>
                     <Icon name="chevron-forward" size={16} color={colors.link} />
                   </View>
                 </View>
               </Pressable>
             )}
+            {(listing.seller?._id || listing.seller?.id || listing.seller || item.sellerData?._id || item.sellerData?.id) ? (
+              <Pressable
+                style={{
+                  marginTop: 10,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  paddingVertical: 11,
+                  borderRadius: 12,
+                  backgroundColor: `${colors.primary}14`,
+                  borderWidth: 1,
+                  borderColor: `${colors.primary}40`,
+                }}
+                onPress={() =>
+                  navigation.navigate(ROUTES.SHOWROOM, {
+                    sellerId:
+                      listing.seller?._id ||
+                      listing.seller?.id ||
+                      (typeof listing.seller === 'string' ? listing.seller : null) ||
+                      item.sellerData?._id ||
+                      item.sellerData?.id,
+                  })
+                }
+              >
+                <Icon name="storefront-outline" size={17} color={colors.primary} />
+                <Text style={{ fontSize: 14, fontWeight: '800', color: colors.primary }}>{t('showroom.visitShop')}</Text>
+                <Icon name="chevron-forward" size={15} color={colors.primary} />
+              </Pressable>
+            ) : null}
           </View>
 
           <View
@@ -756,12 +802,12 @@ export default function ItemDetailScreen({ navigation, route }) {
             <Pressable style={styles.sectionHeaderRow} onPress={() => setDescOpen((v) => !v)}>
               <View style={styles.sectionHeaderLeft}>
                 <Icon name="document-text-outline" size={18} color={colors.text} />
-                <Text style={styles.sectionTitle}>Description</Text>
+                <Text style={styles.sectionTitle}>{t('item.description')}</Text>
               </View>
               <Icon
                 name={descOpen ? 'chevron-up' : 'chevron-down'}
                 size={18}
-                color={colors.primary}
+                color={colors.icon}
               />
             </Pressable>
             {descOpen && <Text style={styles.description}>{item.description}</Text>}
@@ -775,9 +821,9 @@ export default function ItemDetailScreen({ navigation, route }) {
                 <Icon name="shield-checkmark" size={22} color={colors.onGradient} />
               </View>
               <View style={styles.safetyText}>
-                <Text style={styles.safetyTitle}>Stay Safe with Each Other</Text>
+                <Text style={styles.safetyTitle}>{t('item.safetyTitle')}</Text>
                 <Text style={styles.safetySubtitle}>
-                  Meet in public places and check the item before making payment.
+                  {t('item.safetyBody')}
                 </Text>
               </View>
               <Icon name="chevron-forward" size={18} color={colors.link} />
@@ -786,7 +832,7 @@ export default function ItemDetailScreen({ navigation, route }) {
 
           {relatedItems.length > 0 ? (
             <View style={styles.relatedSection}>
-              <Text style={[styles.sectionTitle, styles.relatedTitle]}>Related items</Text>
+              <Text style={[styles.sectionTitle, styles.relatedTitle]}>{t('item.related')}</Text>
               {relatedChips.length > 1 ? (
                 <ScrollView
                   horizontal
@@ -803,7 +849,7 @@ export default function ItemDetailScreen({ navigation, route }) {
                         style={[styles.relatedChip, active && styles.relatedChipActive]}
                       >
                         <Icon name={chip.icon} size={14} color={active ? colors.onPrimary : colors.textSecondary} />
-                        <Text style={[styles.relatedChipText, active && styles.relatedChipTextActive]}>{chip.label}</Text>
+                        <Text style={[styles.relatedChipText, active && styles.relatedChipTextActive]}>{t(`item.filters.${chip.key}`)}</Text>
                         {!chip.sort && chip.key !== 'all' ? (
                           <Text style={[styles.relatedChipCount, active && styles.relatedChipTextActive]}>{chip.count}</Text>
                         ) : null}
@@ -878,7 +924,7 @@ export default function ItemDetailScreen({ navigation, route }) {
                       color="#fff"
                     />
                     <Text style={styles.heroHint}>
-                      {photo.type === 'video' ? 'Video preview' : 'No preview'}
+                      {photo.type === 'video' ? t('item.videoPreview') : t('item.noPreview')}
                     </Text>
                   </View>
                 </Pressable>

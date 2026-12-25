@@ -13,6 +13,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { FadeIn, withSpring, withTiming } from 'react-native-reanimated';
+import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
 import { PressableScale, Reanimated } from './Motion';
 import { callHaptic } from '../services/callHaptics';
@@ -72,6 +73,7 @@ function Field({ field, value, onChange }) {
 }
 
 function DetailsContent({ details, values, onChange, onSave, onSkip }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { height } = useWindowDimensions();
@@ -101,8 +103,8 @@ function DetailsContent({ details, values, onChange, onSave, onSkip }) {
               <Icon name="sparkles" size={18} color={colors.onPrimary} />
             </View>
             <View style={styles.flex}>
-              <Text style={styles.title}>{details.label} details</Text>
-              <Text style={styles.subtitle}>Buyers usually ask these first. Add what you know, skip the rest.</Text>
+              <Text style={styles.title}>{t('listingDetails.title', { label: details.label })}</Text>
+              <Text style={styles.subtitle}>{t('listingDetails.subtitle')}</Text>
             </View>
             <Pressable style={styles.close} onPress={onSkip} hitSlop={10}>
               <Icon name="close" size={16} color={colors.textMuted} />
@@ -119,7 +121,7 @@ function DetailsContent({ details, values, onChange, onSave, onSkip }) {
               <View key={field.key} style={styles.field}>
                 <View style={styles.labelRow}>
                   <Text style={styles.label}>{field.label}</Text>
-                  <Text style={styles.optional}>Optional</Text>
+                  <Text style={styles.optional}>{t('listingDetails.optional')}</Text>
                 </View>
                 <Field field={field} value={values[field.key] || ''} onChange={set(field.key)} />
               </View>
@@ -128,7 +130,7 @@ function DetailsContent({ details, values, onChange, onSave, onSkip }) {
 
           <View style={styles.actions}>
             <PressableScale style={styles.actionFlex} contentStyle={styles.secondary} onPress={onSkip}>
-              <Text style={styles.secondaryText}>Skip</Text>
+              <Text style={styles.secondaryText}>{t('listingDetails.skip')}</Text>
             </PressableScale>
             <PressableScale
               style={styles.actionWide}
@@ -136,7 +138,7 @@ function DetailsContent({ details, values, onChange, onSave, onSkip }) {
               onPress={() => (filled ? onSave(values) : onSkip())}
             >
               <Icon name="checkmark" size={17} color={colors.onPrimary} />
-              <Text style={styles.primaryText}>{filled ? `Add ${filled} detail${filled === 1 ? '' : 's'}` : 'Add details'}</Text>
+              <Text style={styles.primaryText}>{filled ? t('listingDetails.addCount', { count: filled }) : t('listingDetails.add')}</Text>
             </PressableScale>
           </View>
         </Reanimated.View>

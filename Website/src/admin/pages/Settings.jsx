@@ -112,6 +112,196 @@ function DailyPostLimits({ settings, canEdit, onSaved }) {
   );
 }
 
+const REFERRAL_MILESTONES = [
+  { value: 'listing', label: 'First listing', description: 'Friend posts a listing that goes live' },
+  { value: 'purchase', label: 'First purchase', description: 'Friend completes a deal as a buyer' },
+  { value: 'either', label: 'Either one', description: 'Whichever happens first' },
+];
+
+const REFERRAL_NUMBERS = [
+  { key: 'referrerCredits', label: 'Boosts for the inviter', max: 10 },
+  { key: 'inviteeCredits', label: 'Boosts for the friend', max: 10 },
+  { key: 'monthlyCap', label: 'Rewarded referrals per month (per inviter)', max: 100, hint: '0 means no cap' },
+  { key: 'maxPerIp', label: 'Friends per network in 30 days (per inviter)', max: 50, hint: '0 means no check' },
+  { key: 'maxAccountAgeDays', label: 'Code works for accounts younger than (days)', max: 90, hint: '0 means any age' },
+];
+
+const REFERRAL_DEFAULTS = {
+  milestone: 'listing', referrerCredits: 1, inviteeCredits: 1, monthlyCap: 10, maxPerIp: 2, maxAccountAgeDays: 7,
+};
+
+function ReferralRules({ settings, canEdit, onSaved }) {
+  const saved = { ...REFERRAL_DEFAULTS, ...(settings.referral || {}) };
+  const [draft, setDraft] = useState(saved);
+  const [busy, setBusy] = useState(false);
+  const savedKey = JSON.stringify(saved);
+  const changed = JSON.stringify(draft) !== savedKey;
+
+  useEffect(() => {
+    setDraft(JSON.parse(savedKey));
+  }, [savedKey]);
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      const response = await api.put('/auth/admin/settings', { referral: draft });
+      if (response.data.settings) onSaved(response.data.settings);
+      toast.success('New referrals follow these rules.', { title: 'Referral rules saved' });
+    } catch {
+      /* the API layer shows the error */
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="card">
+      <div className="card-header">
+        <div>
+          <h3>Referral rewards</h3>
+          <p className="form-hint" style={{ margin: '0.2rem 0 0' }}>
+            Both people get free boosts once the invited friend reaches the milestone
+          </p>
+        </div>
+      </div>
+      <div className="settings-form">
+        <div className="form-group">
+          <label>Reward when the friend…</label>
+          <OptionCards
+            options={REFERRAL_MILESTONES}
+            value={draft.milestone}
+            onChange={(milestone) => canEdit && setDraft((prev) => ({ ...prev, milestone }))}
+          />
+        </div>
+        {REFERRAL_NUMBERS.map(({ key, label, max, hint }) => (
+          <div className="form-group" key={key}>
+            <label htmlFor={`referral-${key}`}>{label}</label>
+            <input
+              id={`referral-${key}`}
+              type="number"
+              min="0"
+              max={max}
+              step="1"
+              value={draft[key]}
+              className="form-input"
+              disabled={!canEdit || busy}
+              onChange={(event) => {
+                const value = Math.min(max, Math.max(0, Math.floor(Number(event.target.value) || 0)));
+                setDraft((prev) => ({ ...prev, [key]: value }));
+              }}
+            />
+            {hint ? <p className="form-hint">{hint}</p> : null}
+          </div>
+        ))}
+        <p className="form-hint">
+          Self-referral is always blocked, and a phone that already joined through a referral (or that the inviter
+          has signed in on) cannot be used again.
+        </p>
+        <div className="form-actions">
+          <button type="button" className="btn btn-primary" onClick={save} disabled={!canEdit || busy || !changed}>
+            {busy ? 'Saving…' : 'Save referral rules'}
+          </button>
+          {changed && !busy ? (
+            <button type="button" className="btn btn-secondary" onClick={() => setDraft(saved)}>
+              Reset
+            </button>
+          ) : null}
+        </div>
+        {!canEdit ? <p className="form-hint">Only a super admin or admin can change these rules.</p> : null}
+      </div>
+    </div>
+  );
+}
+
+const BOOST_TIER_LABELS = { boost_24h: '24 hours', boost_3d: '3 days', boost_7d: '7 days' };
+const BOOST_TIER_DEFAULTS = [
+  { id: 'boost_24h', hours: 24, price: 99, active: true },
+  { id: 'boost_3d', hours: 72, price: 249, active: true },
+  { id: 'boost_7d', hours: 168, price: 499, active: true },
+];
+
+function BoostPrices({ settings, canEdit, onSaved }) {
+  const saved = settings.boostPlans?.tiers?.length ? settings.boostPlans.tiers : BOOST_TIER_DEFAULTS;
+  const savedKey = JSON.stringify(saved);
+  const [draft, setDraft] = useState(saved);
+  const [busy, setBusy] = useState(false);
+  const changed = JSON.stringify(draft) !== savedKey;
+
+  useEffect(() => {
+    setDraft(JSON.parse(savedKey));
+  }, [savedKey]);
+
+  const setTier = (id, patch) => setDraft((prev) => prev.map((tier) => (tier.id === id ? { ...tier, ...patch } : tier)));
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      const tiers = draft.map(({ id, price, active }) => ({ id, price: Number(price), active }));
+      const response = await api.put('/auth/admin/settings', { boostPlans: { tiers } });
+      if (response.data.settings) onSaved(response.data.settings);
+      toast.success('New boost purchases use these prices.', { title: 'Boost prices saved' });
+    } catch {
+      /* the API layer shows the error */
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="card">
+      <div className="card-header">
+        <div>
+          <h3>Paid boost prices</h3>
+          <p className="form-hint" style={{ margin: '0.2rem 0 0' }}>
+            Sellers pay by eSewa (or a manual transfer you approve in Payments). Paid boosts can move back to the top
+            every 6 or 12 hours at no extra cost.
+          </p>
+        </div>
+      </div>
+      <div className="settings-form">
+        {draft.map((tier) => (
+          <div className="form-group" key={tier.id}>
+            <label htmlFor={`boost-${tier.id}`}>{BOOST_TIER_LABELS[tier.id] || tier.id} (NPR)</label>
+            <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+              <input
+                id={`boost-${tier.id}`}
+                type="number"
+                min="1"
+                max="100000"
+                step="1"
+                value={tier.price}
+                className="form-input"
+                disabled={!canEdit || busy}
+                onChange={(event) => setTier(tier.id, { price: Math.max(1, Math.floor(Number(event.target.value) || 0)) })}
+              />
+              <label style={{ display: 'flex', gap: '0.35rem', alignItems: 'center', whiteSpace: 'nowrap' }}>
+                <input
+                  type="checkbox"
+                  checked={tier.active}
+                  disabled={!canEdit || busy}
+                  onChange={(event) => setTier(tier.id, { active: event.target.checked })}
+                />
+                On sale
+              </label>
+            </div>
+          </div>
+        ))}
+        <div className="form-actions">
+          <button type="button" className="btn btn-primary" onClick={save} disabled={!canEdit || busy || !changed}>
+            {busy ? 'Saving…' : 'Save boost prices'}
+          </button>
+          {changed && !busy ? (
+            <button type="button" className="btn btn-secondary" onClick={() => setDraft(saved)}>
+              Reset
+            </button>
+          ) : null}
+        </div>
+        {!canEdit ? <p className="form-hint">Only a super admin or admin can change prices.</p> : null}
+      </div>
+    </div>
+  );
+}
+
 const Settings = () => {
   const { colors } = useTheme();
   const { user } = useAuth();
@@ -493,6 +683,18 @@ const Settings = () => {
               individualDailyListings: next.individualDailyListings,
               shopDailyListings: next.shopDailyListings,
             }))}
+          />
+
+          <ReferralRules
+            settings={platformSettings}
+            canEdit={isFullAdmin}
+            onSaved={(next) => setPlatformSettings((prev) => ({ ...prev, referral: next.referral }))}
+          />
+
+          <BoostPrices
+            settings={platformSettings}
+            canEdit={isFullAdmin}
+            onSaved={(next) => setPlatformSettings((prev) => ({ ...prev, boostPlans: next.boostPlans }))}
           />
 
           <div className="card">

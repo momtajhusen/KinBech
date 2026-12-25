@@ -11,7 +11,22 @@ const mongoose = require('mongoose');
 const subscriptionRequestSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    plan: { type: mongoose.Schema.Types.ObjectId, ref: 'SubscriptionPlan', required: true },
+    /** 'boost' = a paid listing boost (utils/paidBoost) paid through the same eSewa / manual flow. */
+    kind: { type: String, enum: ['plan', 'boost'], default: 'plan', index: true },
+    plan: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'SubscriptionPlan',
+      required() {
+        return this.kind !== 'boost';
+      },
+    },
+    boost: {
+      listing: { type: mongoose.Schema.Types.ObjectId, ref: 'Listing', default: null },
+      listingTitle: { type: String, default: '' },
+      tier: { type: String, default: '' },
+      hours: { type: Number, default: 0 },
+      refreshHours: { type: Number, default: 0 },
+    },
     planName: { type: String, required: true },
     price: { type: Number, required: true },
     durationDays: { type: Number, required: true },

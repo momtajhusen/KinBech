@@ -8,6 +8,7 @@ const {
   deleteMessage,
   setTyping,
   confirmMeetup,
+  shareMeetupSpot,
   createCall,
   reportCallFailure,
   getIncomingCall,
@@ -15,6 +16,7 @@ const {
   markCallDelivered,
   endCall,
   setDealOutcome,
+  makeOffer,
 } = require('../controllers/chatController');
 const {
   listContacts,
@@ -49,7 +51,9 @@ router.patch('/:id/messages/:messageId', editMessage);
 router.post('/:id/messages/:messageId/delete', deleteMessage);
 router.post('/:id/typing', setTyping);
 router.post('/:id/meetup', confirmMeetup);
+router.post('/:id/meetup-spot', chatMessageLimiter, shareMeetupSpot);
 router.post('/:id/deal', setDealOutcome);
+router.post('/:id/offer', chatMessageLimiter, makeOffer);
 router.post('/:id/call', createCall);
 router.post('/:id/call/failure', reportCallFailure);
 router.get('/:id/call', getCallStatus);

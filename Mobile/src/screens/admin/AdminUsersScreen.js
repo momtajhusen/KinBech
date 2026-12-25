@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Image, Linking, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import {
   AdminActions,
   AdminCard,
@@ -22,27 +23,33 @@ import { formatDateTime, timeAgo, titleCase } from '../../utils/admin';
 import { resolveMediaUrl } from '../../utils/listing';
 
 const STATUS_FILTERS = [
-  { value: '', label: 'Any status', icon: 'apps' },
-  { value: 'active', label: 'Active', icon: 'checkmark-circle' },
-  { value: 'suspended', label: 'Suspended', icon: 'close-circle' },
-  { value: 'strikes', label: 'Has strikes', icon: 'warning' },
-  { value: 'chat_locked', label: 'Chat locked', icon: 'lock-closed' },
+  { value: '', labelKey: 'adminUsers.statusFilters.any', icon: 'apps' },
+  { value: 'active', labelKey: 'adminUsers.statusFilters.active', icon: 'checkmark-circle' },
+  { value: 'suspended', labelKey: 'adminUsers.statusFilters.suspended', icon: 'close-circle' },
+  { value: 'strikes', labelKey: 'adminUsers.statusFilters.strikes', icon: 'warning' },
+  { value: 'chat_locked', labelKey: 'adminUsers.statusFilters.chat_locked', icon: 'lock-closed' },
 ];
 
 const SORTS = [
-  { value: 'newest', label: 'Newest', icon: 'sparkles' },
-  { value: 'recently_active', label: 'Recently active', icon: 'time' },
-  { value: 'active_listings', label: 'Most ads', icon: 'pricetags' },
-  { value: 'most_sold', label: 'Top sellers', icon: 'trophy' },
-  { value: 'most_bought', label: 'Top buyers', icon: 'cart' },
-  { value: 'top_rated', label: 'Top rated', icon: 'star' },
-  { value: 'trust', label: 'Trust score', icon: 'shield-checkmark' },
-  { value: 'oldest', label: 'Oldest', icon: 'calendar' },
+  { value: 'newest', labelKey: 'adminUsers.sorts.newest', icon: 'sparkles' },
+  { value: 'recently_active', labelKey: 'adminUsers.sorts.recently_active', icon: 'time' },
+  { value: 'active_listings', labelKey: 'adminUsers.sorts.active_listings', icon: 'pricetags' },
+  { value: 'most_sold', labelKey: 'adminUsers.sorts.most_sold', icon: 'trophy' },
+  { value: 'most_bought', labelKey: 'adminUsers.sorts.most_bought', icon: 'cart' },
+  { value: 'top_rated', labelKey: 'adminUsers.sorts.top_rated', icon: 'star' },
+  { value: 'trust', labelKey: 'adminUsers.sorts.trust', icon: 'shield-checkmark' },
+  { value: 'oldest', labelKey: 'adminUsers.sorts.oldest', icon: 'calendar' },
 ];
 
-const TYPE_LABELS = { buyer: 'Buyer', individual: 'Seller', shop: 'Shop', both: 'Seller + Shop' };
+const TYPE_LABEL_KEYS = {
+  buyer: 'adminUsers.types.buyer',
+  individual: 'adminUsers.types.individual',
+  shop: 'adminUsers.types.shop',
+  both: 'adminUsers.types.both',
+};
 
 export default function AdminUsersScreen({ navigation }) {
+  const { t } = useTranslation();
   const styles = useThemedStyles(createStyles);
   const [type, setType] = useState('');
   const [status, setStatus] = useState('');
@@ -65,20 +72,18 @@ export default function AdminUsersScreen({ navigation }) {
   const counts = list.extra || {};
 
   const typeOptions = [
-    { value: '', label: 'All', icon: 'people', count: counts.all },
-    { value: 'buyer', label: 'Buyers', icon: 'cart', count: counts.buyer },
-    { value: 'individual', label: 'Sellers', icon: 'person', count: counts.individual },
-    { value: 'shop', label: 'Shops', icon: 'storefront', count: counts.shop },
+    { value: '', label: t('adminUsers.typeFilters.all'), icon: 'people', count: counts.all },
+    { value: 'buyer', label: t('adminUsers.typeFilters.buyer'), icon: 'cart', count: counts.buyer },
+    { value: 'individual', label: t('adminUsers.typeFilters.individual'), icon: 'person', count: counts.individual },
+    { value: 'shop', label: t('adminUsers.typeFilters.shop'), icon: 'storefront', count: counts.shop },
   ];
 
   const changeStatus = async (user, action) => {
+    const name = user.name || t('adminUsers.thisUser');
     const ok = await confirmAction({
-      title: action === 'suspend' ? 'Suspend this user?' : 'Reinstate this user?',
-      message:
-        action === 'suspend'
-          ? `${user.name || 'This user'} will be signed out on every device and cannot use KinBech until reinstated.`
-          : `${user.name || 'This user'} can sign in and use KinBech again.`,
-      confirmText: action === 'suspend' ? 'Suspend' : 'Reinstate',
+      title: action === 'suspend' ? t('adminUsers.suspendTitle') : t('adminUsers.reinstateTitle'),
+      message: action === 'suspend' ? t('adminUsers.suspendMessage', { name }) : t('adminUsers.reinstateMessage', { name }),
+      confirmText: action === 'suspend' ? t('adminCommon.suspend') : t('adminCommon.reinstate'),
       destructive: action === 'suspend',
     });
     if (!ok) return;
@@ -112,63 +117,76 @@ export default function AdminUsersScreen({ navigation }) {
           </View>
           <View style={styles.flex1}>
             <View style={styles.nameRow}>
-              <Text style={styles.name} numberOfLines={1}>{item.name || 'No name'}</Text>
+              <Text style={styles.name} numberOfLines={1}>{item.name || t('adminCommon.noName')}</Text>
               <StatusPill status={item.status} />
             </View>
             <Text style={styles.contact} numberOfLines={1}>
-              {[item.phone, item.email].filter(Boolean).join(' · ') || 'No contact'}
+              {[item.phone, item.email].filter(Boolean).join(' · ') || t('adminUsers.noContact')}
             </Text>
             <Text style={styles.meta} numberOfLines={1}>
-              {online ? 'Online now' : item.lastActiveAt ? `Seen ${timeAgo(item.lastActiveAt)}` : 'Never active'}
-              {item.joinDate ? ` · joined ${timeAgo(item.joinDate)}` : ''}
+              {online
+                ? t('adminUsers.onlineNow')
+                : item.lastActiveAt
+                  ? t('adminUsers.seenAgo', { time: timeAgo(item.lastActiveAt) })
+                  : t('adminUsers.neverActive')}
+              {item.joinDate ? ` · ${t('adminUsers.joinedAgo', { time: timeAgo(item.joinDate) })}` : ''}
             </Text>
           </View>
         </View>
 
         <MetaRow>
-          <MetaChip icon={item.type === 'buyer' ? 'bag-handle' : item.type === 'individual' ? 'person' : 'storefront'} label={TYPE_LABELS[item.type] || titleCase(item.type)} tone="info" />
-          {item.isTester ? <MetaChip icon="flask" label="Tester" tone="warning" /> : null}
+          <MetaChip
+            icon={item.type === 'buyer' ? 'bag-handle' : item.type === 'individual' ? 'person' : 'storefront'}
+            label={TYPE_LABEL_KEYS[item.type] ? t(TYPE_LABEL_KEYS[item.type]) : titleCase(item.type)}
+            tone="info"
+          />
+          {item.isTester ? <MetaChip icon="flask" label={t('adminCommon.tester')} tone="warning" /> : null}
           {item.plan ? <MetaChip icon="diamond" label={item.plan.name} tone="success" /> : null}
-          {item.trustTier ? <MetaChip icon="shield-checkmark" label={`${titleCase(item.trustTier)}${item.trustScore != null ? ` · ${item.trustScore}` : ''}`} /> : null}
-          {!item.profileComplete ? <MetaChip icon="person-circle" label="Profile incomplete" tone="warning" /> : null}
-          {item.chatRestricted ? <MetaChip icon="chatbubble" label="Chat locked" tone="error" /> : null}
-          {item.deletionScheduledFor ? <MetaChip icon="trash" label={`Deleting ${formatDateTime(item.deletionScheduledFor)}`} tone="error" /> : null}
-          {item.suspendedUntil && suspended ? <MetaChip icon="time" label={`Until ${formatDateTime(item.suspendedUntil)}`} tone="error" /> : null}
+          {item.trustTier ? (
+            <MetaChip
+              icon="shield-checkmark"
+              label={`${t(`adminCommon.trustTier.${item.trustTier}`, { defaultValue: titleCase(item.trustTier) })}${item.trustScore != null ? ` · ${item.trustScore}` : ''}`}
+            />
+          ) : null}
+          {!item.profileComplete ? <MetaChip icon="person-circle" label={t('adminUsers.profileIncomplete')} tone="warning" /> : null}
+          {item.chatRestricted ? <MetaChip icon="chatbubble" label={t('adminCommon.chatLocked')} tone="error" /> : null}
+          {item.deletionScheduledFor ? <MetaChip icon="trash" label={t('adminUsers.deleting', { date: formatDateTime(item.deletionScheduledFor) })} tone="error" /> : null}
+          {item.suspendedUntil && suspended ? <MetaChip icon="time" label={t('adminUsers.until', { date: formatDateTime(item.suspendedUntil) })} tone="error" /> : null}
           <MetaChip icon="location" label={item.location} />
           {item.shop?.name ? (
             <MetaChip
               icon="storefront"
-              label={`${item.shop.name}${item.shop.isVerified ? ' ✓' : ''}${item.shop.followersCount ? ` · ${item.shop.followersCount} followers` : ''}`}
+              label={`${item.shop.name}${item.shop.isVerified ? ' ✓' : ''}${item.shop.followersCount ? ` · ${t('adminUsers.followerCount', { count: item.shop.followersCount })}` : ''}`}
               tone={item.shop.isVerified ? 'success' : undefined}
             />
           ) : null}
-          {listings.lastPostedAt ? <MetaChip icon="add-circle" label={`Posted ${timeAgo(listings.lastPostedAt)}`} /> : null}
+          {listings.lastPostedAt ? <MetaChip icon="add-circle" label={t('adminUsers.postedAgo', { time: timeAgo(listings.lastPostedAt) })} /> : null}
         </MetaRow>
 
         <MiniStats
           items={[
-            { label: 'Active', value: listings.active, tone: listings.active ? 'success' : undefined },
-            { label: 'Pending', value: listings.pending, tone: listings.pending ? 'warning' : undefined },
-            { label: 'Sold', value: item.soldCount ?? listings.sold },
-            { label: 'Bought', value: item.boughtCount },
-            { label: 'Rating', value: item.reviewCount ? `${Number(item.ratingAverage || 0).toFixed(1)}★` : '–' },
-            { label: 'Strikes', value: item.strikes || 0, tone: item.strikes > 0 ? 'error' : undefined },
+            { label: t('adminCommon.active'), value: listings.active, tone: listings.active ? 'success' : undefined },
+            { label: t('adminCommon.pending'), value: listings.pending, tone: listings.pending ? 'warning' : undefined },
+            { label: t('adminCommon.sold'), value: item.soldCount ?? listings.sold },
+            { label: t('adminUsers.bought'), value: item.boughtCount },
+            { label: t('adminCommon.rating'), value: item.reviewCount ? `${Number(item.ratingAverage || 0).toFixed(1)}★` : '–' },
+            { label: t('adminCommon.strikes'), value: item.strikes || 0, tone: item.strikes > 0 ? 'error' : undefined },
           ]}
         />
 
         <AdminActions
           actions={[
             item.phone && {
-              label: 'Call',
+              label: t('adminCommon.call'),
               icon: 'call',
               tone: 'info',
               onPress: () => Linking.openURL(`tel:${String(item.phone).replace(/\s+/g, '')}`),
             },
             suspended
-              ? { label: 'Reinstate', icon: 'refresh', tone: 'success', solid: true, onPress: () => changeStatus(item, 'reinstate') }
-              : { label: 'Suspend', icon: 'ban', tone: 'error', onPress: () => changeStatus(item, 'suspend') },
+              ? { label: t('adminCommon.reinstate'), icon: 'refresh', tone: 'success', solid: true, onPress: () => changeStatus(item, 'reinstate') }
+              : { label: t('adminCommon.suspend'), icon: 'ban', tone: 'error', onPress: () => changeStatus(item, 'suspend') },
             {
-              label: 'More actions',
+              label: t('adminUsers.moreActions'),
               icon: 'chevron-forward',
               tone: 'muted',
               onPress: () => navigation.navigate('AdminUserDetail', { userId: item.id, name: item.name }),
@@ -185,15 +203,15 @@ export default function AdminUsersScreen({ navigation }) {
         list={list}
         renderItem={renderItem}
         emptyIcon="people"
-        emptyTitle="No users found"
-        emptyBody="Try another filter or search by name, phone or email."
+        emptyTitle={t('adminUsers.emptyTitle')}
+        emptyBody={t('adminUsers.emptyBody')}
         header={
           <>
-            <AdminHeader icon="people" title="Users" subtitle={`${list.total || 0} user${list.total === 1 ? '' : 's'}`} />
-            <AdminSearch value={query} onChangeText={setQuery} placeholder="Search name, phone or email" />
+            <AdminHeader icon="people" title={t('adminUsers.title')} subtitle={t('adminUsers.subtitle', { count: list.total || 0 })} />
+            <AdminSearch value={query} onChangeText={setQuery} placeholder={t('adminUsers.search')} />
             <AdminChips options={typeOptions} value={type} onChange={setType} />
-            <AdminChips options={STATUS_FILTERS} value={status} onChange={setStatus} />
-            <AdminChips options={SORTS} value={sort} onChange={setSort} />
+            <AdminChips options={STATUS_FILTERS.map((f) => ({ ...f, label: t(f.labelKey) }))} value={status} onChange={setStatus} />
+            <AdminChips options={SORTS.map((s) => ({ ...s, label: t(s.labelKey) }))} value={sort} onChange={setSort} />
           </>
         }
       />

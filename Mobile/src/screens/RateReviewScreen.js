@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useTheme, useThemedStyles, ThemeStatusBar, formTextareaStyle } from '../theme';
 import Icon from '../components/Icon';
 import {
@@ -15,21 +16,25 @@ import { api } from '../services/api';
 import { resolveMediaUrl, formatPrice } from '../utils/listing';
 import { AlertModal, showErrorAlert, showSuccessAlert } from '../components/AlertModal';
 import { FormScroll } from '../components/FormScroll';
+import { SPOT_ISSUES } from '../utils/meetupSpots';
 
 const TAGS = [
-  { key: 'communication', label: 'Great communication', icon: 'chatbubble-outline' },
-  { key: 'as-described', label: 'Item as described', icon: 'cube-outline' },
-  { key: 'fast-deal', label: 'Fast deal', icon: 'flash-outline' },
+  { key: 'communication', label: 'rateReview.tags.communication', icon: 'chatbubble-outline' },
+  { key: 'as-described', label: 'rateReview.tags.asDescribed', icon: 'cube-outline' },
+  { key: 'fast-deal', label: 'rateReview.tags.fastDeal', icon: 'flash-outline' },
 ];
 
 const MAX_LENGTH = 500;
 
 export default function RateReviewScreen({ navigation, route }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
-  const { seller, listing, shop } = route.params ?? {};
+  const { seller, listing, shop, chatId, meetupSpot } = route.params ?? {};
   const [rating, setRating] = useState(4);
+  const [spotSafe, setSpotSafe] = useState(null);
+  const [spotIssue, setSpotIssue] = useState('');
   const [review, setReview] = useState('');
   const [selectedTags, setSelectedTags] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -39,8 +44,8 @@ export default function RateReviewScreen({ navigation, route }) {
   const isShopListing = listing?.sellerType === 'shop' || Boolean(shop);
   const sellerUser = seller || listing?.seller;
   const displayName = isShopListing
-    ? shop?.name || listing?.shopId?.name || 'Shop'
-    : sellerUser?.name || 'Seller';
+    ? shop?.name || listing?.shopId?.name || t('rateReview.shop')
+    : sellerUser?.name || t('rateReview.seller');
   const avatarUri = isShopListing ? shop?.logo || listing?.shopId?.logo : sellerUser?.avatarUrl;
 
   if (!colors) {
@@ -52,12 +57,12 @@ export default function RateReviewScreen({ navigation, route }) {
       <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.content}>
           <Icon name="information-circle" size={64} color={colors.textMuted} />
-          <Text style={styles.errorTitle}>Item not found</Text>
+          <Text style={styles.errorTitle}>{t('rateReview.notFoundTitle')}</Text>
           <Text style={styles.errorMessage}>
-            Open this from the "How was your deal?" notification to rate the seller.
+            {t('rateReview.notFoundMessage')}
           </Text>
           <Pressable onPress={() => navigation.goBack()} style={styles.backButton}>
-            <Text style={styles.backButtonText}>Go Back</Text>
+            <Text style={styles.backButtonText}>{t('rateReview.goBack')}</Text>
           </Pressable>
         </View>
       </SafeAreaView>
@@ -66,13 +71,20 @@ export default function RateReviewScreen({ navigation, route }) {
 
   const toggleTag = (key) => {
     setSelectedTags((prev) =>
-      prev.includes(key) ? prev.filter((t) => t !== key) : [...prev, key]
+      prev.includes(key) ? prev.filter((tag) => tag !== key) : [...prev, key]
     );
   };
 
   const handleSubmit = async () => {
     setLoading(true);
     try {
+      if (meetupSpot?.id && chatId && spotSafe !== null) {
+        await api.rateMeetupSpot(meetupSpot.id, {
+          chatId,
+          safe: spotSafe,
+          issue: spotSafe ? '' : spotIssue,
+        });
+      }
       const { data, error } = await api.createReview({
         listingId,
         rating,
@@ -83,9 +95,9 @@ export default function RateReviewScreen({ navigation, route }) {
       setLoading(false);
       if (error) {
         setAlertConfig(showErrorAlert({
-          title: data?.code === 'DEAL_REQUIRED' ? 'Not yet' : 'Review failed',
+          title: data?.code === 'DEAL_REQUIRED' ? t('rateReview.notYet') : t('rateReview.failedTitle'),
           message: data?.code === 'DEAL_REQUIRED'
-            ? 'You can rate the seller once your meetup for this item is done.'
+            ? t('rateReview.dealRequired')
             : error,
           onConfirm: () => setAlertConfig(null),
         }));
@@ -93,8 +105,8 @@ export default function RateReviewScreen({ navigation, route }) {
       }
       
       setAlertConfig(showSuccessAlert({
-        title: 'Review Submitted',
-        message: 'Thank you for your feedback!',
+        title: t('rateReview.submittedTitle'),
+        message: t('rateReview.submittedMessage'),
         onConfirm: () => {
           setAlertConfig(null);
           navigation.goBack();
@@ -103,8 +115,8 @@ export default function RateReviewScreen({ navigation, route }) {
     } catch (err) {
       setLoading(false);
       setAlertConfig(showErrorAlert({
-        title: 'Error',
-        message: 'Failed to submit review. Please try again.',
+        title: t('rateReview.errorTitle'),
+        message: t('rateReview.errorMessage'),
         onConfirm: () => setAlertConfig(null),
       }));
     }
@@ -118,7 +130,7 @@ export default function RateReviewScreen({ navigation, route }) {
         end={{ x: 1, y: 0 }}
         style={[styles.header, { paddingTop: insets.top + 8 }]}
       >
-        <Text style={styles.headerTitle}>Rate Your Experience</Text>
+        <Text style={styles.headerTitle}>{t('rateReview.title')}</Text>
         <Pressable onPress={() => navigation.goBack()} hitSlop={12}>
           <Icon name="close" size={26} color={colors.white} />
         </Pressable>
@@ -137,7 +149,7 @@ export default function RateReviewScreen({ navigation, route }) {
           </View>
         </View>
         <Text style={styles.sellerName}>{displayName}</Text>
-        <Text style={styles.sellerRole}>{isShopListing ? 'Shop' : 'Seller'}</Text>
+        <Text style={styles.sellerRole}>{isShopListing ? t('rateReview.shop') : t('rateReview.seller')}</Text>
 
         <View style={styles.listingCard}>
           <View style={styles.listingImage}>
@@ -164,7 +176,7 @@ export default function RateReviewScreen({ navigation, route }) {
           </View>
         </View>
 
-        <Text style={styles.sectionLabel}>How would you rate your experience?</Text>
+        <Text style={styles.sectionLabel}>{t('rateReview.ratingLabel')}</Text>
         <View style={styles.starsRow}>
           {[1, 2, 3, 4, 5].map((value) => (
             <Pressable key={value} onPress={() => setRating(value)} hitSlop={6}>
@@ -178,10 +190,10 @@ export default function RateReviewScreen({ navigation, route }) {
           ))}
         </View>
 
-        <Text style={styles.sectionLabel}>Tell us more (optional)</Text>
+        <Text style={styles.sectionLabel}>{t('rateReview.tellMore')}</Text>
         <View style={styles.inputWrap}>
           <TextInput
-            placeholder="Share your experience..."
+            placeholder={t('rateReview.placeholder')}
             placeholderTextColor={colors.textTertiary}
             multiline
             maxLength={MAX_LENGTH}
@@ -194,7 +206,7 @@ export default function RateReviewScreen({ navigation, route }) {
           </Text>
         </View>
 
-        <Text style={styles.sectionLabel}>What did you like about the experience?</Text>
+        <Text style={styles.sectionLabel}>{t('rateReview.likedLabel')}</Text>
         <View style={styles.tagsRow}>
           {(TAGS || []).map((tag) => {
             const selected = selectedTags.includes(tag.key);
@@ -210,11 +222,50 @@ export default function RateReviewScreen({ navigation, route }) {
                   color={colors.gradientStart}
                   style={styles.tagIcon}
                 />
-                <Text style={styles.tagLabel}>{tag.label}</Text>
+                <Text style={styles.tagLabel}>{t(tag.label)}</Text>
               </Pressable>
             );
           })}
         </View>
+
+        {meetupSpot?.id ? (
+          <>
+            <Text style={styles.sectionLabel}>{t('rateReview.spot.question')}</Text>
+            <Text style={styles.spotName}>{t('rateReview.spot.place', { name: meetupSpot.name, area: meetupSpot.area })}</Text>
+            <View style={styles.tagsRow}>
+              {[
+                { value: true, label: 'rateReview.spot.yes', icon: 'shield-checkmark-outline' },
+                { value: false, label: 'rateReview.spot.no', icon: 'warning-outline' },
+              ].map((option) => (
+                <Pressable
+                  key={String(option.value)}
+                  onPress={() => setSpotSafe(spotSafe === option.value ? null : option.value)}
+                  style={[styles.tag, spotSafe === option.value && styles.tagSelected]}
+                >
+                  <Icon name={option.icon} size={16} color={colors.gradientStart} style={styles.tagIcon} />
+                  <Text style={styles.tagLabel}>{t(option.label)}</Text>
+                </Pressable>
+              ))}
+            </View>
+            {spotSafe === false ? (
+              <>
+                <Text style={styles.spotHint}>{t('rateReview.spot.whatWentWrong')}</Text>
+                <View style={styles.tagsRow}>
+                  {SPOT_ISSUES.map((issue) => (
+                    <Pressable
+                      key={issue}
+                      onPress={() => setSpotIssue(spotIssue === issue ? '' : issue)}
+                      style={[styles.tag, spotIssue === issue && styles.tagSelected]}
+                    >
+                      <Text style={styles.tagLabel}>{t(`safeSpots.issues.${issue}`)}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </>
+            ) : null}
+            <Text style={styles.spotHint}>{t('rateReview.spot.helps')}</Text>
+          </>
+        ) : null}
 
         <Pressable onPress={handleSubmit} disabled={loading}>
           <LinearGradient
@@ -226,7 +277,7 @@ export default function RateReviewScreen({ navigation, route }) {
             {loading ? (
               <ActivityIndicator color="#FFFFFF" />
             ) : (
-              <Text style={styles.submitLabel}>Submit Review</Text>
+              <Text style={styles.submitLabel}>{t('rateReview.submit')}</Text>
             )}
           </LinearGradient>
         </Pressable>
@@ -409,6 +460,20 @@ const createStyles = (colors) => ({
   },
   tagIcon: {
     marginRight: 6,
+  },
+  spotName: {
+    alignSelf: 'flex-start',
+    fontSize: 14,
+    color: colors.textMuted,
+    marginTop: -6,
+    marginBottom: 12,
+  },
+  spotHint: {
+    alignSelf: 'flex-start',
+    fontSize: 12,
+    color: colors.textMuted,
+    marginTop: 10,
+    marginBottom: 8,
   },
   tagLabel: {
     fontSize: 14,

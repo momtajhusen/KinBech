@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import Icon from '../components/Icon';
 import {
   ActivityIndicator,
@@ -23,6 +24,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import EmptyState from '../components/EmptyState';
 import { AlertModal, showErrorAlert, showWarningAlert } from '../components/AlertModal';
 import { openItemDetail, ROUTES } from '../navigation/helpers';
+import { openDirections, shareSpot } from '../utils/meetupSpots';
 import { api } from '../services/api';
 import { playNewMessageSound, setActiveChatId } from '../services/sounds';
 import { dismissChatAlerts } from '../services/pushAlerts';
@@ -31,10 +33,11 @@ import { formatPrice, resolveMediaUrl } from '../utils/listing';
 import { uploadMediaUri } from '../utils/mediaUpload';
 import VoiceCapture, { VoiceBubble } from '../components/VoiceMessage';
 import ChatBlockSheet from '../components/ChatBlockSheet';
+import DealRoomPanel from '../components/DealRoomPanel';
 import { useKeyboardOverlap } from '../components/FormScroll';
 import {
-  CHAT_SAFETY_BANNER,
   EXTERNAL_LINK_WARNING,
+  getChatSafetyBanner,
   isTrustedChatUrl,
   messageHasExternalUrl,
   splitTextWithUrls,
@@ -53,26 +56,26 @@ function sameBlock(prev, next) {
 
 const QUICK_REPLIES = {
   buyer: [
-    'Is this still available?',
-    'What is your final price?',
-    'Can you share more photos?',
-    'Where can we meet?',
-    'When are you free to meet?',
+    'chatScreen.quick.buyerAvailable',
+    'chatScreen.quick.buyerFinalPrice',
+    'chatScreen.quick.buyerMorePhotos',
+    'chatScreen.quick.buyerWhereMeet',
+    'chatScreen.quick.buyerWhenFree',
   ],
   seller: [
-    "Yes, it's still available.",
-    'The price is slightly negotiable.',
-    'When can you come to see it?',
-    "Let's meet at a public place.",
-    "Sorry, it's already sold.",
+    'chatScreen.quick.sellerAvailable',
+    'chatScreen.quick.sellerNegotiable',
+    'chatScreen.quick.sellerWhenCome',
+    'chatScreen.quick.sellerPublicPlace',
+    'chatScreen.quick.sellerSold',
   ],
   scheduled: [
-    "I'm on my way.",
-    "I've reached the meeting place.",
-    'Running 10 minutes late.',
-    'Can we change the time?',
+    'chatScreen.quick.onMyWay',
+    'chatScreen.quick.reached',
+    'chatScreen.quick.runningLate',
+    'chatScreen.quick.changeTime',
   ],
-  completed: ['Thank you!', 'Great dealing with you.'],
+  completed: ['chatScreen.quick.thankYou', 'chatScreen.quick.greatDealing'],
 };
 
 function quickRepliesFor(role, deal) {
@@ -82,52 +85,52 @@ function quickRepliesFor(role, deal) {
 }
 
 const DEAL_SOURCES = {
-  chat_signal: 'Detected automatically: the buyer said they got it.',
-  auto_signals: 'Detected automatically after the seller said it was sold.',
-  buyer_confirmed: 'The buyer confirmed it.',
-  seller_confirmed: 'The seller confirmed it.',
-  seller_sold: 'The seller marked the item sold.',
+  chat_signal: 'chatScreen.deal.source.chatSignal',
+  auto_signals: 'chatScreen.deal.source.autoSignals',
+  buyer_confirmed: 'chatScreen.deal.source.buyerConfirmed',
+  seller_confirmed: 'chatScreen.deal.source.sellerConfirmed',
+  seller_sold: 'chatScreen.deal.source.sellerSold',
 };
 
 /** Banner copy and buttons for the chat deal state; buttons are only a fallback to auto-detection. */
-function dealBannerContent(deal) {
+function dealBannerContent(deal, t) {
   if (!deal) return null;
   const isBuyer = deal.role === 'buyer';
   if (deal.state === 'scheduled') {
     return isBuyer
       ? {
           icon: 'calendar-outline',
-          title: 'Meetup confirmed',
-          text: 'Did you get the item? We also pick this up from the chat.',
+          title: t('chatScreen.deal.meetupConfirmed'),
+          text: t('chatScreen.deal.buyerScheduledText'),
           actions: [
-            { key: 'completed', label: 'Yes, got it', primary: true },
-            { key: 'no_show', label: "Didn't happen" },
+            { key: 'completed', label: t('chatScreen.deal.yesGotIt'), primary: true },
+            { key: 'no_show', label: t('chatScreen.deal.didntHappen') },
           ],
         }
       : {
           icon: 'calendar-outline',
-          title: 'Meetup confirmed',
-          text: 'The deal completes automatically when the buyer confirms or you mark the item sold.',
+          title: t('chatScreen.deal.meetupConfirmed'),
+          text: t('chatScreen.deal.sellerScheduledText'),
           actions: [
-            { key: 'completed', label: 'Deal done', primary: true },
-            { key: 'no_show', label: 'Buyer no-show' },
+            { key: 'completed', label: t('chatScreen.deal.dealDone'), primary: true },
+            { key: 'no_show', label: t('chatScreen.deal.buyerNoShow') },
           ],
         };
   }
   if (deal.state === 'completed') {
     return {
       icon: 'checkmark-done-outline',
-      title: 'Deal completed',
-      text: DEAL_SOURCES[deal.source] || 'This deal is complete.',
-      actions: isBuyer && !deal.reviewed ? [{ key: 'review', label: 'Rate seller', primary: true }] : [],
+      title: t('chatScreen.deal.completed'),
+      text: DEAL_SOURCES[deal.source] ? t(DEAL_SOURCES[deal.source]) : t('chatScreen.deal.completeText'),
+      actions: isBuyer && !deal.reviewed ? [{ key: 'review', label: t('chatScreen.deal.rateSeller'), primary: true }] : [],
     };
   }
   if (deal.state === 'no_show') {
     const againstMe = deal.noShowBy === deal.role;
     return {
       icon: 'alert-circle-outline',
-      title: 'Meetup marked as no-show',
-      text: againstMe ? 'The other person said you did not come to the meetup.' : 'You marked this meetup as a no-show.',
+      title: t('chatScreen.deal.noShowTitle'),
+      text: againstMe ? t('chatScreen.deal.noShowAgainstMe') : t('chatScreen.deal.noShowByMe'),
       actions: [],
     };
   }
@@ -147,13 +150,13 @@ function dayKey(dateValue) {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 }
 
-function formatDayLabel(dateValue) {
+function formatDayLabel(dateValue, t) {
   const date = new Date(dateValue);
   if (Number.isNaN(date.getTime())) return '';
   const start = (value) => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
   const diffDays = Math.round((start(new Date()) - start(date)) / 86400000);
-  if (diffDays === 0) return 'Today';
-  if (diffDays === 1) return 'Yesterday';
+  if (diffDays === 0) return t('chatScreen.today');
+  if (diffDays === 1) return t('chatScreen.yesterday');
   if (diffDays > 1 && diffDays < 7) {
     return date.toLocaleDateString([], { weekday: 'long' });
   }
@@ -165,7 +168,7 @@ function formatDayLabel(dateValue) {
   });
 }
 
-function buildChatRows(messages) {
+function buildChatRows(messages, t) {
   const rows = [];
   let lastDay = '';
   messages.forEach((message) => {
@@ -174,7 +177,7 @@ function buildChatRows(messages) {
       rows.push({
         type: 'date',
         id: `day-${key}`,
-        label: formatDayLabel(message.createdAt),
+        label: formatDayLabel(message.createdAt, t),
       });
       lastDay = key;
     }
@@ -194,25 +197,25 @@ function formatDuration(seconds) {
   return `${minutes}:${String(secs).padStart(2, '0')}`;
 }
 
-function callLogCopy(message) {
+function callLogCopy(message, t) {
   const status = message.callStatus;
   const isMe = message.sender === 'me';
   const missed = status === 'missed' || (status === 'cancelled' && !isMe);
   const declined = status === 'rejected';
   if (missed) {
-    return { title: 'Missed voice call', detail: 'No answer', tone: 'missed' };
+    return { title: t('chatScreen.callLog.missed'), detail: t('chatScreen.callLog.noAnswer'), tone: 'missed' };
   }
   if (declined) {
     return {
-      title: 'Voice call',
-      detail: isMe ? 'Declined' : 'You declined',
+      title: t('chatScreen.callLog.voiceCall'),
+      detail: isMe ? t('chatScreen.callLog.declined') : t('chatScreen.callLog.youDeclined'),
       tone: 'declined',
     };
   }
   if (status === 'cancelled') {
-    return { title: 'Voice call', detail: 'Cancelled', tone: 'cancelled' };
+    return { title: t('chatScreen.callLog.voiceCall'), detail: t('chatScreen.callLog.cancelled'), tone: 'cancelled' };
   }
-  return { title: 'Voice call', detail: message.durationLabel || '0:00', tone: 'answered' };
+  return { title: t('chatScreen.callLog.voiceCall'), detail: message.durationLabel || '0:00', tone: 'answered' };
 }
 
 const VIEW_WINDOW_MS = 5000;
@@ -231,6 +234,8 @@ function mapMessage(message) {
     safetyFlag: message.safetyFlag || '',
     kind: message.kind || 'text',
     callStatus: message.call?.status || '',
+    offer: message.offer || null,
+    spot: message.spot?.id ? message.spot : null,
     durationLabel: formatDuration(message.call?.durationSec || message.audio?.durationSec),
     audioUrl: message.audio?.url ? resolveMediaUrl(message.audio.url) : '',
     reply: message.reply
@@ -242,6 +247,18 @@ function mapMessage(message) {
         }
       : null,
   };
+}
+
+const OFFER_COPY = {
+  offer: ['dealRoom.msg.youOffered', 'dealRoom.msg.theyOffered'],
+  counter: ['dealRoom.msg.youCountered', 'dealRoom.msg.theyCountered'],
+  accept: ['dealRoom.msg.youAccepted', 'dealRoom.msg.theyAccepted'],
+  reject: ['dealRoom.msg.youDeclined', 'dealRoom.msg.theyDeclined'],
+};
+
+function offerChipText(message, t) {
+  const keys = OFFER_COPY[message.offer?.action] || OFFER_COPY.offer;
+  return t(keys[message.sender === 'me' ? 0 : 1], { price: formatPrice(message.offer?.amount) });
 }
 
 function seenWindowOpen(message, now) {
@@ -343,7 +360,8 @@ function Avatar({ size = 40, styles, imageUrl, name }) {
 }
 
 function CallLogBubble({ message, styles, onPress }) {
-  const copy = callLogCopy(message);
+  const { t } = useTranslation();
+  const copy = callLogCopy(message, t);
   const missed = copy.tone === 'missed';
   const iconColor = missed ? '#EF4444' : copy.tone === 'answered' ? '#22C55E' : '#F59E0B';
   return (
@@ -364,10 +382,10 @@ function CallLogBubble({ message, styles, onPress }) {
   );
 }
 
-function presenceLabel(presence) {
+function presenceLabel(presence, t) {
   if (!presence) return '';
-  if (presence.typing) return 'typing...';
-  if (presence.online) return 'online';
+  if (presence.typing) return t('chatScreen.typing');
+  if (presence.online) return t('chatScreen.online');
   if (!presence.lastSeenAt) return '';
   const date = new Date(presence.lastSeenAt);
   if (Number.isNaN(date.getTime())) return '';
@@ -375,11 +393,12 @@ function presenceLabel(presence) {
   const start = (value) => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
   const diffDays = Math.round((start(new Date()) - start(date)) / 86400000);
   if (diffDays === 0) return time;
-  if (diffDays === 1) return `yesterday ${time}`;
+  if (diffDays === 1) return t('chatScreen.lastSeenYesterday', { time });
   return date.toLocaleDateString([], { day: 'numeric', month: 'short' });
 }
 
 function MessageBody({ text, isMe, styles, onLinkPress, time, read, edited }) {
+  const { t } = useTranslation();
   const parts = splitTextWithUrls(text);
   return (
     <View>
@@ -402,7 +421,7 @@ function MessageBody({ text, isMe, styles, onLinkPress, time, read, edited }) {
       </Text>
       </View>
       <View style={styles.timeRow}>
-        {edited ? <Text style={styles.editedLabel}>edited</Text> : null}
+        {edited ? <Text style={styles.editedLabel}>{t('chatScreen.edited')}</Text> : null}
         <Text style={styles.timeLabel}>{time}</Text>
         {isMe ? (
           <Icon
@@ -417,11 +436,12 @@ function MessageBody({ text, isMe, styles, onLinkPress, time, read, edited }) {
 }
 
 export default function ChatScreen({ navigation, route }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const keyboardOverlap = useKeyboardOverlap();
-  const contactName = route?.params?.name || 'Seller';
+  const contactName = route?.params?.name || t('chatScreen.defaultName');
   const chatId = route?.params?.chatId;
   const historyKey = (Array.isArray(route?.params?.chatIds) && route.params.chatIds.length
     ? route.params.chatIds
@@ -452,6 +472,9 @@ export default function ChatScreen({ navigation, route }) {
   const [chatListing, setChatListing] = useState(null);
   const [deal, setDeal] = useState(null);
   const [dealBusy, setDealBusy] = useState(false);
+  const [offer, setOffer] = useState(null);
+  const [meetup, setMeetup] = useState(null);
+  const [spotBusy, setSpotBusy] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [myRole, setMyRole] = useState('');
   const [block, setBlock] = useState(NO_BLOCK);
@@ -468,7 +491,7 @@ export default function ChatScreen({ navigation, route }) {
   const pollsInFlightRef = useRef(0);
   const loadingOlderRef = useRef(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const chatRows = useMemo(() => buildChatRows(messages), [messages]);
+  const chatRows = useMemo(() => buildChatRows(messages, t), [messages, t]);
   const listRef = useRef(null);
   const lastMessageIdRef = useRef('');
   const stickToBottomRef = useRef(true);
@@ -551,6 +574,10 @@ export default function ChatScreen({ navigation, route }) {
     if (data.blockedBy) setBlockedBy((prev) => sameBlock(prev, data.blockedBy));
     const nextDeal = data.deal || null;
     setDeal((prev) => (JSON.stringify(prev) === JSON.stringify(nextDeal) ? prev : nextDeal));
+    const nextOffer = data.offer || null;
+    setOffer((prev) => (JSON.stringify(prev) === JSON.stringify(nextOffer) ? prev : nextOffer));
+    const nextMeetup = data.meetup || null;
+    setMeetup((prev) => (JSON.stringify(prev) === JSON.stringify(nextMeetup) ? prev : nextMeetup));
   }, [historyKey, publishMessages]);
 
   const loadOlderMessages = useCallback(async () => {
@@ -659,8 +686,8 @@ export default function ChatScreen({ navigation, route }) {
       setBlockSheet(null);
       setAlertConfig(
         showErrorAlert({
-          title: flags ? 'Could not block' : 'Could not unblock',
-          message: typeof error === 'string' ? error : 'Please try again.',
+          title: flags ? t('chatScreen.alerts.couldNotBlock') : t('chatScreen.alerts.couldNotUnblock'),
+          message: typeof error === 'string' ? error : t('chatScreen.alerts.tryAgain'),
           onConfirm: () => setAlertConfig(null),
         })
       );
@@ -675,24 +702,24 @@ export default function ChatScreen({ navigation, route }) {
     if (block.calls) {
       setAlertConfig({
         type: 'warning',
-        title: 'Calls blocked',
-        message: `You blocked calls from ${shownName}. Unblock calls to ring them.`,
+        title: t('chatScreen.alerts.callsBlocked'),
+        message: t('chatScreen.alerts.callsBlockedMessage', { name: shownName }),
         primaryButton: {
-          text: 'Manage block',
+          text: t('chatScreen.alerts.manageBlock'),
           onPress: () => {
             setAlertConfig(null);
             setBlockSheet('block');
           },
         },
-        secondaryButton: { text: 'Cancel', onPress: () => setAlertConfig(null) },
+        secondaryButton: { text: t('chatScreen.alerts.cancel'), onPress: () => setAlertConfig(null) },
       });
       return;
     }
     if (blockedBy.calls) {
       setAlertConfig(
         showErrorAlert({
-          title: 'You are blocked',
-          message: `${shownName} has blocked calls from you. Your call cannot ring.`,
+          title: t('chatScreen.alerts.youAreBlocked'),
+          message: t('chatScreen.alerts.blockedCallsMessage', { name: shownName }),
           onConfirm: () => setAlertConfig(null),
         })
       );
@@ -701,8 +728,8 @@ export default function ChatScreen({ navigation, route }) {
     if (!chatId) {
       setAlertConfig(
         showErrorAlert({
-          title: 'Call unavailable',
-          message: 'Open a chat before starting a voice call.',
+          title: t('chatScreen.alerts.callUnavailable'),
+          message: t('chatScreen.alerts.callUnavailableMessage'),
           onConfirm: () => setAlertConfig(null),
         })
       );
@@ -786,15 +813,15 @@ export default function ChatScreen({ navigation, route }) {
     const serverMsg =
       (typeof data?.message === 'string' && data.message) ||
       (typeof error === 'string' && error) ||
-      'Could not send message. Please try again.';
+      t('chatScreen.alerts.sendFailed');
     setAlertConfig(
       showErrorAlert({
-        title: data?.code === 'MESSAGES_BLOCKED' ? 'You are blocked' : 'Message not sent',
+        title: data?.code === 'MESSAGES_BLOCKED' ? t('chatScreen.alerts.youAreBlocked') : t('chatScreen.alerts.messageNotSent'),
         message: serverMsg,
         onConfirm: () => setAlertConfig(null),
       })
     );
-  }, [chatId, rememberMessage]);
+  }, [chatId, rememberMessage, t]);
 
   const saveEdit = async (value) => {
     if (!editing || !chatId) return;
@@ -810,11 +837,11 @@ export default function ChatScreen({ navigation, route }) {
     setDraft(value);
     setAlertConfig(
       showErrorAlert({
-        title: 'Could not edit',
+        title: t('chatScreen.alerts.couldNotEdit'),
         message:
           (typeof data?.message === 'string' && data.message) ||
           (typeof error === 'string' && error) ||
-          'This message can no longer be edited.',
+          t('chatScreen.alerts.cannotEditAnymore'),
         onConfirm: () => setAlertConfig(null),
       })
     );
@@ -832,9 +859,8 @@ export default function ChatScreen({ navigation, route }) {
       setLinkAlert({
         mode: 'send',
         pendingSend: value,
-        title: 'Sending an external link',
-        message:
-          'You are about to send a link outside KinBech. Reminder: KinBech support never asks for passwords, OTP codes, or bank details in chat. Continue only if this link is safe.',
+        title: t('chatScreen.alerts.sendingLinkTitle'),
+        message: t('chatScreen.alerts.sendingLinkMessage'),
       });
       return;
     }
@@ -869,8 +895,8 @@ export default function ChatScreen({ navigation, route }) {
     if (error || (data?.message && typeof data.message === 'string' && !data.id)) {
       setAlertConfig(
         showErrorAlert({
-          title: 'Could not delete',
-          message: (typeof data?.message === 'string' && data.message) || error || 'Try again.',
+          title: t('chatScreen.alerts.couldNotDelete'),
+          message: (typeof data?.message === 'string' && data.message) || error || t('chatScreen.alerts.tryAgainShort'),
           onConfirm: () => setAlertConfig(null),
         })
       );
@@ -894,7 +920,7 @@ export default function ChatScreen({ navigation, route }) {
     setSendingVoice(false);
     setAlertConfig(
       showErrorAlert({
-        title: 'Voice message',
+        title: t('chatScreen.voiceMessage'),
         message,
         onConfirm: () => setAlertConfig(null),
       })
@@ -924,12 +950,12 @@ export default function ChatScreen({ navigation, route }) {
       const result = await captureRef.current.finish();
       setRecording(false);
       if (!result?.uri) {
-        showVoiceError('Recording is too short. Record a little longer, then tap send.');
+        showVoiceError(t('chatScreen.alerts.recordingTooShort'));
         return;
       }
       const uploaded = await uploadMediaUri(result.uri, 'voice');
       if (uploaded.error || !uploaded.url) {
-        showVoiceError(uploaded.error || 'Could not upload the voice message.');
+        showVoiceError(uploaded.error || t('chatScreen.alerts.voiceUploadFailed'));
         return;
       }
       const { data, error } = await api.sendVoiceMessage(chatId, {
@@ -946,10 +972,10 @@ export default function ChatScreen({ navigation, route }) {
       const serverMsg =
         (typeof data?.message === 'string' && data.message) ||
         (typeof error === 'string' && error) ||
-        'Could not send the voice message.';
+        t('chatScreen.alerts.voiceSendFailed');
       showVoiceError(serverMsg);
     } catch (error) {
-      showVoiceError(error?.message || 'Could not send the voice message.');
+      showVoiceError(error?.message || t('chatScreen.alerts.voiceSendFailed'));
     } finally {
       setSendingVoice(false);
       setRecordMs(0);
@@ -961,8 +987,8 @@ export default function ChatScreen({ navigation, route }) {
     if (outcome === 'no_show' && !confirmed) {
       setAlertConfig({
         ...showWarningAlert({
-          title: 'Mark as no-show?',
-          message: 'Only do this if the meetup did not happen. It affects how the other person is rated.',
+          title: t('chatScreen.alerts.noShowConfirmTitle'),
+          message: t('chatScreen.alerts.noShowConfirmMessage'),
           onConfirm: () => {
             setAlertConfig(null);
             handleDealOutcome('no_show', true);
@@ -978,8 +1004,8 @@ export default function ChatScreen({ navigation, route }) {
     if (error) {
       setAlertConfig(
         showErrorAlert({
-          title: 'Could not update the deal',
-          message: (typeof data?.message === 'string' && data.message) || 'Please try again in a moment.',
+          title: t('chatScreen.alerts.dealUpdateFailed'),
+          message: (typeof data?.message === 'string' && data.message) || t('chatScreen.alerts.tryAgainMoment'),
           onConfirm: () => setAlertConfig(null),
         })
       );
@@ -999,10 +1025,51 @@ export default function ChatScreen({ navigation, route }) {
         shopId: deal?.shopId,
       },
       seller: { id: deal?.sellerId },
+      chatId: deal?.chatId || chatId,
+      meetupSpot: deal?.meetupSpot && !deal.meetupSpot.feedback ? deal.meetupSpot : null,
     });
   };
 
-  const dealBanner = dealBannerContent(deal);
+  const openSafeSpots = (params = {}) =>
+    navigation.navigate(ROUTES.SAFE_MEETUP_SPOTS, { chatId, ...params });
+
+  const meetHere = async (spot) => {
+    setSpotBusy(`meet:${spot.id}`);
+    const { error, data } = await api.confirmMeetup(chatId, { spotId: spot.id });
+    setSpotBusy('');
+    if (error) {
+      setAlertConfig(
+        showErrorAlert({
+          title: t('chatScreen.spot.confirmFailed'),
+          message: (typeof data?.message === 'string' && data.message) || t('chatScreen.alerts.tryAgainMoment'),
+          onConfirm: () => setAlertConfig(null),
+        })
+      );
+      return;
+    }
+    loadMessages();
+  };
+
+  const rateSpot = async (safe) => {
+    const spot = deal?.meetupSpot;
+    if (!spot) return;
+    setSpotBusy('rate');
+    const { error } = await api.rateMeetupSpot(spot.id, { chatId: deal.chatId || chatId, safe });
+    setSpotBusy('');
+    if (error) {
+      setAlertConfig(
+        showErrorAlert({
+          title: t('chatScreen.spot.rateFailed'),
+          message: t('chatScreen.alerts.tryAgainMoment'),
+          onConfirm: () => setAlertConfig(null),
+        })
+      );
+      return;
+    }
+    loadMessages();
+  };
+
+  const dealBanner = dealBannerContent(deal, t);
   const messagesBlocked = block.messages || blockedBy.messages;
   const shownListing = chatListing || listing;
   const peerShop = peer?.shop;
@@ -1012,6 +1079,21 @@ export default function ChatScreen({ navigation, route }) {
   const pinnedPrice = shownListing?.price != null ? formatPrice(shownListing.price) : '';
   const pinnedImage = shownListing?.photos?.[0] ? resolveMediaUrl(shownListing.photos[0]) : '';
   const pinnedId = shownListing?.id || shownListing?._id || listingId;
+  const openPinnedItem = () =>
+    pinnedId &&
+    openItemDetail(navigation, {
+      listingId: pinnedId,
+      item: shownListing,
+      sharedId: pinnedId,
+    });
+  const showOfferError = (message) =>
+    setAlertConfig(
+      showErrorAlert({
+        title: t('dealRoom.failedTitle'),
+        message,
+        onConfirm: () => setAlertConfig(null),
+      })
+    );
 
   return (
     <KeyboardAvoidingView
@@ -1044,12 +1126,22 @@ export default function ChatScreen({ navigation, route }) {
                 ]}
                 numberOfLines={1}
               >
-                {presenceLabel(presence)}
+                {presenceLabel(presence, t)}
               </Text>
             </View>
           </Pressable>
 
           <View style={styles.headerActions}>
+            {!messagesBlocked ? (
+              <Pressable
+                hitSlop={10}
+                style={styles.iconBtn}
+                onPress={() => openSafeSpots()}
+                accessibilityLabel={t('chatScreen.spot.pickA11y')}
+              >
+                <Icon name="shield-checkmark-outline" size={22} color={colors.onGradient} />
+              </Pressable>
+            ) : null}
             <Pressable
               hitSlop={10}
               style={styles.iconBtn}
@@ -1091,12 +1183,12 @@ export default function ChatScreen({ navigation, route }) {
                 )}
               </View>
               <View style={styles.pinnedInfo}>
-                <Text style={styles.pinnedLabel}>Pinned item</Text>
+                <Text style={styles.pinnedLabel}>{t('chatScreen.pinnedItem')}</Text>
                 <Text
                   style={styles.pinnedTitle}
                   numberOfLines={1}
                 >
-                  {pinnedTitle || 'Item'}
+                  {pinnedTitle || t('chatScreen.item')}
                 </Text>
                 {pinnedPrice ? (
                   <Text
@@ -1112,10 +1204,20 @@ export default function ChatScreen({ navigation, route }) {
         ) : null}
       </View>
 
+      {!messagesBlocked ? (
+        <DealRoomPanel
+          offer={offer}
+          listing={shownListing}
+          onChanged={loadMessages}
+          onOpenItem={openPinnedItem}
+          onError={showOfferError}
+        />
+      ) : null}
+
       {dealBanner ? (
         <View style={styles.dealBanner}>
           <View style={styles.dealBannerRow}>
-            <Icon name={dealBanner.icon} size={16} color={colors.primary} />
+            <Icon name={dealBanner.icon} size={16} color={colors.icon} />
             <View style={styles.dealBannerCopy}>
               <Text style={styles.dealBannerTitle}>{dealBanner.title}</Text>
               <Text style={styles.safetyBannerText}>{dealBanner.text}</Text>
@@ -1141,11 +1243,47 @@ export default function ChatScreen({ navigation, route }) {
               ))}
             </View>
           ) : null}
+          {deal?.meetupSpot ? (
+            <View style={styles.spotDealRow}>
+              <Icon
+                name={deal.meetupSpot.flagged ? 'warning' : 'location'}
+                size={14}
+                color={deal.meetupSpot.flagged ? colors.error : '#25D366'}
+              />
+              <Text style={styles.spotDealText} numberOfLines={2}>
+                {deal.meetupSpot.flagged
+                  ? t('chatScreen.spot.flaggedPlace', { name: deal.meetupSpot.name })
+                  : t('chatScreen.spot.meetingAt', { name: deal.meetupSpot.name, area: deal.meetupSpot.area })}
+              </Text>
+            </View>
+          ) : null}
+          {deal?.meetupSpot && !deal.meetupSpot.feedback && deal.state !== 'scheduled' ? (
+            <View style={styles.spotDealRow}>
+              <Text style={styles.spotDealText}>{t('chatScreen.spot.wasItSafe')}</Text>
+              <Pressable
+                disabled={Boolean(spotBusy)}
+                style={[styles.dealBtn, styles.dealBtnPrimary, spotBusy && { opacity: 0.6 }]}
+                onPress={() => rateSpot(true)}
+              >
+                <Text style={[styles.dealBtnText, styles.dealBtnTextPrimary]}>{t('chatScreen.spot.safeYes')}</Text>
+              </Pressable>
+              <Pressable
+                disabled={Boolean(spotBusy)}
+                style={[styles.dealBtn, spotBusy && { opacity: 0.6 }]}
+                onPress={() => rateSpot(false)}
+              >
+                <Text style={styles.dealBtnText}>{t('chatScreen.spot.safeNo')}</Text>
+              </Pressable>
+            </View>
+          ) : null}
+          {deal?.meetupSpot?.feedback ? (
+            <Text style={styles.safetyBannerText}>{t('chatScreen.spot.thanksFeedback')}</Text>
+          ) : null}
         </View>
       ) : (
         <View style={styles.safetyBanner}>
-          <Icon name="shield-checkmark-outline" size={16} color={colors.primary} />
-          <Text style={styles.safetyBannerText}>{CHAT_SAFETY_BANNER}</Text>
+          <Icon name="shield-checkmark-outline" size={16} color={colors.icon} />
+          <Text style={styles.safetyBannerText}>{getChatSafetyBanner()}</Text>
         </View>
       )}
 
@@ -1180,10 +1318,10 @@ export default function ChatScreen({ navigation, route }) {
               <EmptyState
                 compact
                 icon="chatbubble-ellipses-outline"
-                title="Start the conversation"
+                title={t('chatScreen.empty.title')}
                 body={myRole === 'seller'
-                  ? 'Reply to the buyer. Keep chat in the app for safety.'
-                  : 'Send a message to connect with the seller. Keep chat in the app for safety.'}
+                  ? t('chatScreen.empty.sellerBody')
+                  : t('chatScreen.empty.buyerBody')}
               />
             </View>
           ) : (
@@ -1196,7 +1334,7 @@ export default function ChatScreen({ navigation, route }) {
           presence?.typing ? (
             <View style={[styles.messageRow, styles.messageRowThem]}>
               <View style={[styles.bubble, styles.bubbleThem, styles.typingBubble]}>
-                <Text style={styles.typingText}>typing...</Text>
+                <Text style={styles.typingText}>{t('chatScreen.typing')}</Text>
               </View>
             </View>
           ) : null
@@ -1211,6 +1349,83 @@ export default function ChatScreen({ navigation, route }) {
             }
 
             const message = row.message;
+            if (message.kind === 'offer' && !message.deleted) {
+              const agreed = message.offer?.action === 'accept';
+              return (
+                <Pressable
+                  style={[styles.dateChip, styles.offerChip, agreed && styles.offerChipAgreed]}
+                  onPress={agreed ? openPinnedItem : undefined}
+                  disabled={!agreed}
+                >
+                  <Icon
+                    name={agreed ? 'checkmark-circle' : message.offer?.action === 'reject' ? 'close-circle-outline' : 'pricetag-outline'}
+                    size={14}
+                    color={agreed ? '#25D366' : colors.icon}
+                  />
+                  <Text style={[styles.dateChipText, styles.offerChipText]}>{offerChipText(message, t)}</Text>
+                  {agreed ? <Icon name="chevron-forward" size={14} color="#25D366" /> : null}
+                  <Text style={styles.offerChipTime}>{message.time}</Text>
+                </Pressable>
+              );
+            }
+            if (message.kind === 'spot' && message.spot && !message.deleted) {
+              const spot = message.spot;
+              const mineSpot = message.sender === 'me';
+              const settledHere = meetup?.confirmed && meetup?.spot?.id === spot.id;
+              return (
+                <View style={[styles.messageRow, mineSpot ? styles.messageRowMe : styles.messageRowThem]}>
+                  <View style={[styles.bubble, mineSpot ? styles.bubbleMe : styles.bubbleThem, styles.spotCard]}>
+                    <Pressable style={styles.spotHead} onPress={() => openSafeSpots({ focusSpotId: spot.id })}>
+                      <View style={styles.spotIcon}>
+                        <Icon name="shield-checkmark" size={18} color="#25D366" />
+                      </View>
+                      <View style={styles.spotHeadText}>
+                        <Text style={styles.spotLabel}>{t('chatScreen.spot.label')}</Text>
+                        <Text style={styles.spotName} numberOfLines={2}>{spot.name}</Text>
+                        <Text style={styles.spotArea} numberOfLines={2}>
+                          {[spot.area, spot.address].filter(Boolean).join(' · ')}
+                        </Text>
+                      </View>
+                    </Pressable>
+                    <View style={styles.spotActions}>
+                      <Pressable style={styles.spotBtn} onPress={() => openDirections(spot)}>
+                        <Icon name="navigate" size={14} color="#53BDEB" />
+                        <Text style={styles.spotBtnText}>{t('chatScreen.spot.directions')}</Text>
+                      </Pressable>
+                      <Pressable style={styles.spotBtn} onPress={() => shareSpot(spot)}>
+                        <Icon name="share-social" size={14} color="#53BDEB" />
+                        <Text style={styles.spotBtnText}>{t('chatScreen.spot.share')}</Text>
+                      </Pressable>
+                      <Pressable style={styles.spotBtn} onPress={() => openSafeSpots({ focusSpotId: spot.id })}>
+                        <Icon name="map" size={14} color="#53BDEB" />
+                        <Text style={styles.spotBtnText}>{t('chatScreen.spot.map')}</Text>
+                      </Pressable>
+                    </View>
+                    {settledHere ? (
+                      <View style={styles.spotAgreed}>
+                        <Icon name="checkmark-circle" size={14} color="#25D366" />
+                        <Text style={styles.spotAgreedText}>{t('chatScreen.spot.agreed')}</Text>
+                      </View>
+                    ) : !mineSpot && !messagesBlocked ? (
+                      <Pressable
+                        disabled={Boolean(spotBusy)}
+                        style={[styles.dealBtn, styles.dealBtnPrimary, styles.spotConfirm, spotBusy && { opacity: 0.6 }]}
+                        onPress={() => meetHere(spot)}
+                      >
+                        {spotBusy === `meet:${spot.id}` ? (
+                          <ActivityIndicator size="small" color={colors.onPrimary} />
+                        ) : (
+                          <Text style={[styles.dealBtnText, styles.dealBtnTextPrimary]}>{t('chatScreen.spot.meetHere')}</Text>
+                        )}
+                      </Pressable>
+                    ) : null}
+                    <View style={styles.timeRow}>
+                      <Text style={styles.timeLabel}>{message.time}</Text>
+                    </View>
+                  </View>
+                </View>
+              );
+            }
             const isMe = message.sender === 'me';
             const isCall = message.kind === 'call';
             const isVoice = message.kind === 'voice';
@@ -1220,7 +1435,7 @@ export default function ChatScreen({ navigation, route }) {
               <View style={styles.quote}>
                 <View style={styles.quoteBar} />
                 <View style={styles.quoteBody}>
-                  <Text style={styles.quoteName}>{message.reply.mine ? 'You' : shownName}</Text>
+                  <Text style={styles.quoteName}>{message.reply.mine ? t('chatScreen.you') : shownName}</Text>
                   <Text style={styles.quoteText} numberOfLines={2}>{message.reply.text}</Text>
                 </View>
               </View>
@@ -1242,7 +1457,7 @@ export default function ChatScreen({ navigation, route }) {
                       <View style={styles.deletedRow}>
                         <Icon name="ban" size={14} color="rgba(233,237,239,0.65)" />
                         <Text style={styles.deletedText}>
-                          {isMe ? 'You deleted this message' : 'This message was deleted'}
+                          {isMe ? t('chatScreen.youDeleted') : t('chatScreen.messageDeleted')}
                         </Text>
                       </View>
                       <View style={styles.timeRow}>
@@ -1310,8 +1525,7 @@ export default function ChatScreen({ navigation, route }) {
                         color={colors.warning || '#D97706'}
                       />
                       <Text style={styles.linkWarningText}>
-                        External link — tap carefully. Official support never asks for personal
-                        details here.
+                        {t('chatSafety.externalLinkInline')}
                       </Text>
                     </View>
                   ) : null}
@@ -1328,8 +1542,7 @@ export default function ChatScreen({ navigation, route }) {
                         color={colors.warning || '#D97706'}
                       />
                       <Text style={styles.linkWarningText}>
-                        Stay safe: never pay in advance or share an OTP. Meet in person, check the
-                        item, then pay. Keep the chat on KinBech.
+                        {t('chatSafety.scamWarning')}
                       </Text>
                     </View>
                   ) : null}
@@ -1346,10 +1559,14 @@ export default function ChatScreen({ navigation, route }) {
           <View style={styles.composeBannerBar} />
           <View style={styles.composeBannerText}>
             <Text style={styles.composeBannerTitle}>
-              {editing ? 'Edit message' : `Replying to ${replyingTo.sender === 'me' ? 'yourself' : shownName}`}
+              {editing
+                ? t('chatScreen.editMessage')
+                : replyingTo.sender === 'me'
+                  ? t('chatScreen.replyingToYourself')
+                  : t('chatScreen.replyingTo', { name: shownName })}
             </Text>
             <Text style={styles.composeBannerBody} numberOfLines={1}>
-              {editing ? editing.text : replyingTo.text || (replyingTo.kind === 'voice' ? 'Voice message' : 'Message')}
+              {editing ? editing.text : replyingTo.text || (replyingTo.kind === 'voice' ? t('chatScreen.voiceMessage') : t('chatScreen.message'))}
             </Text>
           </View>
           <Pressable
@@ -1372,12 +1589,12 @@ export default function ChatScreen({ navigation, route }) {
           <Icon name="ban" size={18} color="#F87171" />
           <Text style={styles.blockedText}>
             {block.messages
-              ? `You blocked messages from ${shownName}.`
-              : `${shownName} has blocked messages from you. You can't send messages in this chat.`}
+              ? t('chatScreen.youBlockedMessages', { name: shownName })
+              : t('chatScreen.blockedMessagesFromYou', { name: shownName })}
           </Text>
           {block.messages ? (
             <Pressable hitSlop={8} onPress={() => setBlockSheet('block')}>
-              <Text style={styles.blockedAction}>Manage</Text>
+              <Text style={styles.blockedAction}>{t('chatScreen.manage')}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -1390,13 +1607,13 @@ export default function ChatScreen({ navigation, route }) {
           style={styles.quickBar}
           contentContainerStyle={styles.quickBarContent}
         >
-          {quickRepliesFor(myRole, deal).map((text) => (
+          {quickRepliesFor(myRole, deal).map((key) => (
             <Pressable
-              key={text}
+              key={key}
               style={({ pressed }) => [styles.quickChip, pressed && { opacity: 0.6 }]}
-              onPress={() => send(text)}
+              onPress={() => send(t(key))}
             >
-              <Text style={styles.quickChipText}>{text}</Text>
+              <Text style={styles.quickChipText}>{t(key)}</Text>
             </Pressable>
           ))}
         </ScrollView>
@@ -1417,14 +1634,14 @@ export default function ChatScreen({ navigation, route }) {
                 <View style={styles.recordMeta}>
                   <View style={styles.recordDot} />
                   <Text style={styles.recordTime}>{formatDuration(recordMs / 1000)}</Text>
-                  <Text style={styles.recordHint}>{sendingVoice ? 'Sending…' : 'Recording'}</Text>
+                  <Text style={styles.recordHint}>{sendingVoice ? t('chatScreen.sending') : t('chatScreen.recording')}</Text>
                 </View>
               </>
             ) : (
               <TextInput
                 value={draft}
                 onChangeText={onDraftChange}
-                placeholder="Message"
+                placeholder={t('chatScreen.inputPlaceholder')}
                 placeholderTextColor="#8696A0"
                 style={styles.textInput}
                 multiline
@@ -1464,17 +1681,17 @@ export default function ChatScreen({ navigation, route }) {
           <Pressable style={[styles.menuSheet, { paddingBottom: Math.max(insets.bottom, 16) }]} onPress={() => {}}>
             {menuMessage && menuMode === 'delete' ? (
               <>
-                <Text style={styles.menuTitle}>Delete message</Text>
+                <Text style={styles.menuTitle}>{t('chatScreen.menu.deleteMessage')}</Text>
                 {messagePowers(menuMessage, now).deleteAll ? (
                   <Pressable style={styles.menuRow} onPress={() => removeMessage(menuMessage, 'everyone')}>
                     <Icon name="trash" size={20} color="#EF4444" />
-                    <Text style={styles.menuDanger}>Delete for everyone</Text>
+                    <Text style={styles.menuDanger}>{t('chatScreen.menu.deleteForEveryone')}</Text>
                   </Pressable>
                 ) : null}
                 {messagePowers(menuMessage, now).deleteMe ? (
                   <Pressable style={styles.menuRow} onPress={() => removeMessage(menuMessage, 'me')}>
                     <Icon name="trash-outline" size={20} color="#E9EDEF" />
-                    <Text style={styles.menuLabel}>Delete for me</Text>
+                    <Text style={styles.menuLabel}>{t('chatScreen.menu.deleteForMe')}</Text>
                   </Pressable>
                 ) : null}
               </>
@@ -1483,25 +1700,25 @@ export default function ChatScreen({ navigation, route }) {
                 {messagePowers(menuMessage, now).reply ? (
                   <Pressable style={styles.menuRow} onPress={() => beginReply(menuMessage)}>
                     <Icon name="arrow-undo" size={20} color="#E9EDEF" />
-                    <Text style={styles.menuLabel}>Reply</Text>
+                    <Text style={styles.menuLabel}>{t('chatScreen.menu.reply')}</Text>
                   </Pressable>
                 ) : null}
                 {messagePowers(menuMessage, now).copy ? (
                   <Pressable style={styles.menuRow} onPress={() => copyMessage(menuMessage)}>
                     <Icon name="copy-outline" size={20} color="#E9EDEF" />
-                    <Text style={styles.menuLabel}>Copy</Text>
+                    <Text style={styles.menuLabel}>{t('chatScreen.menu.copy')}</Text>
                   </Pressable>
                 ) : null}
                 {messagePowers(menuMessage, now).edit ? (
                   <Pressable style={styles.menuRow} onPress={() => beginEdit(menuMessage)}>
                     <Icon name="pencil" size={20} color="#E9EDEF" />
-                    <Text style={styles.menuLabel}>Edit</Text>
+                    <Text style={styles.menuLabel}>{t('chatScreen.menu.edit')}</Text>
                   </Pressable>
                 ) : null}
                 {messagePowers(menuMessage, now).deleteMe || messagePowers(menuMessage, now).deleteAll ? (
                   <Pressable style={styles.menuRow} onPress={() => setMenuMode('delete')}>
                     <Icon name="trash-outline" size={20} color="#EF4444" />
-                    <Text style={styles.menuDanger}>Delete</Text>
+                    <Text style={styles.menuDanger}>{t('chatScreen.menu.delete')}</Text>
                   </Pressable>
                 ) : null}
               </>
@@ -1539,7 +1756,7 @@ export default function ChatScreen({ navigation, route }) {
         primaryButton={{
           text:
             linkAlert?.mode === 'send'
-              ? 'Send anyway'
+              ? t('chatScreen.sendAnyway')
               : EXTERNAL_LINK_WARNING.openLabel,
           onPress: () => {
             const pending = linkAlert;
@@ -1753,6 +1970,89 @@ const createStyles = (colors) => ({
     fontWeight: '800',
     color: '#E9EDEF',
   },
+  spotDealRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  spotDealText: {
+    flexShrink: 1,
+    fontSize: 12,
+    lineHeight: 16,
+    color: '#E9EDEF',
+    fontWeight: '600',
+  },
+  spotCard: {
+    width: 270,
+    maxWidth: '86%',
+    gap: 8,
+    paddingTop: 9,
+  },
+  spotHead: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  spotIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(37,211,102,0.15)',
+  },
+  spotHeadText: {
+    flex: 1,
+    gap: 2,
+  },
+  spotLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#25D366',
+    textTransform: 'uppercase',
+  },
+  spotName: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#E9EDEF',
+  },
+  spotArea: {
+    fontSize: 12,
+    color: 'rgba(233,237,239,0.7)',
+  },
+  spotActions: {
+    flexDirection: 'row',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(233,237,239,0.2)',
+    paddingTop: 6,
+  },
+  spotBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 4,
+  },
+  spotBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#53BDEB',
+  },
+  spotAgreed: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  spotAgreedText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#25D366',
+  },
+  spotConfirm: {
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
   dealActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
@@ -1794,6 +2094,25 @@ const createStyles = (colors) => ({
   dateChipText: {
     fontSize: 12,
     fontWeight: '600',
+    color: '#8696A0',
+  },
+  offerChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    maxWidth: '90%',
+  },
+  offerChipAgreed: {
+    borderWidth: 1,
+    borderColor: 'rgba(37,211,102,0.45)',
+  },
+  offerChipText: {
+    flexShrink: 1,
+    color: '#E9EDEF',
+    fontWeight: '700',
+  },
+  offerChipTime: {
+    fontSize: 10.5,
     color: '#8696A0',
   },
   messageRow: {

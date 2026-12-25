@@ -143,6 +143,7 @@ function statusSource(listing) {
       listing.autoHidden?.at,
     ],
     pending: ['auto', 'review', listing.heldAt],
+    scheduled: ['seller', 'scheduled', listing.updatedAt],
     removed: ['admin', 'rejected', listing.heldAt],
   }[listing.status] || ['seller', 'posted', listing.createdAt];
   return { statusBy: fallback[0], statusReason: fallback[1], statusAt: fallback[2] || null };
@@ -198,6 +199,7 @@ function listingPayload(listing, distanceKm, extras = {}) {
     moderationReason: listing.moderationReason || '',
     matchedKeywords: Array.isArray(listing.matchedKeywords) ? listing.matchedKeywords : [],
     heldAt: listing.heldAt || null,
+    scheduledAt: listing.scheduledAt || null,
     views: Number(listing.views) || 0,
     searchWords: Array.isArray(listing.searchWords)
       ? listing.searchWords.map((word) => String(word || '').trim()).filter(Boolean)
@@ -211,6 +213,37 @@ function listingPayload(listing, distanceKm, extras = {}) {
     isFeatured: featured,
     featuredUntil: featured ? listing.featuredUntil : null,
     featuredSource: featured ? listing.featuredSource || '' : '',
+    boost: featured && listing.featuredSource === 'paid'
+      ? {
+          plan: listing.boostPlan || '',
+          purchasedAt: listing.boostPurchasedAt || null,
+          autoRefreshHours: Number(listing.autoRefreshHours) || 0,
+          lastRefreshedAt: listing.lastRefreshedAt || null,
+          nextRefreshAt: listing.nextRefreshAt || null,
+        }
+      : null,
+    flashDeal: listing.flashDeal?.id && listing.flashDeal.status === 'active' && new Date(listing.flashDeal.endsAt) > new Date()
+      ? {
+          id: String(listing.flashDeal.id),
+          status: 'active',
+          dealPrice: listing.flashDeal.dealPrice,
+          originalPrice: listing.flashDeal.originalPrice,
+          discountPercent: Number(listing.flashDeal.discountPercent) || 0,
+          startsAt: listing.flashDeal.startsAt || null,
+          endsAt: listing.flashDeal.endsAt,
+        }
+      : null,
+    groupBuy: listing.groupBuy?.id && listing.groupBuy.status
+      ? {
+          id: String(listing.groupBuy.id),
+          status: listing.groupBuy.status,
+          groupPrice: listing.groupBuy.groupPrice,
+          originalPrice: listing.groupBuy.originalPrice,
+          targetQty: Number(listing.groupBuy.targetQty) || 0,
+          joinedCount: Number(listing.groupBuy.joinedCount) || 0,
+          endsAt: listing.groupBuy.endsAt || null,
+        }
+      : null,
     listingKind: listing.listingKind || (listing.sellerType === 'shop' ? 'stock' : 'single'),
     lowStockLimit: Number(listing.lowStockLimit) || 0,
     stockState: listing.trust?.stockState || '',

@@ -1,4 +1,5 @@
 import { Image, Modal, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { FadeIn, FadeInDown, FadeInUp, withSpring, withTiming } from 'react-native-reanimated';
 import Icon from './Icon';
 import { PressableScale, Reanimated } from './Motion';
@@ -45,10 +46,11 @@ export default function ListingMediaPreview({ visible, item, onClose }) {
 }
 
 function PreviewContent({ item, onClose }) {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const isVideo = item?.type === 'video';
-  const label = isVideo ? 'Video preview' : 'Photo preview';
+  const label = isVideo ? t('mediaPreview.video') : t('mediaPreview.photo');
 
   return (
     <Reanimated.View entering={FadeIn.duration(200)} style={styles.backdrop}>
@@ -70,7 +72,7 @@ function PreviewContent({ item, onClose }) {
           ) : (
             <View style={styles.empty}>
               <Icon name="image-outline" size={48} color="rgba(255,255,255,0.6)" />
-              <Text style={styles.emptyText}>Nothing to preview</Text>
+              <Text style={styles.emptyText}>{t('mediaPreview.nothing')}</Text>
             </View>
           )}
         </Reanimated.View>
@@ -82,7 +84,7 @@ function PreviewContent({ item, onClose }) {
             contentStyle={[styles.doneBtn, { backgroundColor: colors.primary }]}
           >
             <Icon name="checkmark" size={18} color="#fff" />
-            <Text style={styles.doneBtnText}>Done</Text>
+            <Text style={styles.doneBtnText}>{t('mediaPreview.done')}</Text>
           </PressableScale>
         </Reanimated.View>
     </Reanimated.View>

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import i18n from 'i18next';
+import { useTranslation } from 'react-i18next';
 import Icon from '../components/Icon';
 import * as Location from 'expo-location';
 import { StatusBar } from 'expo-status-bar';
@@ -50,16 +52,17 @@ async function ensureMicrophonePermission() {
   const granted = await PermissionsAndroid.request(
     PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
     {
-      title: 'Microphone',
-      message: 'KinBech needs the microphone for this voice call.',
-      buttonPositive: 'Allow',
-      buttonNegative: 'Deny',
+      title: i18n.t('callScreen.micPermission.title'),
+      message: i18n.t('callScreen.micPermission.message'),
+      buttonPositive: i18n.t('callScreen.micPermission.allow'),
+      buttonNegative: i18n.t('callScreen.micPermission.deny'),
     }
   );
   return granted === PermissionsAndroid.RESULTS.GRANTED;
 }
 
 export default function CallScreen({ navigation, route }) {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { name, image: rawImage, chatId } = route?.params || {};
   const image = resolveMediaUrl(rawImage || '');
@@ -118,7 +121,7 @@ export default function CallScreen({ navigation, route }) {
     }
     stopOngoingCallService();
     setPhase('failed');
-    setDetail("Today's free call time is over. Calls open again at midnight.");
+    setDetail(t('callScreen.detail.limitReached'));
   };
 
   useEffect(() => {
@@ -172,7 +175,7 @@ export default function CallScreen({ navigation, route }) {
       agora = require('react-native-agora');
     } catch {
       setPhase('failed');
-      setDetail('Voice calling is still installing. Reopen the call after the app update finishes.');
+      setDetail(t('callScreen.detail.installing'));
       return undefined;
     }
 
@@ -212,7 +215,7 @@ export default function CallScreen({ navigation, route }) {
         if (cancelled || joinedRef.current) return;
         if ([101, 110].includes(errorCode)) reportRejected(`error:${errorCode}`);
         setPhase('failed');
-        setDetail(`Agora could not start the call (${errorCode}).`);
+        setDetail(t('callScreen.detail.agoraError', { code: errorCode }));
       },
       onConnectionStateChanged: (_connection, _state, reason) => {
         if (cancelled) return;
@@ -225,14 +228,14 @@ export default function CallScreen({ navigation, route }) {
         reportRejected(`reason:${reason}`);
         if (joinedRef.current) return;
         setPhase('failed');
-        setDetail('Voice calling is busy right now. Please try again in a moment.');
+        setDetail(t('callScreen.detail.busy'));
       },
     };
 
     const startCall = async () => {
       if (!chatId) {
         setPhase('failed');
-        setDetail('Open a chat before starting a voice call.');
+        setDetail(t('callScreen.detail.noChat'));
         return;
       }
 
@@ -241,7 +244,7 @@ export default function CallScreen({ navigation, route }) {
       if (cancelled || (isIncoming && isCallDeclined(chatId))) return;
       if (!allowed) {
         setPhase('failed');
-        setDetail('Allow microphone access to place a voice call.');
+        setDetail(t('callScreen.detail.micDenied'));
         return;
       }
 
@@ -253,7 +256,7 @@ export default function CallScreen({ navigation, route }) {
           return;
         }
         setPhase('failed');
-        setDetail(error || 'Could not start the Agora call.');
+        setDetail(error || t('callScreen.detail.agoraStartFailed'));
         return;
       }
       if (!isIncoming) setCallPlaced(true);
@@ -268,7 +271,7 @@ export default function CallScreen({ navigation, route }) {
       });
       if (initialized < 0) {
         setPhase('failed');
-        setDetail('Agora voice engine could not start.');
+        setDetail(t('callScreen.detail.engineFailed'));
         return;
       }
 
@@ -284,14 +287,14 @@ export default function CallScreen({ navigation, route }) {
       });
       if (joined < 0) {
         setPhase('failed');
-        setDetail('Could not join the voice channel.');
+        setDetail(t('callScreen.detail.joinFailed'));
       }
     };
 
     startCall().catch((error) => {
       if (cancelled) return;
       setPhase('failed');
-      setDetail(error?.message || 'Could not start the voice call.');
+      setDetail(error?.message || t('callScreen.detail.startFailed'));
     });
 
     return () => {
@@ -494,16 +497,16 @@ export default function CallScreen({ navigation, route }) {
 
   const statusLabel =
     phase === 'incoming'
-      ? 'Incoming call'
+      ? t('callScreen.status.incoming')
       : phase === 'ringing'
-        ? 'Ringing'
+        ? t('callScreen.status.ringing')
         : phase === 'calling'
-          ? 'Calling'
+          ? t('callScreen.status.calling')
           : phase === 'ended'
-            ? 'The other person left the call'
+            ? t('callScreen.status.ended')
             : phase === 'failed'
-              ? detail || 'Call failed'
-              : 'Connecting';
+              ? detail || t('callScreen.status.failed')
+              : t('callScreen.status.connecting');
 
   return (
     <View style={styles.root}>
@@ -515,7 +518,7 @@ export default function CallScreen({ navigation, route }) {
           <Icon name="chevron-down" size={26} color={CALL_PALETTE.text} />
         </PressableScale>
         <Reanimated.View entering={FadeInDown.duration(420)} style={styles.brandPill}>
-          <Text style={styles.brandText}>KinBech · Voice call</Text>
+          <Text style={styles.brandText}>{t('callScreen.brand')}</Text>
         </Reanimated.View>
         <View style={styles.headerSpacer} />
       </View>
@@ -524,7 +527,7 @@ export default function CallScreen({ navigation, route }) {
         <CallAvatar image={image} name={name} waving={!finished} />
 
         <Reanimated.Text entering={FadeInDown.delay(140).duration(420)} style={styles.name} numberOfLines={1}>
-          {name || 'Unknown'}
+          {name || t('callScreen.unknown')}
         </Reanimated.Text>
 
         <Reanimated.View key={phase} entering={FadeIn.duration(280)} style={styles.statusRow}>
@@ -536,7 +539,7 @@ export default function CallScreen({ navigation, route }) {
               </View>
               {timeLeft != null ? (
                 <Text style={[styles.timeLeft, timeLeft <= 60 && styles.timeLeftLow]}>
-                  {`${formatDuration(timeLeft)} call time left today`}
+                  {t('callScreen.timeLeft', { time: formatDuration(timeLeft) })}
                 </Text>
               ) : null}
             </View>
@@ -564,7 +567,7 @@ export default function CallScreen({ navigation, route }) {
                 {listingPrice ? <Text style={styles.itemPrice}>{listingPrice}</Text> : null}
               </View>
               <Pressable style={styles.detailsBtn} onPress={openListing}>
-                <Text style={styles.detailsBtnText}>View</Text>
+                <Text style={styles.detailsBtnText}>{t('callScreen.view')}</Text>
                 <Icon name="chevron-forward" size={14} color="#064E3B" />
               </Pressable>
             </View>
@@ -572,7 +575,7 @@ export default function CallScreen({ navigation, route }) {
               <View style={styles.itemMeta}>
                 <Icon name="location-outline" size={14} color={CALL_PALETTE.faint} />
                 <Text style={styles.itemPlace} numberOfLines={1}>
-                  {listingPlace || 'Location'}
+                  {listingPlace || t('callScreen.location')}
                 </Text>
                 {distanceLabel ? <Text style={styles.itemDistance}>{distanceLabel}</Text> : null}
               </View>
@@ -588,10 +591,10 @@ export default function CallScreen({ navigation, route }) {
         {phase === 'incoming' ? (
           <View style={styles.incomingRow}>
             <View style={styles.answerCol}>
-              <CallButton tone="decline" icon="call" iconRotate={135} label="Decline" size={76} onPress={endCall} />
+              <CallButton tone="decline" icon="call" iconRotate={135} label={t('callScreen.decline')} size={76} onPress={endCall} />
             </View>
             <View style={styles.answerCol}>
-              <CallButton tone="answer" icon="call" label="Answer" size={76} onPress={answerCall} />
+              <CallButton tone="answer" icon="call" label={t('callScreen.answer')} size={76} onPress={answerCall} />
             </View>
           </View>
         ) : (
@@ -600,7 +603,7 @@ export default function CallScreen({ navigation, route }) {
               <View style={styles.panelCol}>
                 <CallButton
                   icon={isMuted ? 'mic-off' : 'mic'}
-                  label={isMuted ? 'Unmute' : 'Mute'}
+                  label={isMuted ? t('callScreen.unmute') : t('callScreen.mute')}
                   active={isMuted}
                   size={58}
                   onPress={toggleMute}
@@ -611,7 +614,7 @@ export default function CallScreen({ navigation, route }) {
               <View style={styles.panelCol}>
                 <CallButton
                   icon={isSpeakerOn ? 'volume-high' : 'volume-medium'}
-                  label="Speaker"
+                  label={t('callScreen.speaker')}
                   active={isSpeakerOn}
                   size={58}
                   onPress={toggleSpeaker}
@@ -623,7 +626,7 @@ export default function CallScreen({ navigation, route }) {
                 tone="decline"
                 icon={finished ? 'close' : 'call'}
                 iconRotate={finished ? 0 : 135}
-                label={finished ? 'Close' : 'End call'}
+                label={finished ? t('callScreen.close') : t('callScreen.endCall')}
                 size={58}
                 onPress={endCall}
               />

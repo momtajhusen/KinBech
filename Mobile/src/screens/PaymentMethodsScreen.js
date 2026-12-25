@@ -5,6 +5,7 @@ import * as Clipboard from 'expo-clipboard';
 import ScreenLoader from '../components/ScreenLoader';
 import { Modal, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import { useKeyboardOverlap } from '../components/FormScroll';
 import { useFocusEffect } from '@react-navigation/native';
 import GradientButton from '../components/GradientButton';
@@ -16,18 +17,19 @@ import { api } from '../services/api';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 import { usePullRefresh, refreshControl } from '../hooks/usePullRefresh';
 
+/** `label` is the English name saved on the server; the screen shows `titleKey`. */
 const PROVIDERS = [
-  { key: 'cash', title: 'Cash on meetup', subtitle: 'Pay in person after checking the item', icon: 'cash', tint: '#16A34A', dark: '#14532D' },
-  { key: 'esewa', title: 'eSewa', subtitle: 'Share your eSewa ID', mark: 'e', tint: '#60BB46', dark: '#2F6B1F' },
-  { key: 'khalti', title: 'Khalti', subtitle: 'Share your Khalti ID', mark: 'K', tint: '#5C2D91', dark: '#2E1450' },
-  { key: 'ime', title: 'IME Pay', subtitle: 'Share your IME Pay number', mark: 'IME', tint: '#E11D48', dark: '#7F1D1D' },
-  { key: 'bank', title: 'Bank transfer', subtitle: 'Account number for deposits', icon: 'business', tint: '#2563EB', dark: '#1E3A8A' },
+  { key: 'cash', label: 'Cash on meetup', titleKey: 'paymentMethods.provider.cash.title', subtitleKey: 'paymentMethods.provider.cash.subtitle', shortKey: 'paymentMethods.provider.cash.short', icon: 'cash', tint: '#16A34A', dark: '#14532D' },
+  { key: 'esewa', label: 'eSewa', titleKey: 'paymentMethods.provider.esewa.title', subtitleKey: 'paymentMethods.provider.esewa.subtitle', mark: 'e', tint: '#60BB46', dark: '#2F6B1F' },
+  { key: 'khalti', label: 'Khalti', titleKey: 'paymentMethods.provider.khalti.title', subtitleKey: 'paymentMethods.provider.khalti.subtitle', mark: 'K', tint: '#5C2D91', dark: '#2E1450' },
+  { key: 'ime', label: 'IME Pay', titleKey: 'paymentMethods.provider.ime.title', subtitleKey: 'paymentMethods.provider.ime.subtitle', mark: 'IME', tint: '#E11D48', dark: '#7F1D1D' },
+  { key: 'bank', label: 'Bank transfer', titleKey: 'paymentMethods.provider.bank.title', subtitleKey: 'paymentMethods.provider.bank.subtitle', shortKey: 'paymentMethods.provider.bank.short', icon: 'business', tint: '#2563EB', dark: '#1E3A8A' },
 ];
 
 const STEPS = [
-  { icon: 'chatbubbles', text: 'Agree on the price in chat' },
-  { icon: 'share-social', text: 'Share your saved method' },
-  { icon: 'checkmark-done', text: 'Pay or get paid at meetup' },
+  { icon: 'chatbubbles', textKey: 'paymentMethods.steps.agree' },
+  { icon: 'share-social', textKey: 'paymentMethods.steps.share' },
+  { icon: 'checkmark-done', textKey: 'paymentMethods.steps.meetup' },
 ];
 
 function providerMeta(key) {
@@ -47,6 +49,7 @@ function ProviderMark({ meta, size = 44, styles }) {
 }
 
 export default function PaymentMethodsScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -102,11 +105,11 @@ export default function PaymentMethodsScreen({ navigation }) {
   const save = async () => {
     const id = identifier.trim();
     if (provider !== 'cash' && !id) {
-      fail('ID required', 'Enter your wallet ID or account number so the other person knows how to pay you.');
+      fail(t('paymentMethods.alert.idRequiredTitle'), t('paymentMethods.alert.idRequiredMsg'));
       return;
     }
     if (!editing && methods.some((m) => m.provider === provider && (m.identifier || '') === id)) {
-      fail('Already saved', `This ${providerMeta(provider).title} method is already on your list.`);
+      fail(t('paymentMethods.alert.alreadySavedTitle'), t('paymentMethods.alert.alreadySavedMsg', { method: t(providerMeta(provider).titleKey) }));
       return;
     }
     setSaving(true);
@@ -114,21 +117,21 @@ export default function PaymentMethodsScreen({ navigation }) {
       ? await api.updatePaymentMethod(editing.id, { identifier: id, isDefault: makePreferred || undefined })
       : await api.createPaymentMethod({
         provider,
-        label: providerMeta(provider).title,
+        label: providerMeta(provider).label,
         identifier: id,
         isDefault: makePreferred,
       });
     setSaving(false);
     if (error) {
-      fail('Could not save', error);
+      fail(t('paymentMethods.alert.couldNotSave'), error);
       return;
     }
     setMethods(data?.paymentMethods || []);
     setSheetOpen(false);
     setAlertConfig(
       showSuccessAlert({
-        title: editing ? 'Method updated' : 'Method added',
-        message: 'Share it with the other person in chat or at the meetup. KinBech does not process the payment.',
+        title: editing ? t('paymentMethods.alert.updated') : t('paymentMethods.alert.added'),
+        message: t('paymentMethods.alert.savedMsg'),
         onConfirm: closeAlert,
       })
     );
@@ -137,7 +140,7 @@ export default function PaymentMethodsScreen({ navigation }) {
   const setPreferred = async (item) => {
     const { data, error } = await api.updatePaymentMethod(item.id, { isDefault: true });
     if (error) {
-      fail('Could not update', error);
+      fail(t('paymentMethods.alert.couldNotUpdate'), error);
       return;
     }
     setMethods(data?.paymentMethods || []);
@@ -154,22 +157,28 @@ export default function PaymentMethodsScreen({ navigation }) {
   const remove = (item) => {
     setAlertConfig({
       type: 'warning',
-      title: 'Remove method?',
-      message: `${providerMeta(item.provider).title} will be removed from your profile.`,
+      title: t('paymentMethods.alert.removeTitle'),
+      message: t('paymentMethods.alert.removeMsg', { method: methodName(item) }),
       primaryButton: {
-        text: 'Remove',
+        text: t('paymentMethods.remove'),
         onPress: async () => {
           closeAlert();
           const { data, error } = await api.deletePaymentMethod(item.id);
           if (error) {
-            fail('Could not delete', error);
+            fail(t('paymentMethods.alert.couldNotDelete'), error);
             return;
           }
           setMethods(data?.paymentMethods || []);
         },
       },
-      secondaryButton: { text: 'Cancel', onPress: closeAlert },
+      secondaryButton: { text: t('paymentMethods.cancel'), onPress: closeAlert },
     });
+  };
+
+  /** Saved labels are the English provider names; show those in the app language, keep custom labels. */
+  const methodName = (item) => {
+    const meta = providerMeta(item.provider);
+    return !item.label || item.label === meta.label ? t(meta.titleKey) : item.label;
   };
 
   const preferred = methods.find((m) => m.isDefault) || null;
@@ -184,7 +193,7 @@ export default function PaymentMethodsScreen({ navigation }) {
           <View style={styles.heroTop}>
             <View style={styles.heroChip}>
               <Icon name="checkmark-circle" size={12} color="#FFFFFF" />
-              <Text style={styles.heroChipText}>Preferred</Text>
+              <Text style={styles.heroChipText}>{t('paymentMethods.preferred')}</Text>
             </View>
             <View style={styles.heroMarkWrap}>
               {meta.icon ? (
@@ -194,24 +203,24 @@ export default function PaymentMethodsScreen({ navigation }) {
               )}
             </View>
           </View>
-          <Text style={styles.heroName}>{preferred.label || meta.title}</Text>
+          <Text style={styles.heroName}>{methodName(preferred)}</Text>
           <Text style={styles.heroId} numberOfLines={1}>
-            {preferred.identifier || meta.subtitle}
+            {preferred.identifier || t(meta.subtitleKey)}
           </Text>
           <View style={styles.heroActions}>
             {preferred.identifier ? (
               <Pressable style={styles.heroBtn} onPress={() => copy(preferred)}>
                 <Icon name={copiedId === preferred.id ? 'checkmark' : 'copy-outline'} size={14} color="#FFFFFF" />
-                <Text style={styles.heroBtnText}>{copiedId === preferred.id ? 'Copied' : 'Copy'}</Text>
+                <Text style={styles.heroBtnText}>{copiedId === preferred.id ? t('paymentMethods.copied') : t('paymentMethods.copy')}</Text>
               </Pressable>
             ) : null}
             {preferred.provider !== 'cash' ? (
               <Pressable style={styles.heroBtn} onPress={() => openEdit(preferred)}>
                 <Icon name="create-outline" size={14} color="#FFFFFF" />
-                <Text style={styles.heroBtnText}>Edit</Text>
+                <Text style={styles.heroBtnText}>{t('paymentMethods.edit')}</Text>
               </Pressable>
             ) : null}
-            <Pressable style={styles.heroBtn} onPress={() => remove(preferred)} accessibilityLabel="Remove method">
+            <Pressable style={styles.heroBtn} onPress={() => remove(preferred)} accessibilityLabel={t('paymentMethods.removeMethod')}>
               <Icon name="trash-outline" size={14} color="#FFFFFF" />
             </Pressable>
           </View>
@@ -226,28 +235,28 @@ export default function PaymentMethodsScreen({ navigation }) {
       <Reanimated.View key={item.id} entering={enterUp(index + 1)} style={styles.card}>
         <ProviderMark meta={meta} styles={styles} />
         <View style={styles.flex1}>
-          <Text style={styles.title}>{item.label || meta.title}</Text>
-          <Text style={styles.subtitle} numberOfLines={1}>{item.identifier || meta.subtitle}</Text>
+          <Text style={styles.title}>{methodName(item)}</Text>
+          <Text style={styles.subtitle} numberOfLines={1}>{item.identifier || t(meta.subtitleKey)}</Text>
           <View style={styles.rowActions}>
             <Pressable style={styles.chipBtn} onPress={() => setPreferred(item)}>
               <Icon name="star-outline" size={12} color={colors.warning} />
-              <Text style={styles.chipBtnText}>Make preferred</Text>
+              <Text style={styles.chipBtnText}>{t('paymentMethods.makePreferred')}</Text>
             </Pressable>
             {item.identifier ? (
               <Pressable style={styles.chipBtn} onPress={() => copy(item)}>
                 <Icon name={copiedId === item.id ? 'checkmark' : 'copy-outline'} size={12} color={colors.info} />
-                <Text style={styles.chipBtnText}>{copiedId === item.id ? 'Copied' : 'Copy'}</Text>
+                <Text style={styles.chipBtnText}>{copiedId === item.id ? t('paymentMethods.copied') : t('paymentMethods.copy')}</Text>
               </Pressable>
             ) : null}
           </View>
         </View>
         <View style={styles.sideActions}>
           {item.provider !== 'cash' ? (
-            <Pressable onPress={() => openEdit(item)} style={styles.iconBtn} hitSlop={6} accessibilityLabel="Edit method">
+            <Pressable onPress={() => openEdit(item)} style={styles.iconBtn} hitSlop={6} accessibilityLabel={t('paymentMethods.editMethod')}>
               <Icon name="create-outline" size={16} color={colors.textSecondary} />
             </Pressable>
           ) : null}
-          <Pressable onPress={() => remove(item)} style={[styles.iconBtn, styles.iconBtnDanger]} hitSlop={6} accessibilityLabel="Remove method">
+          <Pressable onPress={() => remove(item)} style={[styles.iconBtn, styles.iconBtnDanger]} hitSlop={6} accessibilityLabel={t('paymentMethods.removeMethod')}>
             <Icon name="trash-outline" size={16} color={colors.danger} />
           </Pressable>
         </View>
@@ -256,21 +265,22 @@ export default function PaymentMethodsScreen({ navigation }) {
   };
 
   const activeMeta = providerMeta(provider);
+  const providerShort = (meta) => (meta.shortKey ? t(meta.shortKey) : t(meta.titleKey));
 
   return (
     <SafeAreaView style={styles.root} edges={['left', 'right']}>
       <ThemeStatusBar variant="header" />
       <HeroHeader
         icon="wallet"
-        title="Payment Methods"
-        subtitle="How you like to pay or get paid at meetups"
+        title={t('paymentMethods.title')}
+        subtitle={t('paymentMethods.subtitle')}
         onBack={() => navigation.goBack()}
-        right={<HeroAction icon="add" label="Add payment method" onPress={openNew} />}
+        right={<HeroAction icon="add" label={t('paymentMethods.addMethod')} onPress={openNew} />}
       >
         <View style={styles.statRow}>
-          <HeroStat icon="layers-outline" value={methods.length} label="Saved" />
-          <HeroStat icon="star-outline" value={preferred ? providerMeta(preferred.provider).title.split(' ')[0] : '—'} label="Preferred" />
-          <HeroStat icon="pricetag-outline" value="0%" label="KinBech fee" />
+          <HeroStat icon="layers-outline" value={methods.length} label={t('paymentMethods.stat.saved')} />
+          <HeroStat icon="star-outline" value={preferred ? providerShort(providerMeta(preferred.provider)) : '—'} label={t('paymentMethods.preferred')} />
+          <HeroStat icon="pricetag-outline" value="0%" label={t('paymentMethods.stat.fee')} />
         </View>
       </HeroHeader>
 
@@ -289,54 +299,50 @@ export default function PaymentMethodsScreen({ navigation }) {
                 </View>
               ))}
             </View>
-            <Text style={styles.emptyTitle}>No payment methods yet</Text>
-            <Text style={styles.emptyBody}>
-              Add cash, eSewa, Khalti, IME Pay or a bank account so deals move faster after you agree in chat.
-            </Text>
+            <Text style={styles.emptyTitle}>{t('paymentMethods.emptyTitle')}</Text>
+            <Text style={styles.emptyBody}>{t('paymentMethods.emptyBody')}</Text>
             <PressableScale style={styles.emptyCtaWrap} onPress={openNew}>
               <LinearGradient colors={colors.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.emptyCta}>
                 <View style={styles.emptyCtaIcon}>
                   <Icon name="add" size={18} color={colors.onPrimary} />
                 </View>
-                <Text style={styles.emptyCtaText}>Add payment method</Text>
+                <Text style={styles.emptyCtaText}>{t('paymentMethods.addMethod')}</Text>
               </LinearGradient>
             </PressableScale>
           </View>
         ) : (
           <>
             {preferred ? renderPreferred() : null}
-            {others.length ? <Text style={styles.sectionLabel}>Other methods</Text> : null}
+            {others.length ? <Text style={styles.sectionLabel}>{t('paymentMethods.otherMethods')}</Text> : null}
             {others.map(renderRow)}
             <PressableScale contentStyle={styles.addRow} onPress={openNew}>
               <View style={styles.addRowIcon}>
-                <Icon name="add" size={18} color={colors.primary} />
+                <Icon name="add" size={18} color={colors.icon} />
               </View>
-              <Text style={styles.addRowText}>Add another method</Text>
+              <Text style={styles.addRowText}>{t('paymentMethods.addAnother')}</Text>
               <Icon name="chevron-forward" size={16} color={colors.textMuted} />
             </PressableScale>
           </>
         )}
 
         <View style={styles.howCard}>
-          <Text style={styles.howTitle}>How payment works on KinBech</Text>
+          <Text style={styles.howTitle}>{t('paymentMethods.howTitle')}</Text>
           <View style={styles.steps}>
             {STEPS.map((step, i) => (
               <View key={step.icon} style={styles.step}>
                 <View style={styles.stepIcon}>
-                  <Icon name={step.icon} size={18} color={colors.primary} />
+                  <Icon name={step.icon} size={18} color={colors.icon} />
                   <View style={styles.stepNum}>
                     <Text style={styles.stepNumText}>{i + 1}</Text>
                   </View>
                 </View>
-                <Text style={styles.stepText}>{step.text}</Text>
+                <Text style={styles.stepText}>{t(step.textKey)}</Text>
               </View>
             ))}
           </View>
           <View style={styles.noteRow}>
             <Icon name="shield-checkmark" size={15} color={colors.success} />
-            <Text style={styles.noteText}>
-              KinBech never holds your money or charges a fee. Never send money before you see the item.
-            </Text>
+            <Text style={styles.noteText}>{t('paymentMethods.note')}</Text>
           </View>
         </View>
       </ScrollView>
@@ -349,8 +355,8 @@ export default function PaymentMethodsScreen({ navigation }) {
             <View style={styles.sheetHead}>
               <ProviderMark meta={activeMeta} size={42} styles={styles} />
               <View style={styles.flex1}>
-                <Text style={styles.sheetTitle}>{editing ? `Edit ${activeMeta.title}` : 'Add payment method'}</Text>
-                <Text style={styles.sheetSub}>{activeMeta.subtitle}</Text>
+                <Text style={styles.sheetTitle}>{editing ? t('paymentMethods.editTitle', { method: t(activeMeta.titleKey) }) : t('paymentMethods.addMethod')}</Text>
+                <Text style={styles.sheetSub}>{t(activeMeta.subtitleKey)}</Text>
               </View>
               <Pressable onPress={() => setSheetOpen(false)} hitSlop={10} style={styles.sheetClose}>
                 <Icon name="close" size={18} color={colors.textSecondary} />
@@ -369,7 +375,7 @@ export default function PaymentMethodsScreen({ navigation }) {
                     >
                       <ProviderMark meta={item} size={34} styles={styles} />
                       <Text style={[styles.providerText, active && { color: colors.text }]} numberOfLines={1}>
-                        {item.key === 'cash' ? 'Cash' : item.key === 'bank' ? 'Bank' : item.title}
+                        {providerShort(item)}
                       </Text>
                       {active ? (
                         <View style={[styles.providerCheck, { backgroundColor: item.tint }]}>
@@ -384,19 +390,19 @@ export default function PaymentMethodsScreen({ navigation }) {
 
             {provider !== 'cash' ? (
               <EditField
-                label={provider === 'bank' ? 'Account number' : 'Wallet ID / mobile number'}
+                label={provider === 'bank' ? t('paymentMethods.field.accountNumber') : t('paymentMethods.field.walletId')}
                 icon={provider === 'bank' ? 'card-outline' : 'phone-portrait-outline'}
                 value={identifier}
                 onChangeText={setIdentifier}
-                placeholder={provider === 'bank' ? 'Bank name and account number' : '98XXXXXXXX'}
+                placeholder={provider === 'bank' ? t('paymentMethods.field.bankPlaceholder') : '98XXXXXXXX'}
                 keyboardType={provider === 'bank' ? 'default' : 'phone-pad'}
                 autoCapitalize="none"
-                hint="Only people you share it with in chat will see this."
+                hint={t('paymentMethods.field.hint')}
               />
             ) : (
               <View style={styles.cashNote}>
                 <Icon name="information-circle-outline" size={16} color={colors.success} />
-                <Text style={styles.cashNoteText}>Nothing to fill in. Buyers will know you accept cash at the meetup.</Text>
+                <Text style={styles.cashNoteText}>{t('paymentMethods.cashNote')}</Text>
               </View>
             )}
 
@@ -406,8 +412,8 @@ export default function PaymentMethodsScreen({ navigation }) {
                   <Icon name="star" size={15} color={colors.warning} />
                 </View>
                 <View style={styles.flex1}>
-                  <Text style={styles.defaultLabel}>Make this preferred</Text>
-                  <Text style={styles.defaultHint}>Shown first when you share how to pay</Text>
+                  <Text style={styles.defaultLabel}>{t('paymentMethods.makeThisPreferred')}</Text>
+                  <Text style={styles.defaultHint}>{t('paymentMethods.preferredHint')}</Text>
                 </View>
                 <Switch
                   value={makePreferred}
@@ -419,7 +425,7 @@ export default function PaymentMethodsScreen({ navigation }) {
             ) : null}
 
             <GradientButton
-              title={saving ? 'Saving…' : editing ? 'Save changes' : 'Save method'}
+              title={saving ? t('paymentMethods.saving') : editing ? t('paymentMethods.saveChanges') : t('paymentMethods.saveMethod')}
               icon="checkmark"
               disabled={saving}
               onPress={save}
@@ -429,7 +435,7 @@ export default function PaymentMethodsScreen({ navigation }) {
       </Modal>
 
       <AlertModal visible={!!alertConfig} onClose={closeAlert} {...(alertConfig || {})} />
-      {loading && methods.length === 0 ? <ScreenLoader overlay label="Loading payments" /> : null}
+      {loading && methods.length === 0 ? <ScreenLoader overlay label={t('paymentMethods.loading')} /> : null}
     </SafeAreaView>
   );
 }

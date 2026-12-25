@@ -3,6 +3,7 @@ import Icon from '../components/Icon';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import GradientButton from '../components/GradientButton';
 import { FormScroll } from '../components/FormScroll';
 import HeroHeader, { HeroStat } from '../components/HeroHeader';
@@ -15,12 +16,13 @@ import { timeAgo } from '../utils/listing';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 import { usePullRefresh, refreshControl } from '../hooks/usePullRefresh';
 
+/** `key` is the subject saved on the ticket; `labelKey` is what the screen shows. */
 const SUBJECTS = [
-  { key: 'Account help', icon: 'person-circle-outline', tint: '#3B82F6' },
-  { key: 'Listing issue', icon: 'pricetag-outline', tint: '#10B981' },
-  { key: 'Payment / meetup', icon: 'cash-outline', tint: '#F59E0B' },
-  { key: 'Report a bug', icon: 'bug-outline', tint: '#EF4444' },
-  { key: 'Other', icon: 'ellipsis-horizontal-circle-outline', tint: '#8B5CF6' },
+  { key: 'Account help', labelKey: 'contactUs.subject.account', icon: 'person-circle-outline', tint: '#3B82F6' },
+  { key: 'Listing issue', labelKey: 'contactUs.subject.listing', icon: 'pricetag-outline', tint: '#10B981' },
+  { key: 'Payment / meetup', labelKey: 'contactUs.subject.payment', icon: 'cash-outline', tint: '#F59E0B' },
+  { key: 'Report a bug', labelKey: 'contactUs.subject.bug', icon: 'bug-outline', tint: '#EF4444' },
+  { key: 'Other', labelKey: 'contactUs.subject.other', icon: 'ellipsis-horizontal-circle-outline', tint: '#8B5CF6' },
 ];
 
 const MESSAGE_MAX = 1000;
@@ -31,6 +33,7 @@ function subjectMeta(key) {
 }
 
 export default function ContactUsScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -62,8 +65,8 @@ export default function ContactUsScreen({ navigation }) {
     Linking.openURL(`mailto:${supportEmail}?subject=${encodeURIComponent(`KinBech: ${subject}`)}`).catch(() => {
       setAlertConfig(
         showErrorAlert({
-          title: 'No email app',
-          message: `Write to us at ${supportEmail}, or send a ticket below.`,
+          title: t('contactUs.alert.noEmailTitle'),
+          message: t('contactUs.alert.noEmailMsg', { email: supportEmail }),
           onConfirm: closeAlert,
         })
       );
@@ -74,8 +77,8 @@ export default function ContactUsScreen({ navigation }) {
     if (message.trim().length < 10) {
       setAlertConfig(
         showErrorAlert({
-          title: 'Tell us a bit more',
-          message: 'Describe the problem in a sentence or two so we can help.',
+          title: t('contactUs.alert.moreTitle'),
+          message: t('contactUs.alert.moreMsg'),
           onConfirm: closeAlert,
         })
       );
@@ -85,21 +88,25 @@ export default function ContactUsScreen({ navigation }) {
     const { data, error } = await api.createSupportTicket({ subject, message: message.trim() });
     setSending(false);
     if (error) {
-      setAlertConfig(showErrorAlert({ title: 'Could not send', message: error, onConfirm: closeAlert }));
+      setAlertConfig(showErrorAlert({ title: t('contactUs.alert.sendError'), message: error, onConfirm: closeAlert }));
       return;
     }
     setMessage('');
     await load();
     setAlertConfig(
       showSuccessAlert({
-        title: 'Request sent',
-        message: data?.message || 'Our team will follow up on your registered phone or in-app notifications.',
+        title: t('contactUs.alert.sentTitle'),
+        message: t('contactUs.alert.sentMsg'),
         onConfirm: closeAlert,
       })
     );
   };
 
-  const openCount = tickets.filter((t) => t.status !== 'resolved').length;
+  const openCount = tickets.filter((ticket) => ticket.status !== 'resolved').length;
+  const subjectLabel = (value) => {
+    const match = SUBJECTS.find((s) => s.key === value);
+    return match ? t(match.labelKey) : value;
+  };
   const resolvedCount = tickets.length - openCount;
 
   return (
@@ -107,14 +114,14 @@ export default function ContactUsScreen({ navigation }) {
       <ThemeStatusBar variant="header" />
       <HeroHeader
         icon="chatbubbles"
-        title="Contact Us"
-        subtitle="Tell us what went wrong and our team will look into it."
+        title={t('contactUs.title')}
+        subtitle={t('contactUs.subtitle')}
         onBack={() => navigation.goBack()}
       >
         <View style={styles.statRow}>
-          <HeroStat icon="time-outline" value={openCount} label="Open" />
-          <HeroStat icon="checkmark-done-outline" value={resolvedCount} label="Resolved" />
-          <HeroStat icon="receipt-outline" value={tickets.length} label="Tickets" />
+          <HeroStat icon="time-outline" value={openCount} label={t('contactUs.open')} />
+          <HeroStat icon="checkmark-done-outline" value={resolvedCount} label={t('contactUs.resolved')} />
+          <HeroStat icon="receipt-outline" value={tickets.length} label={t('contactUs.tickets')} />
         </View>
       </HeroHeader>
 
@@ -125,16 +132,16 @@ export default function ContactUsScreen({ navigation }) {
         <View style={styles.quickRow}>
           <PressableScale style={styles.flex1} contentStyle={styles.quickCard} onPress={() => navigation.navigate(ROUTES.HELP)}>
             <View style={[styles.quickIcon, { backgroundColor: colors.pastelGreen }]}>
-              <Icon name="help-buoy-outline" size={20} color={colors.primary} />
+              <Icon name="help-buoy-outline" size={20} color={colors.icon} />
             </View>
-            <Text style={styles.quickTitle}>Help Center</Text>
-            <Text style={styles.quickSub}>Quick answers to common questions</Text>
+            <Text style={styles.quickTitle}>{t('contactUs.helpCenter')}</Text>
+            <Text style={styles.quickSub}>{t('contactUs.helpCenterSub')}</Text>
           </PressableScale>
           <PressableScale style={styles.flex1} contentStyle={styles.quickCard} onPress={emailUs}>
             <View style={[styles.quickIcon, { backgroundColor: colors.pastelBlue }]}>
               <Icon name="mail-outline" size={20} color={colors.info} />
             </View>
-            <Text style={styles.quickTitle}>Email us</Text>
+            <Text style={styles.quickTitle}>{t('contactUs.emailUs')}</Text>
             <Text style={styles.quickSub} numberOfLines={1}>{supportEmail}</Text>
           </PressableScale>
         </View>
@@ -145,8 +152,8 @@ export default function ContactUsScreen({ navigation }) {
               <Icon name="create-outline" size={17} color={subjectMeta(subject).tint} />
             </View>
             <View style={styles.flex1}>
-              <Text style={styles.cardTitle}>Send a ticket</Text>
-              <Text style={styles.cardSub}>Pick a topic and describe the issue</Text>
+              <Text style={styles.cardTitle}>{t('contactUs.sendTicket')}</Text>
+              <Text style={styles.cardSub}>{t('contactUs.sendTicketSub')}</Text>
             </View>
           </View>
 
@@ -161,7 +168,7 @@ export default function ContactUsScreen({ navigation }) {
                 >
                   <Icon name={item.icon} size={17} color={active ? item.tint : colors.textMuted} />
                   <Text style={[styles.topicText, active && { color: colors.text }]} numberOfLines={1}>
-                    {item.key}
+                    {t(item.labelKey)}
                   </Text>
                 </Pressable>
               );
@@ -169,29 +176,27 @@ export default function ContactUsScreen({ navigation }) {
           </View>
 
           <EditField
-            label="Message"
+            label={t('contactUs.messageLabel')}
             icon="chatbox-ellipses-outline"
             value={message}
             onChangeText={setMessage}
-            placeholder="What happened? Add the listing title or seller name if it helps."
+            placeholder={t('contactUs.messagePlaceholder')}
             multiline
             maxLength={MESSAGE_MAX}
-            hint="We reply in your notifications or on your registered phone."
+            hint={t('contactUs.messageHint')}
           />
 
-          <GradientButton title={sending ? 'Sending…' : 'Send to support'} icon="send" disabled={sending} onPress={send} />
+          <GradientButton title={sending ? t('contactUs.sending') : t('contactUs.send')} icon="send" disabled={sending} onPress={send} />
         </View>
 
         <View style={styles.safetyCard}>
           <Icon name="warning-outline" size={18} color={colors.warning} />
-          <Text style={styles.safetyText}>
-            Someone asking for advance payment or your OTP? Report them from the chat ⋮ menu so we can act fast.
-          </Text>
+          <Text style={styles.safetyText}>{t('contactUs.safety')}</Text>
         </View>
 
         {tickets.length > 0 ? (
           <View style={styles.ticketsWrap}>
-            <Text style={styles.sectionLabel}>Your requests</Text>
+            <Text style={styles.sectionLabel}>{t('contactUs.yourRequests')}</Text>
             {tickets.map((ticket, index) => {
               const meta = subjectMeta(ticket.subject);
               const resolved = ticket.status === 'resolved';
@@ -204,7 +209,7 @@ export default function ContactUsScreen({ navigation }) {
                     </View>
                     <View style={styles.flex1}>
                       <View style={styles.ticketTop}>
-                        <Text style={styles.ticketSubject} numberOfLines={1}>{ticket.subject}</Text>
+                        <Text style={styles.ticketSubject} numberOfLines={1}>{subjectLabel(ticket.subject)}</Text>
                         <View style={[styles.statusPill, { backgroundColor: resolved ? colors.pastelLime : colors.pastelOrange }]}>
                           <Icon
                             name={resolved ? 'checkmark-circle' : 'time'}
@@ -212,7 +217,7 @@ export default function ContactUsScreen({ navigation }) {
                             color={resolved ? colors.success : colors.warning}
                           />
                           <Text style={[styles.statusText, { color: resolved ? colors.success : colors.warning }]}>
-                            {resolved ? 'Resolved' : 'Open'}
+                            {resolved ? t('contactUs.resolved') : t('contactUs.open')}
                           </Text>
                         </View>
                       </View>
@@ -220,8 +225,8 @@ export default function ContactUsScreen({ navigation }) {
                       {ticket.reply ? (
                         <View style={styles.replyBox}>
                           <View style={styles.replyHead}>
-                            <Icon name="chatbubble-ellipses" size={12} color={colors.primary} />
-                            <Text style={styles.replyLabel}>KinBech support</Text>
+                            <Icon name="chatbubble-ellipses" size={12} color={colors.icon} />
+                            <Text style={styles.replyLabel}>{t('contactUs.supportLabel')}</Text>
                           </View>
                           <Text style={styles.replyText} numberOfLines={open ? undefined : 3}>{ticket.reply}</Text>
                         </View>

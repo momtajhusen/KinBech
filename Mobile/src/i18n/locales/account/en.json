@@ -1,0 +1,745 @@
+{
+  "alerts": {
+    "pleaseWait": "Please wait...",
+    "ok": "OK",
+    "continue": "Continue",
+    "cancel": "Cancel",
+    "imageSafety": {
+      "chooseAnother": "Choose another photo",
+      "gotIt": "Got it",
+      "uploadReal": "Upload real photo",
+      "tryAgain": "Try again",
+      "chooseAnotherTip": "Please choose another photo.",
+      "also": "Also: {{details}}",
+      "nsfwBlocked": {
+        "title": "Inappropriate photo blocked",
+        "message": "This image looks sexual or NSFW and cannot be uploaded.\n\nPlease choose a clear product or profile photo with no adult content."
+      },
+      "adultImageText": {
+        "title": "Adult content not allowed",
+        "message": "Adult or sexual content is not allowed on KinBech.\n\nUpload a normal product or profile photo instead."
+      },
+      "weaponImage": {
+        "title": "Weapons cannot be listed",
+        "message": "Guns, firearms, and weapons are not allowed on KinBech.\n\nThis photo was blocked. Do not list weapons or ammunition."
+      },
+      "violentImage": {
+        "title": "Violent photo not accepted",
+        "message": "This image shows violence or gore and cannot be used on KinBech.\n\nPlease upload a clear photo of the item only."
+      },
+      "drugImage": {
+        "title": "Drug content not accepted",
+        "message": "Drugs and drug items are not allowed on KinBech.\n\nThis photo cannot be used for a listing."
+      },
+      "stockOrWatermark": {
+        "title": "Stock / watermark photo blocked",
+        "message": "This looks like a stock or watermarked image (Shutterstock, Getty, etc.).\n\nScammers often use these. Please upload a real photo of your own item."
+      },
+      "suspectWatermark": {
+        "title": "Photo looks fake or watermarked",
+        "message": "This photo may be watermarked or misleading.\n\nPlease take a clear original photo of the actual item in your hand / shop."
+      },
+      "fraudImageText": {
+        "title": "Misleading photo blocked",
+        "message": "This image has text that looks fraudulent or misleading.\n\nUpload an honest photo of the real product."
+      },
+      "imageBlocked": {
+        "title": "Photo blocked",
+        "message": "This image was blocked by our safety checks.\n\nUse a clear, original photo of your item."
+      },
+      "imageSafetyUnavailable": {
+        "title": "Could not verify photo",
+        "message": "Photo safety check is temporarily unavailable. Please try again in a moment."
+      },
+      "uploadFailed": {
+        "title": "Photo upload failed",
+        "message": "We could not upload this photo. Please try a different clear image."
+      }
+    }
+  },
+  "screenLoader": {
+    "loading": "Loading"
+  },
+  "testerButton": {
+    "a11y": "Tester mode is on. Tap for details."
+  },
+  "accountSwitch": {
+    "failed": "Could not switch account. Please try again."
+  },
+  "googleLogin": {
+    "failed": "Could not sign in. Please try again.",
+    "googleFailed": "Could not sign in with Google. Please try again."
+  },
+  "humanCheck": {
+    "title": "Quick security check",
+    "message": "We noticed many sign-in attempts from this number or network. Confirm you are human in your browser, then come back to KinBech.",
+    "cancel": "Cancel",
+    "verify": "Verify",
+    "needed": "A quick security check is needed before we can send the code.",
+    "browserFailed": "Could not open the browser for the security check."
+  },
+  "googleButton": {
+    "continue": "Continue with Google",
+    "signingIn": "Signing in…"
+  },
+  "loginPrompt": {
+    "close": "Close",
+    "notNow": "Not now",
+    "neverPost": "We never post to your Google account.",
+    "reasons": {
+      "chat": {
+        "title": "Log in to chat",
+        "message": "Message the seller, ask questions and plan a safe meetup."
+      },
+      "call": {
+        "title": "Log in to call",
+        "message": "Calls go through KinBech, so your number stays private."
+      },
+      "sell": {
+        "title": "Log in to sell",
+        "message": "Post your item in a minute and reach buyers near you."
+      },
+      "save": {
+        "title": "Log in to save items",
+        "message": "Keep the items you like and find them again anytime."
+      },
+      "chats": {
+        "title": "Log in to see your chats",
+        "message": "All your conversations with buyers and sellers live here."
+      },
+      "notifications": {
+        "title": "Log in for notifications",
+        "message": "Get updates on messages, offers and your listings."
+      },
+      "report": {
+        "title": "Log in to report",
+        "message": "Reports are linked to an account so our team can follow up."
+      },
+      "review": {
+        "title": "Log in to leave a review",
+        "message": "Reviews from real buyers help everyone trade safely."
+      },
+      "pin": {
+        "title": "Log in to pin stores",
+        "message": "Pinned stores show first on your home screen."
+      },
+      "map": {
+        "title": "Log in to view location",
+        "message": "See where the item is and plan a safe meetup nearby."
+      },
+      "voice": {
+        "title": "Log in to search by voice",
+        "message": "Say what you want and see matching items near you."
+      },
+      "support": {
+        "title": "Log in to contact support",
+        "message": "We reply inside the app, so you can follow your request."
+      },
+      "default": {
+        "title": "Log in to continue",
+        "message": "Pick your Google account. It takes just a tap."
+      },
+      "photoSearch": {
+        "title": "Log in to search by photo",
+        "message": "Photo search uses AI, so it needs a free KinBech account."
+      }
+    }
+  },
+  "signedIn": {
+    "setupTitle": "Set up your profile",
+    "setupText": "Add your name, photo and location. It takes a minute.",
+    "chooseTitle": "Choose how you sell",
+    "chooseText": "As an individual, or open your own shop.",
+    "chatTitle": "Start chatting",
+    "chatText": "Message sellers and buyers near you.",
+    "restoredTitle": "Account restored",
+    "restoredText": "Deletion was cancelled. Your listings and shop are visible again.",
+    "sellingShop": "Selling as a shop",
+    "sellingIndividual": "Selling as an individual",
+    "near": "Near {{location}}",
+    "addLocation": "Add your location to see deals nearby",
+    "memberSince": "Member since {{date}}",
+    "member": "KinBech member",
+    "soldBought": "{{sold}} sold · {{bought}} bought",
+    "synced": "Your chats, saved items and listings are synced",
+    "accountCreated": "ACCOUNT CREATED",
+    "signedIn": "SIGNED IN",
+    "welcomeNew": "Welcome to KinBech!",
+    "welcomeNewNamed": "Welcome to KinBech, {{name}}!",
+    "welcomeBack": "Welcome back!",
+    "welcomeBackNamed": "Welcome back, {{name}}!",
+    "setupCta": "Set up my profile",
+    "continue": "Continue",
+    "footNote": "Signed in securely with Google"
+  },
+  "welcome": {
+    "featureNearby": "Deals from people near you",
+    "featureAi": "Sell in seconds with AI help",
+    "featureSafe": "Chat, call and meet safely",
+    "close": "Close",
+    "greeting": "Welcome!",
+    "greetingNamed": "Welcome, {{name}}!",
+    "subtitle": "Welcome to Nepal's local marketplace. Here is what you can do:",
+    "cta": "Start Exploring"
+  },
+  "permissionPrompt": {
+    "notificationsTitle": "Notifications",
+    "notificationsBody": "Get buyer messages, calls and offers right away.",
+    "locationTitle": "Device location",
+    "locationBody": "See items and shops closest to you first.",
+    "allowedThanks": "Allowed. Thank you!",
+    "turnedOff": "Turned off. Tap Settings, then Permissions, and allow it.",
+    "allowed": "Allowed",
+    "settings": "Settings",
+    "allow": "Allow",
+    "allSet": "You're all set!",
+    "getMost": "Get the most out of KinBech",
+    "almostThere": "Almost there, one more",
+    "close": "Close",
+    "doneSub": "Buyers can reach you and nearby deals come first.",
+    "askSub": "Tap Allow so you never miss a buyer and see deals near you.",
+    "continue": "Continue",
+    "later": "Remind me later",
+    "footNote": "We only use these for chats, calls and nearby results."
+  },
+  "accountChoice": {
+    "adminTitle": "Admin panel",
+    "admin": "Admin",
+    "userTitle": "My KinBech account",
+    "buySellAs": "Buy and sell as {{name}}",
+    "buySellChat": "Buy, sell and chat",
+    "title": "Which account?",
+    "subtitle": "This Google account opens two KinBech accounts. Pick one to continue.",
+    "cancel": "Cancel"
+  },
+  "logoutConfirm": {
+    "close": "Close",
+    "yourAccount": "Your account",
+    "title": "Log out?",
+    "message": "You can sign back in anytime with your Google account.",
+    "logout": "Log out"
+  },
+  "login": {
+    "perkNearTitle": "Deals near you",
+    "perkNearText": "Buy and sell with people in your area",
+    "perkSafeTitle": "Chat and meet safely",
+    "perkSafeText": "Talk, call and plan a meetup in the app",
+    "close": "Close",
+    "oneTap": "One-tap sign in",
+    "freeToSell": "Free to sell",
+    "welcomeBack": "Welcome back",
+    "signInToContinue": "Sign in to continue",
+    "hint": "Pick your Google account to sign in or sign up",
+    "legal": "By continuing you agree to our <terms>Terms & Conditions</terms>, <privacy>Privacy Policy</privacy>, and <permissions>App Permissions</permissions>."
+  },
+  "developerOptions": {
+    "step1": "Tap \"Open Developer Settings\" below",
+    "step2": "Turn off the \"Developer options\" switch at the top",
+    "step3": "Come back to KinBech, it opens by itself",
+    "kicker": "SECURITY CHECK",
+    "title": "Turn off Developer Options",
+    "body": "Developer Options are on in this phone. To keep your account, chats and payments safe, KinBech works only when they are off.",
+    "stillOn": "Developer Options are still on. Please switch them off.",
+    "openSettings": "Open Developer Settings",
+    "turnedOff": "I have turned it off"
+  },
+  "onboarding": {
+    "skip": "Skip",
+    "next": "Next",
+    "getStarted": "Get Started",
+    "slide1": {
+      "kicker": "Buy nearby",
+      "title": "Find Deals\nNear You",
+      "body": "Phones, furniture, bikes and more from people in your area.",
+      "chip1": "Near you",
+      "chip2": "New daily",
+      "chip3": "Browse free"
+    },
+    "slide2": {
+      "kicker": "Sell fast",
+      "title": "Sell in\nSeconds",
+      "body": "Snap a photo and AI writes the title, details and a fair price for you.",
+      "chip1": "1 photo",
+      "chip2": "AI details",
+      "chip3": "Fair price"
+    },
+    "slide3": {
+      "kicker": "Safe deals",
+      "title": "Chat & Meet\nSafely",
+      "body": "Talk to sellers inside KinBech, then meet in a public place to check the item.",
+      "chip1": "In-app chat",
+      "chip2": "Calls",
+      "chip3": "Public meetups"
+    },
+    "slide4": {
+      "kicker": "Trusted",
+      "title": "Trusted Sellers,\nPay Your Way",
+      "body": "Buy from verified shops with real ratings and pay in person, your way.",
+      "chip1": "Verified",
+      "chip2": "Ratings",
+      "chip3": "Cash · eSewa · Khalti"
+    }
+  },
+  "editProfile": {
+    "permissionTitle": "Permission Required",
+    "photoPermission": "Please grant photo library permissions to update your profile photo.",
+    "errorTitle": "Error",
+    "pickFailed": "Failed to pick image. Please try again.",
+    "locationPermission": "Please grant location permissions to set your current location.",
+    "locationErrorTitle": "Location Error",
+    "locationFailed": "Failed to get your location. You can enter it manually.",
+    "nameRequired": "Please enter your name",
+    "photoUploadFailed": "Photo Upload Failed",
+    "updateFailed": "Update Failed",
+    "saveFailed": "Unable to save changes. Please try again.",
+    "savedTitle": "Changes Saved",
+    "savedMessage": "Your profile has been updated successfully.",
+    "saveError": "Something went wrong while saving. Please try again.",
+    "title": "Edit profile",
+    "yourName": "Your name",
+    "individualSeller": "INDIVIDUAL SELLER",
+    "changePhoto": "Change profile photo",
+    "personalInfo": "Personal info",
+    "personalInfoSub": "Shown on your listings and chats",
+    "fullName": "Full name",
+    "fullNamePlaceholder": "Enter your full name",
+    "bio": "Bio",
+    "bioPlaceholder": "Tell buyers a little about yourself",
+    "contact": "Contact",
+    "contactSub": "Your login number can't be changed",
+    "phone": "Phone number",
+    "verified": "Verified",
+    "location": "Location",
+    "locationSub": "Helps nearby buyers find your items",
+    "cityArea": "City / area",
+    "cityPlaceholder": "e.g. Kathmandu, Nepal",
+    "gps": "GPS",
+    "visibilityNote": "Your name, photo and location are visible to other KinBech users when you buy or sell.",
+    "save": "Save changes"
+  },
+  "savedAddresses": {
+    "labels": {
+      "home": "Home",
+      "work": "Work",
+      "meetup": "Meetup",
+      "other": "Other"
+    },
+    "hints": {
+      "home": "Where you live",
+      "work": "Office or shop",
+      "meetup": "Public meeting spot",
+      "other": "Anything else"
+    },
+    "locationPermissionTitle": "Location permission",
+    "locationPermission": "Allow location access to fill the address for you.",
+    "notFoundTitle": "Address not found",
+    "notFound": "We could not read an address here. Please type it.",
+    "locationErrorTitle": "Location error",
+    "locationError": "Could not get your location. Please type the address.",
+    "requiredTitle": "Address required",
+    "required": "Add a street, landmark, or area name.",
+    "couldNotSave": "Could not save",
+    "updated": "Address updated",
+    "saved": "Address saved",
+    "savedMessage": "This location is ready for meetups and listings.",
+    "couldNotUpdate": "Could not update",
+    "mapsFailedTitle": "Could not open maps",
+    "mapsFailed": "No maps app was found on this phone.",
+    "removeTitle": "Remove address?",
+    "removeMessage": "{{label}} will be deleted from your saved locations.",
+    "remove": "Remove",
+    "couldNotDelete": "Could not delete",
+    "cancel": "Cancel",
+    "default": "Default",
+    "map": "Map",
+    "edit": "Edit",
+    "deleteA11y": "Delete address",
+    "title": "Saved Addresses",
+    "subtitle": "Places you reuse for meetups and listings",
+    "addAddress": "Add address",
+    "statSaved": "Saved",
+    "statCity_one": "City",
+    "statCity_other": "Cities",
+    "emptyTitle": "No saved addresses yet",
+    "emptyBody": "Save home, work, or a public meetup spot so you can reuse it when posting or confirming a deal.",
+    "yourPlaces": "Your places",
+    "addAnother": "Add another address",
+    "tipTitle": "Meet safely",
+    "tipText": "Use busy public places for exchanges and keep your exact home address private until you trust the other person.",
+    "loading": "Loading addresses",
+    "editTitle": "Edit address",
+    "newTitle": "New address",
+    "locating": "Finding your location…",
+    "useCurrent": "Use my current location",
+    "address": "Address",
+    "addressPlaceholder": "Street, landmark, or area",
+    "city": "City",
+    "cityPlaceholder": "Kathmandu, Pokhara…",
+    "useDefault": "Use as default",
+    "useDefaultHint": "Picked first when you post or plan a meetup",
+    "saving": "Saving…",
+    "saveChanges": "Save changes",
+    "saveAddress": "Save address"
+  },
+  "profileSetup": {
+    "types": {
+      "individual": {
+        "title": "Individual",
+        "desc": "Sell your own items",
+        "perk1": "Free",
+        "perk2": "Post in seconds",
+        "perk3": "Chat with buyers"
+      },
+      "shop": {
+        "title": "Store",
+        "desc": "Run your shop online",
+        "perk1": "Store page",
+        "perk2": "Sales analytics",
+        "perk3": "Verified badge"
+      }
+    },
+    "steps": {
+      "photo": "Photo",
+      "name": "Name",
+      "location": "Location",
+      "storeName": "Store name",
+      "category": "Category"
+    },
+    "nameError": "Please enter your name",
+    "locationError": "Please add your city or area",
+    "shopNameError": "Please enter your store name",
+    "permissionTitle": "Permission Required",
+    "cameraPermission": "Please allow camera access to take a profile photo.",
+    "libraryPermission": "Please grant camera roll permissions to upload a profile photo.",
+    "errorTitle": "Error",
+    "pickFailed": "Failed to pick image. Please try again.",
+    "locationPermission": "Please grant location permissions to set your current location.",
+    "locationErrorTitle": "Location Error",
+    "locationFailed": "Failed to get your location. Please enter it manually.",
+    "finishTitle": "Finish setting up",
+    "finishMessage": "Choose Individual or Store and tap Complete Profile to start using KinBech.",
+    "continueSetup": "Continue setup",
+    "logout": "Log out",
+    "nameRequiredTitle": "Name Required",
+    "nameRequired": "Please enter your name to continue.",
+    "locationRequiredTitle": "Location Required",
+    "locationRequired": "Please enter your location to continue.",
+    "storeNameRequiredTitle": "Store name required",
+    "storeNameRequired": "Please enter your store name to continue as a shop owner.",
+    "categoryRequiredTitle": "Store category required",
+    "categoryRequired": "Please choose what your store sells.",
+    "photoUploadFailed": "Photo Upload Failed",
+    "storeDetails": "Store details",
+    "completeFailed": "Failed to complete profile. Please try again.",
+    "badge": "WELCOME TO KINBECH",
+    "pctDone": "{{pct}}% done",
+    "title": "Set up your profile",
+    "subtitle": "A complete profile gets more trust and faster replies from buyers nearby.",
+    "sellAs": "I want to sell as",
+    "storePreview": "Your store preview",
+    "howOthersSee": "How others see you",
+    "yourStoreName": "Your store name",
+    "yourName": "Your name",
+    "addLocation": "Add your location",
+    "phoneVerified": "Phone verified",
+    "change": "Change",
+    "uploadLogo": "Upload logo",
+    "uploadPhoto": "Upload photo",
+    "camera": "Camera",
+    "personalDetails": "Personal details",
+    "ownerSub": "The owner behind the store",
+    "personalSub": "Shown on your listings and chats",
+    "ownerName": "Owner name",
+    "fullName": "Full name",
+    "namePlaceholder": "Enter your name",
+    "email": "Email",
+    "phone": "Phone number",
+    "emailHint": "From your Google account, used to sign in",
+    "phoneHint": "Verified and used to sign in",
+    "verified": "Verified",
+    "location": "Location",
+    "locationPlaceholder": "City or area, e.g. Barahathawa",
+    "gpsHint": "Detected from your GPS — shows you to nearby buyers",
+    "detectHint": "Type your city or tap Detect",
+    "gps": "GPS",
+    "detect": "Detect",
+    "storeDetailsSub": "Helps buyers find your shop on Explore",
+    "storeName": "Store name",
+    "storeNamePlaceholder": "e.g. Mobile Hub",
+    "whatSell": "What does your store sell?",
+    "pickCategory": "Pick a category",
+    "storeAddress": "Store address",
+    "streetIn": "Street, {{location}}",
+    "streetCity": "Street, city",
+    "storeAddressHint": "Leave empty to use your location",
+    "storePhone": "Store phone (optional)",
+    "storePhoneHint": "Hidden from buyers until you turn on Show phone number in Privacy",
+    "openingHours": "Opening hours",
+    "open24": "Open 24 hours",
+    "taxTitle": "Tax details (optional)",
+    "taxHint": "Add PAN or VAT now or later to get a verified store badge",
+    "pan": "PAN number",
+    "vat": "VAT number",
+    "optional": "Optional",
+    "editLater": "You can edit everything later from Profile → Edit profile.",
+    "editLaterShop": "You can edit everything later from Profile → Edit profile, including your banner and store hours.",
+    "settingUp": "Setting up...",
+    "createStore": "Create my store",
+    "complete": "Complete profile",
+    "allSet": "All set — you are ready to go!",
+    "stepsLeft_one": "{{count}} step left",
+    "stepsLeft_other": "{{count}} steps left",
+    "photoOptional": "photo is optional"
+  },
+  "privacy": {
+    "status": {
+      "pending": "Pending",
+      "reviewed": "In review",
+      "resolved": "Resolved",
+      "dismissed": "Dismissed"
+    },
+    "reason": {
+      "spam": "Spam",
+      "fakeListing": "Fake listing",
+      "inappropriate": "Inappropriate",
+      "notAvailable": "Not available",
+      "scam": "Scam or fraud",
+      "noShow": "No-show",
+      "other": "Other"
+    },
+    "legal": {
+      "policy": "Privacy Policy",
+      "policyHint": "What we collect and why",
+      "permissions": "App permissions & data use",
+      "permissionsHint": "Camera, location, notifications",
+      "hub": "All legal & policy pages",
+      "hubHint": "Terms, community rules and more"
+    },
+    "activeNow": "Active now",
+    "activeMin_one": "Active {{count}} min ago",
+    "activeMin_other": "Active {{count}} min ago",
+    "activeHours_one": "Active {{count}}h ago",
+    "activeHours_other": "Active {{count}}h ago",
+    "activeDays_one": "Active {{count}} day ago",
+    "activeDays_other": "Active {{count}} days ago",
+    "revokeTitle": "Sign out this device?",
+    "revokeMessage": "{{device}} will need to log in again with OTP.",
+    "thisDeviceLower": "This device",
+    "cancel": "Cancel",
+    "signOut": "Sign out",
+    "revokeFailed": "Could not sign out device",
+    "exportFailed": "Could not download your data",
+    "tryAgain": "Please try again.",
+    "exportDialog": "Save your KinBech data",
+    "savedTitle": "Saved",
+    "savedMessage": "Your data file was saved to app storage.",
+    "saveFileFailed": "Could not save the file",
+    "saveFileFailedMessage": "Please check your storage and try again.",
+    "deleteFailed": "Could not delete account",
+    "deleteScheduledTitle": "Account deletion scheduled",
+    "deleteScheduledMessage": "Your account will be deleted in 30 days. Sign in again before then to cancel.",
+    "ok": "OK",
+    "deleteConfirmTitle": "Delete your account?",
+    "deleteConfirmMessage": "You will be signed out on every device and your listings and shop will be hidden right away. After 30 days your account is permanently deleted. Sign in again before then to cancel.",
+    "delete": "Delete",
+    "unblockTitle": "Unblock User?",
+    "unblockMessage": "{{name}} will be able to message and call you again.",
+    "thisUser": "This user",
+    "unblock": "Unblock",
+    "unblockFailed": "Could not unblock",
+    "unblockedTitle": "User Unblocked",
+    "unblockedMessage": "This user has been removed from your blocked list.",
+    "somethingWrong": "Something went wrong. Please try again.",
+    "updateFailed": "Could not update",
+    "checks": {
+      "phone": "Phone number",
+      "phoneVisible": "Visible to buyers",
+      "phoneHidden": "Hidden, chat only",
+      "address": "Exact address",
+      "addressValue": "Never shown on KinBech",
+      "devices": "Signed-in devices",
+      "onlyThisDevice": "Only this device",
+      "otherDevices_one": "{{count}} other device, review below",
+      "otherDevices_other": "{{count}} other devices, review below",
+      "login": "Login",
+      "loginValue": "OTP needed on every new device"
+    },
+    "level": {
+      "strong": "Strong",
+      "good": "Good",
+      "needsLook": "Needs a look"
+    },
+    "areaHidden": "Area hidden",
+    "phoneHidden": "Phone hidden",
+    "showPhone": "Show phone number",
+    "showPhoneBody": "Off by default. Covers your personal and store phone/WhatsApp. Turn on only if you want buyers to call you outside the app.",
+    "showCity": "Show city on listings",
+    "showCityBody": "Lets nearby buyers see your area. Your exact address stays private.",
+    "title": "Privacy & Security",
+    "subtitle": "Choose what people see and keep your account safe",
+    "statDevices": "Devices",
+    "statBlocked": "Blocked",
+    "statReports": "Reports",
+    "protection": "Account protection",
+    "protectionSub": "{{ok}} of {{total}} checks look good",
+    "visibility": "Profile visibility",
+    "visibilitySub": "Control what other people can see",
+    "whatBuyersSee": "What buyers see",
+    "you": "You",
+    "devices": "Signed-in devices",
+    "devicesSub": "Sign out any device you don't recognise",
+    "noDevices": "No devices listed yet",
+    "noDevicesBody": "Device list appears after your next login on each phone.",
+    "unknownDevice": "Unknown device",
+    "thisDevice": "This device",
+    "blockedUsers": "Blocked users",
+    "blockedSub": "They can't reach you with what you blocked",
+    "noBlocked": "No blocked users",
+    "noBlockedBody": "Open a chat, tap ⋮ and choose Block. You can block messages, calls, or both.",
+    "unknownUser": "Unknown User",
+    "messagesCallsBlocked": "Messages & calls blocked",
+    "yourReports": "Your reports",
+    "reportsSub": "Our team reviews every report",
+    "noReports": "No reports submitted",
+    "noReportsBody": "You can report listings, messages or people that break KinBech community rules.",
+    "report": "Report",
+    "noListing": "No listing attached",
+    "legalDocs": "Legal documents",
+    "legalDocsSub": "Privacy, permissions and your rights",
+    "yourData": "Your data",
+    "yourDataSub": "Get a copy or remove your account",
+    "download": "Download my data",
+    "downloadBody": "Profile, listings and chats as a JSON file",
+    "deletionPolicy": "Account deletion policy",
+    "deletionPolicyBody": "What happens to your data and when",
+    "deleteAccount": "Delete account",
+    "deleteBody": "Your listings and shop are hidden right away. Sign in within 30 days to cancel, after that everything is permanently deleted.",
+    "deleteMyAccount": "Delete my account"
+  },
+  "profile": {
+    "levels": {
+      "top": {
+        "label": "Top Seller",
+        "tip": "You are one of the most trusted sellers on KinBech. Your badge shows on your listings."
+      },
+      "trusted": {
+        "label": "Trusted Seller",
+        "tip": "Buyers see your Trusted Seller badge. Keep replying fast to reach Top Seller."
+      },
+      "standard": {
+        "label": "Seller",
+        "tip": "Reply quickly, keep listings up to date and complete deals to earn the Trusted Seller badge."
+      },
+      "new": {
+        "label": "New seller",
+        "tip": "Complete a few deals and reply to buyers to build your level."
+      },
+      "watch": {
+        "label": "Needs attention",
+        "tip": "Some buyers had a poor experience. Reply faster and keep listings accurate. For now you can post up to 3 listings a day."
+      },
+      "restricted": {
+        "label": "Limited",
+        "tip": "New listings are checked by our team before going live. Reply to buyers and keep listings accurate to lift this."
+      }
+    },
+    "individualSeller": "Individual seller",
+    "storeAccount": "Store account",
+    "guestPerks": {
+      "chatTitle": "Chat with buyers and sellers",
+      "chatHint": "Ask questions and plan a meetup",
+      "saveTitle": "Save items you like",
+      "saveHint": "Find them again anytime",
+      "sellTitle": "Sell for free",
+      "sellHint": "Post an item in a minute"
+    },
+    "helpCenter": "Help Center",
+    "helpCenterGuestHint": "FAQs and how KinBech works",
+    "safeTips": "Safe buying tips",
+    "safeTipsHint": "Meet, check and pay safely",
+    "legal": "Legal & Policies",
+    "legalHint": "Terms, privacy and permissions",
+    "title": "Profile",
+    "guestWelcome": "Welcome to KinBech",
+    "guestSub": "Buy and sell with people near you",
+    "guestCardTitle": "Log in to get more from KinBech",
+    "loginCta": "Log in or sign up",
+    "preferences": "Preferences",
+    "darkMode": "Dark mode",
+    "darkModeHint": "Easier on the eyes at night",
+    "helpSafety": "Help & Safety",
+    "footer": "Buy and sell nearby",
+    "footerVersion": "Buy and sell nearby · v{{version}}",
+    "attention": {
+      "review_one": "{{count}} in review",
+      "review_other": "{{count}} in review",
+      "hidden_one": "{{count}} hidden",
+      "hidden_other": "{{count}} hidden",
+      "confirm_one": "{{count}} to confirm",
+      "confirm_other": "{{count}} to confirm"
+    },
+    "dealsDone_one": "{{count}} deal done",
+    "dealsDone_other": "{{count}} deals done",
+    "new": "New",
+    "stats": {
+      "active": "Active",
+      "sold": "Sold",
+      "bought": "Bought",
+      "rating": "Rating"
+    },
+    "qa": {
+      "myStore": "My Store",
+      "myListings": "My Listings",
+      "shopStats": "Shop Stats",
+      "shopQr": "Shop QR",
+      "saved": "Saved",
+      "wallet": "Wallet",
+      "invite": "Invite",
+      "recent": "Recent"
+    },
+    "sections": {
+      "account": "Account",
+      "preferences": "Preferences",
+      "support": "Support"
+    },
+    "menu": {
+      "editStore": "Edit Store Profile",
+      "editStoreHint": "Store name, logo and details",
+      "editProfile": "Edit Profile",
+      "editProfileHint": "Name, photo and bio",
+      "address": "Address & Location",
+      "addressHint": "Your area and meetup places",
+      "payment": "Payment Methods",
+      "paymentHint": "eSewa, Khalti, bank or cash",
+      "plans": "Plans & post limits",
+      "plansHint": "Posts left today and seller plans",
+      "bills": "Plan bills",
+      "billsHint": "Payment history and receipts",
+      "notifications": "Notifications",
+      "notificationsHint": "Messages, offers and listing updates",
+      "callSettings": "Call settings",
+      "callSettingsHint": "Ring when the app is closed or locked",
+      "settings": "Settings",
+      "settingsHint": "Theme, privacy and app settings",
+      "helpCenterMenu": "Help Center",
+      "helpCenterMenuHint": "FAQs and contact support"
+    },
+    "defaultName": "KinBech User",
+    "owner": "Owner: {{name}}",
+    "myStore": "My Store",
+    "myProfile": "My Profile",
+    "levelA11y": "Seller level: {{level}}. Tap for details.",
+    "verified": "Verified",
+    "since": "Since {{date}}",
+    "accountStatus": "Account status",
+    "needsAttention_one": "{{count}} listing needs attention",
+    "needsAttention_other": "{{count}} listings need attention",
+    "tapToSeeWhy": "{{details}}. Tap to see why.",
+    "quickActions": "Quick actions",
+    "switchAdmin": "Switch to admin panel",
+    "switchAdminHint": "Same Google account · no need to log out",
+    "logout": "Log out",
+    "levelTitle": "Seller level: {{level}}",
+    "ok": "OK"
+  }
+}

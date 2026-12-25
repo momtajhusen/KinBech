@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import i18n from 'i18next';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import KinBechCall from '../../modules/kinbech-call';
 import { resolveMediaUrl } from '../utils/listing';
@@ -73,19 +74,19 @@ export async function readCallSetupSteps() {
     {
       key: 'notifications',
       icon: 'notifications',
-      title: 'Call notifications',
-      hint: 'Lets KinBech ring and show who is calling.',
+      title: i18n.t('callSetup.steps.notifications.title'),
+      hint: i18n.t('callSetup.steps.notifications.hint'),
       action: 'notifications',
-      cta: 'Turn on',
+      cta: i18n.t('callSetup.steps.notifications.cta'),
       done: Boolean(state.notifications),
     },
     {
       key: 'fullScreen',
       icon: 'phone-portrait',
-      title: 'Calls on lock screen',
-      hint: 'Incoming calls open over the lock screen.',
+      title: i18n.t('callSetup.steps.fullScreen.title'),
+      hint: i18n.t('callSetup.steps.fullScreen.hint'),
       action: 'fullScreen',
-      cta: 'Allow',
+      cta: i18n.t('callSetup.steps.fullScreen.cta'),
       done: Boolean(state.fullScreen),
     },
   ];

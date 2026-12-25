@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import Icon from '../../components/Icon';
 import {
   AdminActions,
@@ -22,6 +23,7 @@ import { useAdminStyles as useThemedStyles, useAdminTheme as useTheme } from '..
 import { formatDateTime, timeAgo, waitingFor } from '../../utils/admin';
 
 export default function AdminSupportScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [status, setStatus] = useState('open');
@@ -33,7 +35,7 @@ export default function AdminSupportScreen({ navigation }) {
     const { data, error } = await api.adminSupportTickets({ status, q, page });
     if (error) return { error };
     return {
-      items: (data?.tickets || []).map((t) => ({ ...t, id: String(t.id || t._id) })),
+      items: (data?.tickets || []).map((ticket) => ({ ...ticket, id: String(ticket.id || ticket._id) })),
       total: data?.total,
       totalPages: data?.totalPages,
       extra: data?.counts || null,
@@ -56,12 +58,12 @@ export default function AdminSupportScreen({ navigation }) {
 
   const reply = async (ticket) => {
     const text = await ask({
-      title: `Reply to ${ticket.name || 'user'}`,
-      message: 'The user sees this reply in the app.',
-      placeholder: 'Write your reply',
+      title: t('adminSupport.replyTitle', { name: ticket.name || t('adminSupport.userFallback') }),
+      message: t('adminSupport.replyMessage'),
+      placeholder: t('adminSupport.replyPlaceholder'),
       initial: ticket.reply || '',
       required: true,
-      confirmText: 'Send & resolve',
+      confirmText: t('adminSupport.sendResolve'),
       maxLength: 1000,
     });
     if (text === null) return;
@@ -70,11 +72,11 @@ export default function AdminSupportScreen({ navigation }) {
 
   const note = async (ticket) => {
     const text = await ask({
-      title: 'Internal note',
-      message: 'Only admins see this.',
-      placeholder: 'Add a note',
+      title: t('adminSupport.noteTitle'),
+      message: t('adminSupport.noteMessage'),
+      placeholder: t('adminSupport.notePlaceholder'),
       initial: ticket.adminNote || '',
-      confirmText: 'Save note',
+      confirmText: t('adminSupport.saveNote'),
       maxLength: 1000,
     });
     if (text === null) return;
@@ -88,12 +90,12 @@ export default function AdminSupportScreen({ navigation }) {
           <Icon name="chatbubble-ellipses" size={16} color={colors.info} />
         </Pulse>
         <View style={styles.flex1}>
-          <Text style={styles.subject} numberOfLines={2}>{item.subject || 'Support request'}</Text>
+          <Text style={styles.subject} numberOfLines={2}>{item.subject || t('adminSupport.defaultSubject')}</Text>
           <View style={styles.timeRow}>
             <Icon name="time-outline" size={11} color={colors.textMuted} />
             <Text style={styles.meta}>
               {timeAgo(item.createdAt)}
-              {item.status === 'open' ? ` · waiting ${waitingFor(item.createdAt)}` : ''}
+              {item.status === 'open' ? ` · ${t('adminCommon.waiting', { time: waitingFor(item.createdAt) })}` : ''}
             </Text>
           </View>
         </View>
@@ -112,7 +114,7 @@ export default function AdminSupportScreen({ navigation }) {
         <View style={styles.replyBox}>
           <View style={styles.replyHead}>
             <Icon name="return-down-forward" size={12} color={colors.success} />
-            <Text style={styles.replyLabel}>Your reply{item.repliedAt ? ` · ${timeAgo(item.repliedAt)}` : ''}</Text>
+            <Text style={styles.replyLabel}>{t('adminSupport.yourReply')}{item.repliedAt ? ` · ${timeAgo(item.repliedAt)}` : ''}</Text>
           </View>
           <Text style={styles.replyText}>{item.reply}</Text>
         </View>
@@ -126,17 +128,17 @@ export default function AdminSupportScreen({ navigation }) {
 
       <AdminActions
         actions={[
-          { label: item.reply ? 'Edit reply' : 'Reply', icon: 'send', tone: 'success', solid: !item.reply, onPress: () => reply(item) },
+          { label: item.reply ? t('adminSupport.editReply') : t('adminSupport.reply'), icon: 'send', tone: 'success', solid: !item.reply, onPress: () => reply(item) },
           item.phone && {
-            label: 'Call',
+            label: t('adminCommon.call'),
             icon: 'call',
             tone: 'info',
             onPress: () => Linking.openURL(`tel:${String(item.phone).replace(/\s+/g, '')}`),
           },
-          { label: 'Note', icon: 'create', tone: 'muted', onPress: () => note(item) },
+          { label: t('adminSupport.note'), icon: 'create', tone: 'muted', onPress: () => note(item) },
           item.status === 'open'
-            ? { label: 'Resolve', icon: 'checkmark-done', tone: 'success', onPress: () => save(item, { status: 'resolved' }) }
-            : { label: 'Reopen', icon: 'refresh', tone: 'warning', onPress: () => save(item, { status: 'open' }) },
+            ? { label: t('adminSupport.resolve'), icon: 'checkmark-done', tone: 'success', onPress: () => save(item, { status: 'resolved' }) }
+            : { label: t('adminCommon.reopen'), icon: 'refresh', tone: 'warning', onPress: () => save(item, { status: 'open' }) },
         ]}
       />
     </AdminCard>
@@ -148,17 +150,17 @@ export default function AdminSupportScreen({ navigation }) {
         list={list}
         renderItem={renderItem}
         emptyIcon="headset"
-        emptyTitle={status === 'open' ? 'No open tickets' : 'No tickets here'}
-        emptyBody="Messages users send from Help & Support show up here."
+        emptyTitle={status === 'open' ? t('adminSupport.emptyOpen') : t('adminSupport.emptyOther')}
+        emptyBody={t('adminSupport.emptyBody')}
         header={
           <>
-            <AdminHeader icon="headset" title="Support" subtitle="Help requests from users" onBack={() => navigation.goBack()} />
-            <AdminSearch value={query} onChangeText={setQuery} placeholder="Search name, phone or subject" />
+            <AdminHeader icon="headset" title={t('adminSupport.title')} subtitle={t('adminSupport.subtitle')} onBack={() => navigation.goBack()} />
+            <AdminSearch value={query} onChangeText={setQuery} placeholder={t('adminSupport.search')} />
             <AdminChips
               options={[
-                { value: 'open', label: 'Open', icon: 'mail', count: counts.open },
-                { value: 'resolved', label: 'Resolved', icon: 'checkmark-circle', count: counts.resolved },
-                { value: '', label: 'All', icon: 'apps' },
+                { value: 'open', label: t('adminSupport.filters.open'), icon: 'mail', count: counts.open },
+                { value: 'resolved', label: t('adminSupport.filters.resolved'), icon: 'checkmark-circle', count: counts.resolved },
+                { value: '', label: t('adminSupport.filters.all'), icon: 'apps' },
               ]}
               value={status}
               onChange={setStatus}

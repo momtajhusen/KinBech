@@ -10,6 +10,8 @@ import Icon from '../components/Icon';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
+import i18n from 'i18next';
 import ScreenLoader from '../components/ScreenLoader';
 import { api } from '../services/api';
 import { formatPrice, resolveMediaUrl } from '../utils/listing';
@@ -18,29 +20,32 @@ import { openItemDetail, ROUTES } from '../navigation/helpers';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 import { usePullRefresh, refreshControl } from '../hooks/usePullRefresh';
 import EmptyState from '../components/EmptyState';
+import GroupBuyStatsCard from '../components/GroupBuyStatsCard';
+import FlashDealStatsCard from '../components/FlashDealStatsCard';
+import CheckInStatsCard from '../components/CheckInStatsCard';
 
 const PERIODS = [
-  { key: 'daily', label: 'Today', compare: 'vs yesterday' },
-  { key: 'weekly', label: '7 days', compare: 'vs previous 7 days' },
-  { key: 'monthly', label: '30 days', compare: 'vs previous 30 days' },
+  { key: 'daily', label: 'shopDashboard.periodToday', compare: 'shopDashboard.compareYesterday' },
+  { key: 'weekly', label: 'shopDashboard.period7', compare: 'shopDashboard.comparePrev7' },
+  { key: 'monthly', label: 'shopDashboard.period30', compare: 'shopDashboard.comparePrev30' },
 ];
 
 const CHART_MODES = [
-  { key: 'sales', label: 'Sales', icon: 'cash-outline' },
-  { key: 'views', label: 'Views', icon: 'eye-outline' },
-  { key: 'chats', label: 'Chats', icon: 'chatbubbles-outline' },
+  { key: 'sales', label: 'shopDashboard.modeSales', icon: 'cash-outline' },
+  { key: 'views', label: 'shopDashboard.modeViews', icon: 'eye-outline' },
+  { key: 'chats', label: 'shopDashboard.modeChats', icon: 'chatbubbles-outline' },
 ];
 
 const PRODUCT_TABS = [
-  { key: 'best', label: 'Top 5' },
-  { key: 'worst', label: 'Needs work' },
-  { key: 'conversion', label: 'Views vs sales' },
+  { key: 'best', label: 'shopDashboard.tabTop5' },
+  { key: 'worst', label: 'shopDashboard.tabNeedsWork' },
+  { key: 'conversion', label: 'shopDashboard.tabViewsVsSales' },
 ];
 
 const INSIGHT_TABS = [
-  { key: 'areas', label: 'Areas' },
-  { key: 'hours', label: 'Active hours' },
-  { key: 'categories', label: 'Categories' },
+  { key: 'areas', label: 'shopDashboard.tabAreas' },
+  { key: 'hours', label: 'shopDashboard.tabActiveHours' },
+  { key: 'categories', label: 'shopDashboard.tabCategories' },
 ];
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -66,7 +71,9 @@ function pct(part, whole) {
 function dayLabel(dateKey, short) {
   const d = new Date(`${dateKey}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return dateKey;
-  return short ? WEEKDAYS[d.getUTCDay()] : `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+  return short
+    ? i18n.t(`shopDashboard.weekdays.${WEEKDAYS[d.getUTCDay()]}`)
+    : i18n.t('shopDashboard.dayMonth', { day: d.getUTCDate(), month: i18n.t(`shopDashboard.months.${MONTHS[d.getUTCMonth()]}`) });
 }
 
 function chartValue(row, mode) {
@@ -76,13 +83,14 @@ function chartValue(row, mode) {
 }
 
 function TrendChip({ trend, styles, colors, light }) {
+  const { t } = useTranslation();
   if (!trend) return null;
   const { changePct, current } = trend;
   if (changePct == null) {
     if (!current) return null;
     return (
       <View style={[styles.trendChip, light ? styles.trendChipLight : { backgroundColor: `${colors.info}1A` }]}>
-        <Text style={[styles.trendText, { color: light ? colors.white : colors.info }]}>New</Text>
+        <Text style={[styles.trendText, { color: light ? colors.white : colors.info }]}>{t('shopDashboard.new')}</Text>
       </View>
     );
   }
@@ -99,6 +107,7 @@ function TrendChip({ trend, styles, colors, light }) {
 }
 
 function Tabs({ tabs, value, onChange, styles }) {
+  const { t } = useTranslation();
   return (
     <View style={styles.tabs}>
       {tabs.map((tab) => {
@@ -110,7 +119,7 @@ function Tabs({ tabs, value, onChange, styles }) {
             onPress={() => onChange(tab.key)}
           >
             <Text style={[styles.tabText, active && styles.tabTextActive]} numberOfLines={1}>
-              {tab.label}
+              {t(tab.label)}
             </Text>
           </Pressable>
         );
@@ -136,6 +145,7 @@ function Kpi({ icon, tint, value, label, trend, sub, styles, colors }) {
 }
 
 function ActivityChart({ chart, mode, colors, styles }) {
+  const { t } = useTranslation();
   const [selected, setSelected] = useState(null);
   const rows = useMemo(() => (chart || []).slice(-30), [chart]);
   const values = rows.map((row) => chartValue(row, mode));
@@ -148,7 +158,7 @@ function ActivityChart({ chart, mode, colors, styles }) {
   const focus = selected != null && rows[selected] ? selected : null;
 
   if (!rows.length) {
-    return <Text style={styles.emptyText}>No data for this period yet.</Text>;
+    return <Text style={styles.emptyText}>{t('shopDashboard.noDataPeriod')}</Text>;
   }
 
   return (
@@ -161,14 +171,14 @@ function ActivityChart({ chart, mode, colors, styles }) {
           <Text style={styles.chartCaption}>
             {focus != null
               ? dayLabel(rows[focus].date, false)
-              : `Total · last ${rows.length} days`}
+              : t('shopDashboard.totalLastDays', { count: rows.length })}
           </Text>
         </View>
         {total > 0 && focus == null ? (
           <View style={styles.bestDay}>
             <Icon name="trophy-outline" size={12} color={tint} />
             <Text style={styles.bestDayText}>
-              Best {dayLabel(rows[bestIndex].date, short)} · {mode === 'sales' ? compactPrice(values[bestIndex]) : values[bestIndex]}
+              {t('shopDashboard.bestDay', { day: dayLabel(rows[bestIndex].date, short) })} · {mode === 'sales' ? compactPrice(values[bestIndex]) : values[bestIndex]}
             </Text>
           </View>
         ) : null}
@@ -217,6 +227,7 @@ function ActivityChart({ chart, mode, colors, styles }) {
 }
 
 function ProductRow({ item, rank, colors, styles, onPress, showHint }) {
+  const { t } = useTranslation();
   const sold = item.sold || item.status === 'sold';
   return (
     <Pressable style={({ pressed }) => [styles.productRow, pressed && styles.pressed]} onPress={onPress}>
@@ -233,7 +244,7 @@ function ProductRow({ item, rank, colors, styles, onPress, showHint }) {
           <Text style={styles.productTitle} numberOfLines={1}>{item.title}</Text>
           {sold ? (
             <View style={styles.soldTag}>
-              <Text style={styles.soldTagText}>SOLD</Text>
+              <Text style={styles.soldTagText}>{t('shopDashboard.soldTag')}</Text>
             </View>
           ) : null}
         </View>
@@ -279,6 +290,7 @@ function BarRow({ label, value, sub, ratio, tint, styles }) {
 }
 
 function HourHeat({ hours, colors, styles }) {
+  const { t } = useTranslation();
   const max = Math.max(...(hours || []).map((h) => h.count || 0), 1);
   return (
     <View style={styles.hourWrap}>
@@ -291,8 +303,8 @@ function HourHeat({ hours, colors, styles }) {
         ))}
       </View>
       <View style={styles.hourLabels}>
-        {['12am', '6am', '12pm', '6pm', '11pm'].map((label) => (
-          <Text key={label} style={styles.axisText}>{label}</Text>
+        {['hour12am', 'hour6am', 'hour12pm', 'hour6pm', 'hour11pm'].map((label) => (
+          <Text key={label} style={styles.axisText}>{t(`shopDashboard.${label}`)}</Text>
         ))}
       </View>
     </View>
@@ -300,6 +312,7 @@ function HourHeat({ hours, colors, styles }) {
 }
 
 export default function ShopDashboardScreen({ navigation }) {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -317,7 +330,7 @@ export default function ShopDashboardScreen({ navigation }) {
     const { data: res, error: err } = await api.getMyShopAnalytics(period);
     setLoading(false);
     if (err) {
-      setError(err.message || 'Could not load shop analytics');
+      setError(err.message || i18n.t('shopDashboard.loadError'));
       setData(null);
       return;
     }
@@ -359,42 +372,42 @@ export default function ShopDashboardScreen({ navigation }) {
       : (data?.conversionReport || []).slice(0, 8);
 
   const healthItems = inventory ? [
-    { key: 'active', icon: 'cube-outline', label: 'Active', value: inventory.active, tint: colors.primary },
-    { key: 'sold', icon: 'bag-check-outline', label: 'Sold', value: inventory.sold, tint: colors.success },
-    { key: 'noViews', icon: 'eye-off-outline', label: 'No views', value: inventory.noViews, tint: colors.warning, warn: true },
-    { key: 'noInquiries', icon: 'chatbubble-ellipses-outline', label: 'No chats', value: inventory.noInquiries, tint: colors.warning, warn: true },
-    { key: 'stale', icon: 'time-outline', label: '30+ days old', value: inventory.stale, tint: colors.danger, warn: true },
-    { key: 'noPhotos', icon: 'image-outline', label: 'No photo', value: inventory.noPhotos, tint: colors.danger, warn: true },
+    { key: 'active', icon: 'cube-outline', label: t('shopDashboard.healthActive'), value: inventory.active, tint: colors.primary },
+    { key: 'sold', icon: 'bag-check-outline', label: t('shopDashboard.healthSold'), value: inventory.sold, tint: colors.success },
+    { key: 'noViews', icon: 'eye-off-outline', label: t('shopDashboard.healthNoViews'), value: inventory.noViews, tint: colors.warning, warn: true },
+    { key: 'noInquiries', icon: 'chatbubble-ellipses-outline', label: t('shopDashboard.healthNoChats'), value: inventory.noInquiries, tint: colors.warning, warn: true },
+    { key: 'stale', icon: 'time-outline', label: t('shopDashboard.healthStale'), value: inventory.stale, tint: colors.danger, warn: true },
+    { key: 'noPhotos', icon: 'image-outline', label: t('shopDashboard.healthNoPhoto'), value: inventory.noPhotos, tint: colors.danger, warn: true },
   ] : [];
 
   const healthTip = !inventory
     ? ''
     : inventory.noPhotos > 0
-      ? `${inventory.noPhotos} item${inventory.noPhotos > 1 ? 's have' : ' has'} no photo — add photos to get more views.`
+      ? t('shopDashboard.tipNoPhotos', { count: inventory.noPhotos })
       : inventory.stale > 0
-        ? `${inventory.stale} item${inventory.stale > 1 ? 's are' : ' is'} over 30 days old — refresh price or photos.`
+        ? t('shopDashboard.tipStale', { count: inventory.stale })
         : inventory.noViews > 0
-          ? `${inventory.noViews} item${inventory.noViews > 1 ? 's have' : ' has'} no views yet — share your store QR.`
+          ? t('shopDashboard.tipNoViews', { count: inventory.noViews })
           : inventory.active === 0
-            ? 'Add products so buyers can find your store.'
-            : 'Your listings look healthy. Keep adding fresh stock!';
+            ? t('shopDashboard.tipNoProducts')
+            : t('shopDashboard.tipHealthy');
 
   if (!loading && error && !data) {
     return (
       <View style={styles.container}>
         <ThemeStatusBar variant="header" />
         <View style={[styles.plainHeader, { paddingTop: insets.top + 8 }]}>
-          <Pressable onPress={() => navigation.goBack()} hitSlop={12} style={styles.navBtn}>
+          <Pressable onPress={() => navigation.goBack()} hitSlop={12} style={styles.navBtn} accessibilityLabel={t('shopDashboard.back')}>
             <Icon name="chevron-back" size={24} color={colors.onPrimary} />
           </Pressable>
-          <Text style={styles.headerTitle}>Shop Dashboard</Text>
+          <Text style={styles.headerTitle}>{t('shopDashboard.title')}</Text>
           <View style={styles.navBtn} />
         </View>
         <EmptyState
           icon="storefront-outline"
-          title="No shop found"
+          title={t('shopDashboard.noShopTitle')}
           body={error}
-          buttonLabel="Create shop"
+          buttonLabel={t('shopDashboard.createShop')}
           onButtonPress={() => navigation.navigate(ROUTES.CREATE_SHOP)}
         />
       </View>
@@ -402,10 +415,10 @@ export default function ShopDashboardScreen({ navigation }) {
   }
 
   const quickActions = [
-    { key: 'add', icon: 'add-circle-outline', label: 'Add item', onPress: () => navigation.navigate(ROUTES.SHOP_POST_LISTING) },
-    { key: 'list', icon: 'albums-outline', label: 'Listings', onPress: () => navigation.navigate(ROUTES.MY_LISTINGS) },
-    { key: 'qr', icon: 'qr-code-outline', label: 'Store QR', onPress: () => navigation.navigate(ROUTES.SHOP_STOREFRONT_QR) },
-    { key: 'view', icon: 'storefront-outline', label: 'View store', onPress: () => navigation.navigate(ROUTES.SHOP_PROFILE, { shopId: shop?.id }) },
+    { key: 'add', icon: 'add-circle-outline', label: t('shopDashboard.actionAddItem'), onPress: () => navigation.navigate(ROUTES.SHOP_POST_LISTING) },
+    { key: 'list', icon: 'albums-outline', label: t('shopDashboard.actionListings'), onPress: () => navigation.navigate(ROUTES.MY_LISTINGS) },
+    { key: 'qr', icon: 'qr-code-outline', label: t('shopDashboard.actionStoreQr'), onPress: () => navigation.navigate(ROUTES.SHOP_STOREFRONT_QR) },
+    { key: 'view', icon: 'storefront-outline', label: t('shopDashboard.actionViewStore'), onPress: () => navigation.navigate(ROUTES.SHOP_PROFILE, { shopId: shop?.id }) },
   ];
 
   return (
@@ -423,11 +436,11 @@ export default function ShopDashboardScreen({ navigation }) {
           style={[styles.hero, { paddingTop: insets.top + 6 }]}
         >
           <View style={styles.headerRow}>
-            <Pressable onPress={() => navigation.goBack()} hitSlop={12} style={styles.navBtn}>
+            <Pressable onPress={() => navigation.goBack()} hitSlop={12} style={styles.navBtn} accessibilityLabel={t('shopDashboard.back')}>
               <Icon name="chevron-back" size={22} color={colors.onPrimary} />
             </Pressable>
-            <Text style={styles.headerTitle}>Sales & Performance</Text>
-            <Pressable onPress={() => navigation.navigate(ROUTES.EDIT_SHOP)} hitSlop={12} style={styles.navBtn}>
+            <Text style={styles.headerTitle}>{t('shopDashboard.heroTitle')}</Text>
+            <Pressable onPress={() => navigation.navigate(ROUTES.EDIT_SHOP)} hitSlop={12} style={styles.navBtn} accessibilityLabel={t('shopDashboard.editShop')}>
               <Icon name="create-outline" size={20} color={colors.onPrimary} />
             </Pressable>
           </View>
@@ -441,13 +454,13 @@ export default function ShopDashboardScreen({ navigation }) {
               )}
             </View>
             <View style={styles.shopMeta}>
-              <Text style={styles.shopName} numberOfLines={1}>{shop?.name || 'Your shop'}</Text>
+              <Text style={styles.shopName} numberOfLines={1}>{shop?.name || t('shopDashboard.yourShop')}</Text>
               <View style={styles.shopSubRow}>
-                <Text style={styles.shopSub} numberOfLines={1}>{shop?.category || 'Shop'}</Text>
+                <Text style={styles.shopSub} numberOfLines={1}>{shop?.category || t('shopDashboard.shop')}</Text>
                 <Text style={styles.shopDot}>·</Text>
                 <Icon name="star" size={11} color="#FBBF24" />
                 <Text style={styles.shopSub}>
-                  {Number(shop?.ratingAverage) > 0 ? Number(shop.ratingAverage).toFixed(1) : 'New'}
+                  {Number(shop?.ratingAverage) > 0 ? Number(shop.ratingAverage).toFixed(1) : t('shopDashboard.new')}
                   {shop?.reviewCount ? ` (${shop.reviewCount})` : ''}
                 </Text>
               </View>
@@ -462,7 +475,7 @@ export default function ShopDashboardScreen({ navigation }) {
                 color={shop?.isVerified ? colors.primary : colors.onPrimary}
               />
               <Text style={[styles.verifyText, shop?.isVerified && styles.verifyTextOn]}>
-                {shop?.isVerified ? 'Verified' : 'Get verified'}
+                {shop?.isVerified ? t('shopDashboard.verified') : t('shopDashboard.getVerified')}
               </Text>
             </Pressable>
           </View>
@@ -476,7 +489,7 @@ export default function ShopDashboardScreen({ navigation }) {
                   onPress={() => setPeriod(p.key)}
                   style={[styles.periodTab, active && styles.periodTabActive]}
                 >
-                  <Text style={[styles.periodText, active && styles.periodTextActive]}>{p.label}</Text>
+                  <Text style={[styles.periodText, active && styles.periodTextActive]}>{t(p.label)}</Text>
                 </Pressable>
               );
             })}
@@ -484,13 +497,13 @@ export default function ShopDashboardScreen({ navigation }) {
 
           <View style={styles.revenueCard}>
             <View style={styles.revenueLeft}>
-              <Text style={styles.revenueLabel}>Revenue · {periodInfo.label}</Text>
+              <Text style={styles.revenueLabel}>{t('shopDashboard.revenue', { period: t(periodInfo.label) })}</Text>
               <View style={styles.revenueValueRow}>
                 <Text style={styles.revenueValue} numberOfLines={1}>{dash ? '…' : formatPrice(revenue)}</Text>
                 <TrendChip trend={trends.revenue} styles={styles} colors={colors} light />
               </View>
               <Text style={styles.revenueSub} numberOfLines={1}>
-                {units} sold · Avg {formatPrice(avgOrder)} · {periodInfo.compare}
+                {t('shopDashboard.revenueSub', { units, avg: formatPrice(avgOrder), compare: t(periodInfo.compare) })}
               </Text>
             </View>
             <View style={styles.spark}>
@@ -507,7 +520,7 @@ export default function ShopDashboardScreen({ navigation }) {
               icon="bag-check-outline"
               tint={colors.success}
               value={dash ? '…' : String(units)}
-              label="Units sold"
+              label={t('shopDashboard.kpiUnitsSold')}
               trend={trends.units}
               styles={styles}
               colors={colors}
@@ -516,9 +529,9 @@ export default function ShopDashboardScreen({ navigation }) {
               icon="eye-outline"
               tint={colors.info}
               value={dash ? '…' : compactNumber(itemViews)}
-              label="Item views"
+              label={t('shopDashboard.kpiItemViews')}
               trend={trends.listingViews}
-              sub={summary.totalListingViews ? `${compactNumber(summary.totalListingViews)} all-time` : null}
+              sub={summary.totalListingViews ? t('shopDashboard.allTime', { value: compactNumber(summary.totalListingViews) }) : null}
               styles={styles}
               colors={colors}
             />
@@ -526,8 +539,9 @@ export default function ShopDashboardScreen({ navigation }) {
               icon="storefront-outline"
               tint={colors.primary}
               value={dash ? '…' : compactNumber(summary.profileViews ?? 0)}
-              label="Store visits"
+              label={t('shopDashboard.kpiStoreVisits')}
               trend={trends.profileViews}
+              sub={t('showroom.dashboardVisits', { count: summary.showroomVisits ?? 0 })}
               styles={styles}
               colors={colors}
             />
@@ -535,9 +549,9 @@ export default function ShopDashboardScreen({ navigation }) {
               icon="chatbubbles-outline"
               tint={colors.warning}
               value={dash ? '…' : compactNumber(summary.totalInquiries ?? 0)}
-              label="Chats"
+              label={t('shopDashboard.kpiChats')}
               trend={trends.inquiries}
-              sub={summary.totalInquiriesAllTime ? `${summary.totalInquiriesAllTime} all-time` : null}
+              sub={summary.totalInquiriesAllTime ? t('shopDashboard.allTime', { value: summary.totalInquiriesAllTime }) : null}
               styles={styles}
               colors={colors}
             />
@@ -545,8 +559,8 @@ export default function ShopDashboardScreen({ navigation }) {
               icon="trending-up-outline"
               tint={colors.favorite}
               value={dash ? '…' : `${summary.salesConversionRate ?? 0}%`}
-              label="View → sale"
-              sub={`${summary.conversionRate ?? 0}% view → chat`}
+              label={t('shopDashboard.kpiViewToSale')}
+              sub={t('shopDashboard.viewToChat', { pct: summary.conversionRate ?? 0 })}
               styles={styles}
               colors={colors}
             />
@@ -554,18 +568,22 @@ export default function ShopDashboardScreen({ navigation }) {
               icon="wallet-outline"
               tint={colors.info}
               value={dash ? '…' : compactPrice(inventory?.stockValue ?? 0)}
-              label="Stock value"
-              sub={`${inventory?.active ?? summary.activeListings ?? 0} active items`}
+              label={t('shopDashboard.kpiStockValue')}
+              sub={t('shopDashboard.activeItems', { count: inventory?.active ?? summary.activeListings ?? 0 })}
               styles={styles}
               colors={colors}
             />
           </View>
 
+          <GroupBuyStatsCard style={{ marginHorizontal: 0, marginTop: 0 }} />
+          <FlashDealStatsCard style={{ marginHorizontal: 0, marginTop: 0 }} />
+          <CheckInStatsCard navigation={navigation} style={{ marginHorizontal: 0, marginTop: 0 }} />
+
           {funnel.length ? (
             <View style={styles.card}>
               <View style={styles.cardHead}>
-                <Text style={styles.cardTitle}>Sales funnel</Text>
-                <Text style={styles.cardMeta}>{periodInfo.label}</Text>
+                <Text style={styles.cardTitle}>{t('shopDashboard.salesFunnel')}</Text>
+                <Text style={styles.cardMeta}>{t(periodInfo.label)}</Text>
               </View>
               <View style={styles.funnel}>
                 {funnel.map((step, index) => {
@@ -591,7 +609,7 @@ export default function ShopDashboardScreen({ navigation }) {
 
           <View style={styles.card}>
             <View style={styles.cardHead}>
-              <Text style={styles.cardTitle}>Trends</Text>
+              <Text style={styles.cardTitle}>{t('shopDashboard.trends')}</Text>
               <View style={styles.modeRow}>
                 {CHART_MODES.map((m) => {
                   const active = chartMode === m.key;
@@ -602,7 +620,7 @@ export default function ShopDashboardScreen({ navigation }) {
                       onPress={() => setChartMode(m.key)}
                     >
                       <Icon name={m.icon} size={12} color={active ? colors.onPrimary : colors.textMuted} />
-                      <Text style={[styles.modeText, active && styles.modeTextActive]}>{m.label}</Text>
+                      <Text style={[styles.modeText, active && styles.modeTextActive]}>{t(m.label)}</Text>
                     </Pressable>
                   );
                 })}
@@ -622,9 +640,9 @@ export default function ShopDashboardScreen({ navigation }) {
           {inventory ? (
             <View style={styles.card}>
               <View style={styles.cardHead}>
-                <Text style={styles.cardTitle}>Listing health</Text>
+                <Text style={styles.cardTitle}>{t('shopDashboard.listingHealth')}</Text>
                 <Pressable onPress={() => navigation.navigate(ROUTES.MY_LISTINGS)} hitSlop={8}>
-                  <Text style={styles.linkText}>Manage</Text>
+                  <Text style={styles.linkText}>{t('shopDashboard.manage')}</Text>
                 </Pressable>
               </View>
               <View style={styles.healthGrid}>
@@ -653,14 +671,14 @@ export default function ShopDashboardScreen({ navigation }) {
 
           <View style={styles.card}>
             <View style={styles.cardHead}>
-              <Text style={styles.cardTitle}>Products</Text>
+              <Text style={styles.cardTitle}>{t('shopDashboard.products')}</Text>
               <Pressable onPress={() => navigation.navigate(ROUTES.MY_LISTINGS)} hitSlop={8}>
-                <Text style={styles.linkText}>All listings</Text>
+                <Text style={styles.linkText}>{t('shopDashboard.allListings')}</Text>
               </Pressable>
             </View>
             <Tabs tabs={PRODUCT_TABS} value={productTab} onChange={setProductTab} styles={styles} />
             {productTab === 'conversion' ? (
-              <Text style={styles.cardHint}>High views but no sale? Improve photos, price or description.</Text>
+              <Text style={styles.cardHint}>{t('shopDashboard.conversionHint')}</Text>
             ) : null}
             {productRows.length ? (
               productRows.map((item, index) => (
@@ -676,15 +694,15 @@ export default function ShopDashboardScreen({ navigation }) {
               ))
             ) : (
               <Text style={styles.emptyText}>
-                {productTab === 'best' ? 'Post products to see performance here.' : 'Not enough listing data yet.'}
+                {productTab === 'best' ? t('shopDashboard.emptyBest') : t('shopDashboard.emptyNotEnough')}
               </Text>
             )}
           </View>
 
           <View style={styles.card}>
             <View style={styles.cardHead}>
-              <Text style={styles.cardTitle}>Customer insights</Text>
-              <Text style={styles.cardMeta}>{insights.totalCustomers ?? 0} buyers</Text>
+              <Text style={styles.cardTitle}>{t('shopDashboard.customerInsights')}</Text>
+              <Text style={styles.cardMeta}>{t('shopDashboard.buyersCount', { count: insights.totalCustomers ?? 0 })}</Text>
             </View>
             <Tabs tabs={INSIGHT_TABS} value={insightTab} onChange={setInsightTab} styles={styles} />
 
@@ -701,7 +719,7 @@ export default function ShopDashboardScreen({ navigation }) {
                   />
                 ))
               ) : (
-                <Text style={styles.emptyText}>Buyer areas appear when customers with a location message you.</Text>
+                <Text style={styles.emptyText}>{t('shopDashboard.emptyAreas')}</Text>
               )
             ) : null}
 
@@ -710,14 +728,14 @@ export default function ShopDashboardScreen({ navigation }) {
                 <>
                   {insights.peakWindow ? (
                     <View style={styles.peakRow}>
-                      <Icon name="time" size={13} color={colors.primary} />
-                      <Text style={styles.peakText}>Peak time: {insights.peakWindow}</Text>
+                      <Icon name="time" size={13} color={colors.icon} />
+                      <Text style={styles.peakText}>{t('shopDashboard.peakTime', { window: insights.peakWindow })}</Text>
                     </View>
                   ) : null}
                   <HourHeat hours={insights.activeHours} colors={colors} styles={styles} />
                 </>
               ) : (
-                <Text style={styles.emptyText}>Message activity will show your busiest hours (Nepal time).</Text>
+                <Text style={styles.emptyText}>{t('shopDashboard.emptyHours')}</Text>
               )
             ) : null}
 
@@ -728,14 +746,14 @@ export default function ShopDashboardScreen({ navigation }) {
                     key={row.category}
                     label={row.category}
                     value={formatPrice(row.revenue || 0)}
-                    sub={`${row.sold || 0} sold · ${row.views || 0} views · ${row.share || 0}% of revenue`}
+                    sub={t('shopDashboard.categorySub', { sold: row.sold || 0, views: row.views || 0, share: row.share || 0 })}
                     ratio={(row.revenue || 0) / Math.max(data.categoryPerformance[0]?.revenue || 1, 1)}
                     tint={colors.success}
                     styles={styles}
                   />
                 ))
               ) : (
-                <Text style={styles.emptyText}>Sell listings to see which categories earn the most.</Text>
+                <Text style={styles.emptyText}>{t('shopDashboard.emptyCategories')}</Text>
               )
             ) : null}
           </View>
@@ -748,7 +766,7 @@ export default function ShopDashboardScreen({ navigation }) {
                 onPress={action.onPress}
               >
                 <View style={styles.actionIcon}>
-                  <Icon name={action.icon} size={20} color={colors.primary} />
+                  <Icon name={action.icon} size={20} color={colors.icon} />
                 </View>
                 <Text style={styles.actionText} numberOfLines={1}>{action.label}</Text>
               </Pressable>
@@ -756,7 +774,7 @@ export default function ShopDashboardScreen({ navigation }) {
           </View>
         </View>
       </ScrollView>
-      {loading && !data ? <ScreenLoader overlay label="Loading shop" /> : null}
+      {loading && !data ? <ScreenLoader overlay label={t('shopDashboard.loadingShop')} /> : null}
     </View>
   );
 }

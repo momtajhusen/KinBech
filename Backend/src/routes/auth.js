@@ -1,5 +1,5 @@
 const { Router } = require('express');
-const { signup, login, verifyOtp, googleLogin, me, getLinkedAccount, updateMe, getSellerMode, saveDeviceToken, completeSignup, updatePreferences, getBlockedUsers, getReferral, applyMyReferral, adminLogin, getAllAdmins, createAdmin, updateAdmin, deleteAdmin, getPlatformSettingsAdmin, updatePlatformSettingsAdmin, getPlatformAlerts, getDashboardStats, updatePlatformAlert, getAllUsers, updateUserStatus, getLiveActivity, pinStore, unpinStore, recordPinnedView, getPinnedStores, changeAdminPassword, logoutAllDevices, getAuditLogs } = require('../controllers/authController');
+const { signup, login, verifyOtp, googleLogin, me, getLinkedAccount, updateMe, getSellerMode, saveDeviceToken, completeSignup, updatePreferences, getBlockedUsers, getReferral, applyMyReferral, getReferralInvite, adminLogin, getAllAdmins, createAdmin, updateAdmin, deleteAdmin, getPlatformSettingsAdmin, updatePlatformSettingsAdmin, getPlatformAlerts, getDashboardStats, updatePlatformAlert, getAllUsers, updateUserStatus, getLiveActivity, pinStore, unpinStore, recordPinnedView, getPinnedStores, changeAdminPassword, logoutAllDevices, getAuditLogs } = require('../controllers/authController');
 const {
   getAddresses,
   createAddress,
@@ -89,6 +89,7 @@ router.post('/device-token', requireAuth, saveDeviceToken);
 router.patch('/preferences', requireAuth, updatePreferences);
 router.get('/referral', requireAuth, getReferral);
 router.post('/referral/apply', requireAuth, applyMyReferral);
+router.get('/referral/invite/:code', otpSendIpLimiter, getReferralInvite);
 router.get('/blocked', requireAuth, getBlockedUsers);
 router.get('/addresses', requireAuth, getAddresses);
 router.post('/addresses', requireAuth, createAddress);

@@ -11,6 +11,8 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
+import i18n from 'i18next';
 import { FormScroll } from '../components/FormScroll';
 import GradientButton from '../components/GradientButton';
 import { AlertModal, showErrorAlert, showSuccessAlert, showImageSafetyAlert } from '../components/AlertModal';
@@ -27,43 +29,50 @@ const DOC_LABELS = [
   { key: 'Other', icon: 'attach-outline' },
 ];
 
+const DOC_LABEL_KEYS = {
+  'PAN certificate': 'shopVerification.docPan',
+  'VAT certificate': 'shopVerification.docVat',
+  'Business registration': 'shopVerification.docRegistration',
+  Other: 'shopVerification.docOther',
+  'Business document': 'shopVerification.docBusiness',
+};
+
 function statusCopy(shop) {
   if (shop?.isVerified || shop?.verificationStatus === 'approved') {
     return {
-      label: 'Verified shop',
-      detail: 'Your business details were reviewed. The verified badge is visible to buyers.',
+      label: 'shopVerification.statusVerified',
+      detailKey: 'shopVerification.statusVerifiedDetail',
       colorKey: 'success',
       icon: 'shield-checkmark',
     };
   }
   if (shop?.verificationStatus === 'pending') {
     return {
-      label: 'Under review',
-      detail: 'We are reviewing your PAN/VAT and documents. This usually takes 1–2 business days.',
+      label: 'shopVerification.statusPending',
+      detailKey: 'shopVerification.statusPendingDetail',
       colorKey: 'warning',
       icon: 'time-outline',
     };
   }
   if (shop?.verificationStatus === 'rejected') {
     return {
-      label: 'Needs update',
-      detail:
-        shop?.verificationNotes ||
-        'Verification was not approved. Update your details and resubmit.',
+      label: 'shopVerification.statusRejected',
+      detail: shop?.verificationNotes || '',
+      detailKey: 'shopVerification.statusRejectedDetail',
       colorKey: 'danger',
       icon: 'alert-circle-outline',
     };
   }
   return {
-    label: 'Not submitted',
-    detail:
-      'Add your PAN or VAT number (optional) and upload business documents to request a verified badge.',
+    label: 'shopVerification.statusNone',
+    detailKey: 'shopVerification.statusNoneDetail',
     colorKey: 'textSecondary',
     icon: 'shield-outline',
   };
 }
 
 export default function ShopVerificationScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -84,8 +93,8 @@ export default function ShopVerificationScreen({ navigation }) {
     if (error || !data?.shop) {
       setAlertConfig(
         showErrorAlert({
-          title: 'No shop found',
-          message: error || 'Create a shop first, then add business verification details.',
+          title: i18n.t('shopVerification.noShopTitle'),
+          message: error || i18n.t('shopVerification.noShopMsg'),
           onConfirm: () => {
             setAlertConfig(null);
             navigation.replace(ROUTES.CREATE_SHOP);
@@ -110,8 +119,8 @@ export default function ShopVerificationScreen({ navigation }) {
     if (!permission.granted) {
       setAlertConfig(
         showErrorAlert({
-          title: 'Permission needed',
-          message: 'Allow photo library access to upload PAN/VAT or registration photos.',
+          title: t('shopVerification.permissionTitle'),
+          message: t('shopVerification.permissionMsg'),
           onConfirm: () => setAlertConfig(null),
         })
       );
@@ -136,7 +145,7 @@ export default function ShopVerificationScreen({ navigation }) {
               onConfirm: () => setAlertConfig(null),
             })
           : showErrorAlert({
-              title: 'Upload failed',
+              title: t('shopVerification.uploadFailed'),
               message: uploaded.error,
               onConfirm: () => setAlertConfig(null),
             })
@@ -176,7 +185,7 @@ export default function ShopVerificationScreen({ navigation }) {
     if (error) {
       setAlertConfig(
         showErrorAlert({
-          title: 'Could not save',
+          title: t('shopVerification.saveFailed'),
           message: error,
           onConfirm: () => setAlertConfig(null),
         })
@@ -193,11 +202,11 @@ export default function ShopVerificationScreen({ navigation }) {
 
     setAlertConfig(
       showSuccessAlert({
-        title: 'Details saved',
+        title: t('shopVerification.savedTitle'),
         message:
           data?.shop?.isVerified
-            ? 'Your verified shop details were updated.'
-            : 'Submitted for review. You will get a verified badge after admin approval.',
+            ? t('shopVerification.savedVerifiedMsg')
+            : t('shopVerification.savedPendingMsg'),
         onConfirm: () => setAlertConfig(null),
       })
     );
@@ -223,14 +232,14 @@ export default function ShopVerificationScreen({ navigation }) {
         style={[styles.header, { paddingTop: insets.top + 8 }]}
       >
         <View style={styles.headerTop}>
-          <Pressable onPress={() => navigation.goBack()} hitSlop={12} style={styles.backBtn}>
+          <Pressable onPress={() => navigation.goBack()} hitSlop={12} style={styles.backBtn} accessibilityLabel={t('shopVerification.back')}>
             <Icon name="chevron-back" size={24} color={colors.onGradient} />
           </Pressable>
-          <Text style={styles.headerTitle}>Business verification</Text>
+          <Text style={styles.headerTitle}>{t('shopVerification.title')}</Text>
           <View style={{ width: 40 }} />
         </View>
         <Text style={styles.headerSubtitle}>
-          PAN/VAT are optional. Verified badge appears after admin review.
+          {t('shopVerification.subtitle')}
         </Text>
       </LinearGradient>
 
@@ -243,23 +252,22 @@ export default function ShopVerificationScreen({ navigation }) {
                 <Icon name={status.icon} size={22} color={statusColor} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.statusLabel, { color: statusColor }]}>{status.label}</Text>
-                <Text style={styles.statusDetail}>{status.detail}</Text>
+                <Text style={[styles.statusLabel, { color: statusColor }]}>{t(status.label)}</Text>
+                <Text style={styles.statusDetail}>{status.detail || t(status.detailKey)}</Text>
               </View>
             </View>
 
-            <Text style={styles.sectionTitle}>Tax IDs (optional)</Text>
+            <Text style={styles.sectionTitle}>{t('shopVerification.taxIds')}</Text>
             <Text style={styles.sectionHint}>
-              Registered businesses in Nepal may need PAN/VAT for tax reporting. Adding them helps
-              buyers trust your shop.
+              {t('shopVerification.taxIdsHint')}
             </Text>
 
             <View style={styles.fieldCard}>
-              <Text style={styles.fieldLabel}>PAN number</Text>
+              <Text style={styles.fieldLabel}>{t('shopVerification.panNumber')}</Text>
               <TextInput
                 value={panNumber}
                 onChangeText={setPanNumber}
-                placeholder="e.g. 123456789"
+                placeholder={t('shopVerification.panPlaceholder')}
                 placeholderTextColor={colors.textTertiary}
                 autoCapitalize="characters"
                 style={styles.input}
@@ -267,20 +275,20 @@ export default function ShopVerificationScreen({ navigation }) {
             </View>
 
             <View style={styles.fieldCard}>
-              <Text style={styles.fieldLabel}>VAT number</Text>
+              <Text style={styles.fieldLabel}>{t('shopVerification.vatNumber')}</Text>
               <TextInput
                 value={vatNumber}
                 onChangeText={setVatNumber}
-                placeholder="Optional VAT registration number"
+                placeholder={t('shopVerification.vatPlaceholder')}
                 placeholderTextColor={colors.textTertiary}
                 autoCapitalize="characters"
                 style={styles.input}
               />
             </View>
 
-            <Text style={styles.sectionTitle}>Documents</Text>
+            <Text style={styles.sectionTitle}>{t('shopVerification.documents')}</Text>
             <Text style={styles.sectionHint}>
-              Upload clear photos of your PAN, VAT, or business registration certificate.
+              {t('shopVerification.documentsHint')}
             </Text>
 
             <View style={styles.chipRow}>
@@ -297,15 +305,15 @@ export default function ShopVerificationScreen({ navigation }) {
                       size={14}
                       color={active ? colors.onPrimary : colors.textSecondary}
                     />
-                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{item.key}</Text>
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{t(DOC_LABEL_KEYS[item.key])}</Text>
                   </Pressable>
                 );
               })}
             </View>
 
             <Pressable style={styles.uploadBtn} onPress={pickDocument} disabled={saving}>
-              <Icon name="cloud-upload-outline" size={20} color={colors.primary} />
-              <Text style={styles.uploadBtnText}>Upload {docLabel}</Text>
+              <Icon name="cloud-upload-outline" size={20} color={colors.icon} />
+              <Text style={styles.uploadBtnText}>{t('shopVerification.uploadDoc', { label: t(DOC_LABEL_KEYS[docLabel]) })}</Text>
             </Pressable>
 
             {documents.length ? (
@@ -317,25 +325,25 @@ export default function ShopVerificationScreen({ navigation }) {
                       style={styles.docThumb}
                     />
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.docLabel}>{doc.label || 'Document'}</Text>
+                      <Text style={styles.docLabel}>{doc.label ? (DOC_LABEL_KEYS[doc.label] ? t(DOC_LABEL_KEYS[doc.label]) : doc.label) : t('shopVerification.document')}</Text>
                       <Text style={styles.docMeta} numberOfLines={1}>
                         {doc.uploadedAt
-                          ? `Uploaded ${new Date(doc.uploadedAt).toLocaleDateString()}`
-                          : 'Private · visible to you and KinBech review'}
+                          ? t('shopVerification.uploadedOn', { date: new Date(doc.uploadedAt).toLocaleDateString() })
+                          : t('shopVerification.privateNote')}
                       </Text>
                     </View>
-                    <Pressable onPress={() => removeDoc(index)} hitSlop={10}>
+                    <Pressable onPress={() => removeDoc(index)} hitSlop={10} accessibilityLabel={t('shopVerification.removeDoc')}>
                       <Icon name="trash-outline" size={18} color={colors.danger} />
                     </Pressable>
                   </View>
                 ))}
               </View>
             ) : (
-              <Text style={styles.emptyDocs}>No documents uploaded yet.</Text>
+              <Text style={styles.emptyDocs}>{t('shopVerification.noDocs')}</Text>
             )}
 
             <GradientButton
-              title={saving ? 'Saving…' : 'Save & submit for review'}
+              title={saving ? t('shopVerification.saving') : t('shopVerification.submit')}
               icon="shield-checkmark-outline"
               disabled={saving}
               onPress={handleSave}
@@ -349,7 +357,7 @@ export default function ShopVerificationScreen({ navigation }) {
         onClose={() => setAlertConfig(null)}
         {...(alertConfig || {})}
       />
-      {loading && !shop ? <ScreenLoader overlay label="Loading verification" /> : null}
+      {loading && !shop ? <ScreenLoader overlay label={t('shopVerification.loading')} /> : null}
     </View>
   );
 }

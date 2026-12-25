@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Alert, Image, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import Icon from '../../components/Icon';
 import {
   AdminActions,
@@ -24,11 +25,12 @@ import { formatDateTime, timeAgo } from '../../utils/admin';
 import { resolveMediaUrl } from '../../utils/listing';
 
 const SCOPES = [
-  { value: 'sellers', label: 'Sellers', icon: 'storefront' },
-  { value: 'all', label: 'All users', icon: 'people' },
+  { value: 'sellers', labelKey: 'adminTesters.scopes.sellers', icon: 'storefront' },
+  { value: 'all', labelKey: 'adminTesters.scopes.all', icon: 'people' },
 ];
 
 export default function AdminTestersScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [scope, setScope] = useState('sellers');
@@ -54,9 +56,9 @@ export default function AdminTestersScreen({ navigation }) {
 
   const makeTester = async (user) => {
     const ok = await confirmAction({
-      title: `Make ${user.name} a tester?`,
-      message: 'Their listings, shop and chats are hidden from the public. Only other testers see them. You can make them public again later.',
-      confirmText: 'Make tester',
+      title: t('adminTesters.makeTitle', { name: user.name }),
+      message: t('adminTesters.makeMessage'),
+      confirmText: t('adminCommon.makeTester'),
     });
     if (!ok) return;
     const { data, error } = await api.adminMakeTester(user.id);
@@ -64,18 +66,21 @@ export default function AdminTestersScreen({ navigation }) {
       showAdminError(error);
       return;
     }
-    Alert.alert('Tester mode on', data?.message || `${user.name} is now a tester`);
+    Alert.alert(t('adminTesters.makeDoneTitle'), data?.message || t('adminTesters.makeDoneBody', { name: user.name }));
     list.reload('refresh');
   };
 
   const exitTester = async (user) => {
     const plan = user.restore || {};
     const ok = await confirmAction({
-      title: `Make ${user.name} public again?`,
-      message:
-        `${plan.listingsBack || 0} listing(s) and ${plan.shopsBack || 0} shop(s) from before testing go public again.\n` +
-        `${plan.listingsDropped || 0} test listing(s), ${plan.shopsDropped || 0} test shop(s) and chats from testing are deleted.`,
-      confirmText: 'Exit tester',
+      title: t('adminTesters.exitTitle', { name: user.name }),
+      message: t('adminTesters.exitMessage', {
+        listingsBack: plan.listingsBack || 0,
+        shopsBack: plan.shopsBack || 0,
+        listingsDropped: plan.listingsDropped || 0,
+        shopsDropped: plan.shopsDropped || 0,
+      }),
+      confirmText: t('adminCommon.exitTester'),
       destructive: true,
     });
     if (!ok) return;
@@ -85,30 +90,37 @@ export default function AdminTestersScreen({ navigation }) {
       return;
     }
     const r = data?.result || {};
-    Alert.alert('Back to public', `${data?.message || 'Done'}\n${r.listingsBack || 0} listings back, ${r.listingsDeleted || 0} test listings deleted.`);
+    Alert.alert(
+      t('adminTesters.exitDoneTitle'),
+      t('adminTesters.exitDoneBody', {
+        message: data?.message || t('adminCommon.done'),
+        back: r.listingsBack || 0,
+        deleted: r.listingsDeleted || 0,
+      })
+    );
     list.reload('refresh');
   };
 
   const deleteTester = async (user) => {
     const ok = await confirmAction({
-      title: `Delete ${user.name} for good?`,
-      message: 'The account and every listing, shop, chat, review, report and photo it has are deleted. This cannot be undone.',
-      confirmText: 'Continue',
+      title: t('adminTesters.deleteTitle', { name: user.name }),
+      message: t('adminTesters.deleteMessage'),
+      confirmText: t('adminCommon.continue'),
       destructive: true,
     });
     if (!ok) return;
     const typed = await ask({
-      title: 'Type DELETE to confirm',
-      message: `${user.name} and all their data are removed permanently.`,
+      title: t('adminCommon.typeDeleteTitle'),
+      message: t('adminTesters.deleteTypeMessage', { name: user.name }),
       placeholder: 'DELETE',
       required: true,
       destructive: true,
-      confirmText: 'Delete forever',
+      confirmText: t('adminCommon.deleteForever'),
       maxLength: 10,
     });
     if (typed === null) return;
     if (typed.toUpperCase() !== 'DELETE') {
-      Alert.alert('Not deleted', 'You need to type DELETE to confirm.');
+      Alert.alert(t('adminCommon.notDeleted'), t('adminCommon.typeDeleteBody'));
       return;
     }
     const { data, error } = await api.adminDeleteTester(user.id);
@@ -117,7 +129,16 @@ export default function AdminTestersScreen({ navigation }) {
       return;
     }
     const r = data?.removed || {};
-    Alert.alert('Deleted', `${data?.message || 'Deleted'}\n${r.listings || 0} listings, ${r.shops || 0} shops, ${r.chats || 0} chats, ${r.files || 0} files.`);
+    Alert.alert(
+      t('adminCommon.deleted'),
+      t('adminTesters.deletedBody', {
+        message: data?.message || t('adminCommon.deleted'),
+        listings: r.listings || 0,
+        shops: r.shops || 0,
+        chats: r.chats || 0,
+        files: r.files || 0,
+      })
+    );
     list.removeItem(user.id);
   };
 
@@ -126,7 +147,11 @@ export default function AdminTestersScreen({ navigation }) {
     const firstSeller = !item.tester && (index === 0 || list.items[index - 1]?.tester);
     return (
       <>
-        {firstSeller ? <Text style={styles.groupTitle}>{scope === 'all' ? 'All users' : 'Sellers'} · tap to open</Text> : null}
+        {firstSeller ? (
+          <Text style={styles.groupTitle}>
+            {t('adminTesters.groupTitle', { group: scope === 'all' ? t('adminTesters.scopes.all') : t('adminTesters.scopes.sellers') })}
+          </Text>
+        ) : null}
         <AdminCard onPress={() => navigation.navigate('AdminUserDetail', { userId: item.id, name: item.name })}>
           <View style={styles.row}>
             <View>
@@ -146,17 +171,17 @@ export default function AdminTestersScreen({ navigation }) {
             <View style={styles.flex1}>
               <View style={styles.nameRow}>
                 <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
-                {item.tester ? <StatusPill status="reviewed" label="Tester" /> : null}
+                {item.tester ? <StatusPill status="reviewed" label={t('adminCommon.tester')} /> : null}
                 {item.status !== 'active' ? <StatusPill status={item.status} /> : null}
               </View>
               <View style={styles.timeRow}>
                 <Icon name="time-outline" size={11} color={colors.textMuted} />
                 <Text style={styles.small}>
                   {item.tester
-                    ? `Tester since ${formatDateTime(item.testerSince)}`
+                    ? t('adminTesters.testerSince', { date: formatDateTime(item.testerSince) })
                     : item.lastActiveAt
-                      ? `Active ${timeAgo(item.lastActiveAt)}`
-                      : `Joined ${timeAgo(item.createdAt)}`}
+                      ? t('adminTesters.activeAgo', { time: timeAgo(item.lastActiveAt) })
+                      : t('adminTesters.joinedAgo', { time: timeAgo(item.createdAt) })}
                 </Text>
               </View>
             </View>
@@ -164,16 +189,16 @@ export default function AdminTestersScreen({ navigation }) {
           <MetaRow>
             {item.phone ? <MetaChip icon="call" label={item.phone} /> : null}
             {item.shop?.name ? <MetaChip icon="storefront" tone="info" label={item.shop.name} /> : null}
-            <MetaChip icon="pricetags" tone={item.activeListings ? 'success' : undefined} label={`${item.activeListings || 0}/${item.listings || 0} live`} />
+            <MetaChip icon="pricetags" tone={item.activeListings ? 'success' : undefined} label={t('adminTesters.live', { active: item.activeListings || 0, total: item.listings || 0 })} />
           </MetaRow>
           <AdminActions
             actions={
               item.tester
                 ? [
-                    { label: 'Exit tester', icon: 'exit', tone: 'warning', onPress: () => exitTester(item) },
-                    { label: 'Delete', icon: 'trash', tone: 'error', onPress: () => deleteTester(item) },
+                    { label: t('adminCommon.exitTester'), icon: 'exit', tone: 'warning', onPress: () => exitTester(item) },
+                    { label: t('adminCommon.delete'), icon: 'trash', tone: 'error', onPress: () => deleteTester(item) },
                   ]
-                : [{ label: 'Make tester', icon: 'flask', tone: 'info', onPress: () => makeTester(item) }]
+                : [{ label: t('adminCommon.makeTester'), icon: 'flask', tone: 'info', onPress: () => makeTester(item) }]
             }
           />
         </AdminCard>
@@ -187,27 +212,25 @@ export default function AdminTestersScreen({ navigation }) {
         list={list}
         renderItem={renderItem}
         emptyIcon="flask"
-        emptyTitle="Nobody found"
-        emptyBody="Search by name or phone, or switch to All users."
+        emptyTitle={t('adminTesters.emptyTitle')}
+        emptyBody={t('adminTesters.emptyBody')}
         header={
           <>
             <AdminHeader
               icon="flask"
-              title="Testers"
-              subtitle={`${testerCount} tester${testerCount === 1 ? '' : 's'} · test posts stay hidden from the public`}
+              title={t('adminTesters.title')}
+              subtitle={t('adminTesters.subtitle', { count: testerCount })}
               onBack={() => navigation.goBack()}
             />
             <View style={styles.info}>
               <Float distance={2}>
                 <Icon name="information-circle" size={16} color={colors.info} />
               </Float>
-              <Text style={styles.infoText}>
-                Testers only see each other. Exit tester brings old listings back and deletes test data. Delete removes the whole account.
-              </Text>
+              <Text style={styles.infoText}>{t('adminTesters.info')}</Text>
             </View>
-            <AdminSearch value={query} onChangeText={setQuery} placeholder="Search name or phone" />
-            <AdminChips options={SCOPES} value={scope} onChange={setScope} />
-            {testerCount ? <Text style={styles.groupTitle}>Current testers</Text> : null}
+            <AdminSearch value={query} onChangeText={setQuery} placeholder={t('adminCommon.searchNameOrPhone')} />
+            <AdminChips options={SCOPES.map((s) => ({ ...s, label: t(s.labelKey) }))} value={scope} onChange={setScope} />
+            {testerCount ? <Text style={styles.groupTitle}>{t('adminTesters.currentTesters')}</Text> : null}
           </>
         }
       />

@@ -1,9 +1,11 @@
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
 import { useTheme, useThemedStyles } from '../theme';
 
 /** Sparkle button that asks AI to fill the form from the cover photo. */
 export function AiFillButton({ filling, onPress }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   return (
@@ -12,12 +14,12 @@ export function AiFillButton({ filling, onPress }) {
       onPress={onPress}
       disabled={filling}
       hitSlop={8}
-      accessibilityLabel="Auto-fill details with AI"
+      accessibilityLabel={t('aiFill.buttonA11y')}
     >
       {filling ? (
         <ActivityIndicator size="small" color={colors.primary} />
       ) : (
-        <Icon name="sparkles" size={14} color={colors.primary} />
+        <Icon name="sparkles" size={14} color={colors.icon} />
       )}
     </Pressable>
   );
@@ -25,9 +27,10 @@ export function AiFillButton({ filling, onPress }) {
 
 /** Progress line while AI works, or a short notice when it cannot help. */
 export function AiFillNotice({ filling, error }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
-  if (filling) return <Text style={styles.hint}>AI is reading the photo and filling details…</Text>;
+  if (filling) return <Text style={styles.hint}>{t('aiFill.reading')}</Text>;
   if (!error) return null;
   return (
     <View style={styles.noticeRow}>

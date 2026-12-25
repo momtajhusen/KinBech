@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Image, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import Icon from '../../components/Icon';
 import { PressableScale, Wiggle } from '../../components/Motion';
 import {
@@ -23,14 +24,15 @@ import { LISTING_REJECT_REASONS, formatDateTime, formatNpr, timeAgo, titleCase, 
 import { resolveMediaUrl } from '../../utils/listing';
 
 const FILTERS = [
-  { value: 'pending', label: 'Pending', icon: 'time' },
-  { value: 'reviewed', label: 'Reviewed', icon: 'eye' },
-  { value: 'resolved', label: 'Resolved', icon: 'checkmark-circle' },
-  { value: 'dismissed', label: 'Dismissed', icon: 'close-circle' },
-  { value: '', label: 'All', icon: 'apps' },
+  { value: 'pending', labelKey: 'adminReports.filters.pending', icon: 'time' },
+  { value: 'reviewed', labelKey: 'adminReports.filters.reviewed', icon: 'eye' },
+  { value: 'resolved', labelKey: 'adminReports.filters.resolved', icon: 'checkmark-circle' },
+  { value: 'dismissed', labelKey: 'adminReports.filters.dismissed', icon: 'close-circle' },
+  { value: '', labelKey: 'adminReports.filters.all', icon: 'apps' },
 ];
 
 export default function AdminReportsScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [status, setStatus] = useState('pending');
@@ -54,10 +56,10 @@ export default function AdminReportsScreen({ navigation }) {
     let notes;
     if (nextStatus !== 'reviewed') {
       notes = await ask({
-        title: nextStatus === 'resolved' ? 'Resolve report' : 'Dismiss report',
-        message: 'Add a note for the team (optional).',
-        placeholder: 'What did you do?',
-        confirmText: nextStatus === 'resolved' ? 'Resolve' : 'Dismiss',
+        title: nextStatus === 'resolved' ? t('adminReports.prompt.resolveTitle') : t('adminReports.prompt.dismissTitle'),
+        message: t('adminReports.prompt.noteMessage'),
+        placeholder: t('adminReports.prompt.notePlaceholder'),
+        confirmText: nextStatus === 'resolved' ? t('adminReports.actions.resolve') : t('adminReports.actions.dismiss'),
       });
       if (notes === null) return;
     }
@@ -73,14 +75,14 @@ export default function AdminReportsScreen({ navigation }) {
   const removeListing = async (report) => {
     const listing = report.reportedListing;
     const reason = await ask({
-      title: 'Remove reported listing',
-      message: `"${listing.title}" is hidden from buyers. Tap reasons or type your own; the seller sees this.`,
+      title: t('adminReports.prompt.removeTitle'),
+      message: t('adminReports.prompt.removeMessage', { title: listing.title }),
       presets: LISTING_REJECT_REASONS,
-      placeholder: 'Or type a reason, or add detail',
+      placeholder: t('adminReports.prompt.removePlaceholder'),
       initial: titleCase(report.reason),
       required: true,
       destructive: true,
-      confirmText: 'Remove',
+      confirmText: t('adminReports.actions.remove'),
       maxLength: 300,
     });
     if (reason === null) return;
@@ -124,7 +126,7 @@ export default function AdminReportsScreen({ navigation }) {
             <Text style={styles.reason} numberOfLines={1}>{titleCase(item.reason)}</Text>
             <Text style={styles.time}>
               {timeAgo(item.createdAt)}
-              {open ? ` · open ${waitingFor(item.createdAt)}` : ''}
+              {open ? ` · ${t('adminReports.openFor', { time: waitingFor(item.createdAt) })}` : ''}
             </Text>
           </View>
           <StatusPill status={item.status} />
@@ -136,25 +138,25 @@ export default function AdminReportsScreen({ navigation }) {
           <PressableScale onPress={() => openUser(item.reporter)} style={styles.flex1} contentStyle={styles.person}>
             <View style={styles.personHead}>
               <Icon name="person-outline" size={10} color={colors.textMuted} />
-              <Text style={styles.personLabel}>REPORTER</Text>
+              <Text style={styles.personLabel}>{t('adminReports.reporter')}</Text>
             </View>
-            <Text style={styles.personName} numberOfLines={1}>{item.reporter?.name || 'Unknown'}</Text>
+            <Text style={styles.personName} numberOfLines={1}>{item.reporter?.name || t('adminReports.unknown')}</Text>
           </PressableScale>
           <Icon name="arrow-forward" size={14} color={colors.textMuted} />
           <PressableScale onPress={() => openUser(against)} style={styles.flex1} contentStyle={styles.person}>
             <View style={styles.personHead}>
               <Icon name="alert-circle-outline" size={10} color={colors.error} />
-              <Text style={styles.personLabel}>AGAINST</Text>
+              <Text style={styles.personLabel}>{t('adminReports.against')}</Text>
             </View>
-            <Text style={[styles.personName, styles.link]} numberOfLines={1}>{against?.name || 'Unknown'}</Text>
+            <Text style={[styles.personName, styles.link]} numberOfLines={1}>{against?.name || t('adminReports.unknown')}</Text>
           </PressableScale>
         </View>
 
         <MetaRow>
-          {item.reportsAgainstUser > 1 ? <MetaChip icon="flag" label={`${item.reportsAgainstUser} reports on user`} tone="error" /> : null}
-          {against?.strikes ? <MetaChip icon="alert-circle" label={`${against.strikes} strike${against.strikes === 1 ? '' : 's'}`} tone="warning" /> : null}
-          {against?.status === 'suspended' ? <MetaChip icon="ban" label="Suspended" tone="error" /> : null}
-          {listing && item.reportsAgainstListing > 1 ? <MetaChip icon="pricetags" label={`${item.reportsAgainstListing} reports on ad`} tone="error" /> : null}
+          {item.reportsAgainstUser > 1 ? <MetaChip icon="flag" label={t('adminReports.reportsOnUser', { count: item.reportsAgainstUser })} tone="error" /> : null}
+          {against?.strikes ? <MetaChip icon="alert-circle" label={t('adminReports.strikes', { count: against.strikes })} tone="warning" /> : null}
+          {against?.status === 'suspended' ? <MetaChip icon="ban" label={t('adminReports.suspended')} tone="error" /> : null}
+          {listing && item.reportsAgainstListing > 1 ? <MetaChip icon="pricetags" label={t('adminReports.reportsOnAd', { count: item.reportsAgainstListing })} tone="error" /> : null}
           <MetaChip icon="calendar" label={formatDateTime(item.createdAt)} />
         </MetaRow>
 
@@ -169,15 +171,15 @@ export default function AdminReportsScreen({ navigation }) {
           </View>
         ) : null}
 
-        {item.notes ? <Text style={styles.notes} numberOfLines={2}>Note: {item.notes}</Text> : null}
+        {item.notes ? <Text style={styles.notes} numberOfLines={2}>{t('adminReports.note', { note: item.notes })}</Text> : null}
 
         <AdminActions
           actions={[
-            item.status !== 'resolved' && { label: 'Resolve', icon: 'checkmark-circle', tone: 'success', solid: true, onPress: () => update(item, 'resolved') },
-            listing && listing.status !== 'removed' && { label: 'Remove listing', icon: 'trash', tone: 'error', onPress: () => removeListing(item) },
-            item.reportedUser && { label: 'User', icon: 'person', tone: 'info', onPress: () => openUser(item.reportedUser) },
-            item.status === 'pending' && { label: 'Reviewed', icon: 'eye', tone: 'info', onPress: () => update(item, 'reviewed') },
-            item.status !== 'dismissed' && { label: 'Dismiss', icon: 'close-circle', tone: 'muted', onPress: () => update(item, 'dismissed') },
+            item.status !== 'resolved' && { label: t('adminReports.actions.resolve'), icon: 'checkmark-circle', tone: 'success', solid: true, onPress: () => update(item, 'resolved') },
+            listing && listing.status !== 'removed' && { label: t('adminReports.actions.removeListing'), icon: 'trash', tone: 'error', onPress: () => removeListing(item) },
+            item.reportedUser && { label: t('adminReports.actions.user'), icon: 'person', tone: 'info', onPress: () => openUser(item.reportedUser) },
+            item.status === 'pending' && { label: t('adminReports.actions.reviewed'), icon: 'eye', tone: 'info', onPress: () => update(item, 'reviewed') },
+            item.status !== 'dismissed' && { label: t('adminReports.actions.dismiss'), icon: 'close-circle', tone: 'muted', onPress: () => update(item, 'dismissed') },
           ]}
         />
       </AdminCard>
@@ -190,13 +192,14 @@ export default function AdminReportsScreen({ navigation }) {
         list={list}
         renderItem={renderItem}
         emptyIcon="flag"
-        emptyTitle="No reports here"
-        emptyBody="User reports about listings and people show up in this list."
+        emptyTitle={t('adminReports.empty.title')}
+        emptyBody={t('adminReports.empty.body')}
         header={
           <>
-            <AdminHeader icon="flag" title="Reports" subtitle={`${list.total || 0} ${status || 'total'} report${list.total === 1 ? '' : 's'}`} />
-            <AdminSearch value={query} onChangeText={setQuery} placeholder="Search reason, user or listing" />
-            <AdminChips options={FILTERS} value={status} onChange={setStatus} />
+            <AdminHeader icon="flag" title={t('adminReports.title')}
+              subtitle={status ? t('adminReports.countStatus', { count: list.total || 0, status: t(`adminKit.status.${status}`) }) : t('adminReports.countTotal', { count: list.total || 0 })} />
+            <AdminSearch value={query} onChangeText={setQuery} placeholder={t('adminReports.search')} />
+            <AdminChips options={FILTERS.map((f) => ({ ...f, label: t(f.labelKey) }))} value={status} onChange={setStatus} />
           </>
         }
       />

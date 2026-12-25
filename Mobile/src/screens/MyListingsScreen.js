@@ -15,6 +15,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import Icon from '../components/Icon';
 import { VoiceSearchToggle, useVoiceSearchBox } from '../components/VoiceHost';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTranslation } from 'react-i18next';
+import i18n from 'i18next';
 import { openItemDetail, navigateToTab, ROUTES, TABS } from '../navigation/helpers';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
@@ -27,50 +29,54 @@ import { usePullRefresh, refreshControl } from '../hooks/usePullRefresh';
 import { useAccountStatus } from '../hooks/useAccountStatus';
 import AccountStatusCard from '../components/AccountStatusCard';
 import TesterModeButton from '../components/TesterModeButton';
+import { formatScheduleTime } from '../components/ScheduleListingPicker';
+import { timeUntil } from '../hooks/usePostQuota';
+import GroupBuyStatsCard from '../components/GroupBuyStatsCard';
+import FlashDealStatsCard from '../components/FlashDealStatsCard';
+import { FLASH_ACCENT, formatWhen, isFlashLive } from '../utils/flashDeal';
 
 const STATUS_STYLES = {
-  active: { color: 'statusActive', label: 'Active', icon: 'radio-button-on' },
-  pending: { color: 'statusPending', label: 'In review', icon: 'time' },
-  sold: { color: 'statusSold', label: 'Sold', icon: 'bag-check' },
-  removed: { color: 'deleteRed', label: 'Rejected', icon: 'close-circle' },
-  hidden: { color: 'warning', label: 'Hidden', icon: 'eye-off' },
+  active: { color: 'statusActive', labelKey: 'myListings.status.active', icon: 'radio-button-on' },
+  pending: { color: 'statusPending', labelKey: 'myListings.status.pending', icon: 'time' },
+  sold: { color: 'statusSold', labelKey: 'myListings.status.sold', icon: 'bag-check' },
+  removed: { color: 'deleteRed', labelKey: 'myListings.status.removed', icon: 'close-circle' },
+  hidden: { color: 'warning', labelKey: 'myListings.status.hidden', icon: 'eye-off' },
+  scheduled: { color: 'info', labelKey: 'scheduleListing.status', icon: 'calendar' },
 };
 
-const HIDDEN_REASONS = {
-  not_available_reports: 'Buyers reported it is no longer available.',
-  likely_sold: 'It looked sold and we did not hear back from you.',
-  seller_inactive: 'Buyers were waiting while you were away.',
-  expired: 'Buyers messaged about it and it was not confirmed.',
-  out_of_stock: 'It was out of stock for a week.',
-  stock_check_failed: 'Buyers said it was unavailable and the stock was not confirmed.',
-  stock_unconfirmed: 'Buyers were waiting and the stock was not confirmed.',
-  store_inactive: 'Buyers were waiting while your store was inactive.',
-  account_suspended: 'Your account was suspended for a while.',
-  seller_mode: 'Paused while you sell in another mode.',
-};
+const HIDDEN_REASONS = new Set([
+  'not_available_reports',
+  'likely_sold',
+  'seller_inactive',
+  'expired',
+  'out_of_stock',
+  'stock_check_failed',
+  'stock_unconfirmed',
+  'store_inactive',
+  'account_suspended',
+  'seller_mode',
+]);
 
-const SOLD_REASONS = {
-  marked_sold: 'You marked it sold.',
-  deal_seller_sold: 'You marked it sold.',
-  deal_seller_confirmed: 'You confirmed the deal in chat.',
-  deal_chat_signal: 'The buyer said they got it in chat.',
-  deal_buyer_confirmed: 'The buyer confirmed the deal in chat.',
-  deal_auto_signals: 'You said it was sold in chat and the meetup passed.',
-  deal_completed: 'A deal was completed after your meetup.',
-};
+const SOLD_REASONS = new Set([
+  'marked_sold',
+  'deal_seller_sold',
+  'deal_seller_confirmed',
+  'deal_chat_signal',
+  'deal_buyer_confirmed',
+  'deal_auto_signals',
+  'deal_completed',
+]);
 
-const ACTIVE_REASONS = {
-  still_available: 'You confirmed it is still available.',
-  suspension_ended: 'Back automatically after your suspension ended.',
-  approved: 'Approved by KinBech.',
-  restored: 'Restored by KinBech.',
-  edited: 'Live again after your edit.',
-};
+const ACTIVE_REASONS = new Set(['still_available', 'suspension_ended', 'approved', 'restored', 'edited']);
+
+const hiddenReason = (key) => (HIDDEN_REASONS.has(key) ? i18n.t(`myListings.hiddenReasons.${key}`) : '');
+const soldReason = (key) => (SOLD_REASONS.has(key) ? i18n.t(`myListings.soldReasons.${key}`) : '');
+const activeReason = (key) => (ACTIVE_REASONS.has(key) ? i18n.t(`myListings.activeReasons.${key}`) : '');
 
 const SOURCE_LABELS = {
-  auto: { label: 'Automatic', short: 'Auto', icon: 'flash-outline' },
-  seller: { label: 'By you', short: 'You', icon: 'person-outline' },
-  admin: { label: 'By KinBech', short: 'KinBech', icon: 'shield-checkmark-outline' },
+  auto: { labelKey: 'myListings.source.auto', shortKey: 'myListings.source.autoShort', icon: 'flash-outline' },
+  seller: { labelKey: 'myListings.source.seller', shortKey: 'myListings.source.sellerShort', icon: 'person-outline' },
+  admin: { labelKey: 'myListings.source.admin', shortKey: 'myListings.source.adminShort', icon: 'shield-checkmark-outline' },
 };
 
 /** Who set the current status and why: shown so sellers can tell "Auto-sold" from "Sold by you". */
@@ -79,61 +85,67 @@ function statusSource(item) {
   if (!source) return null;
   const reason = item.statusReason;
   let text = '';
-  if (item.status === 'sold') text = SOLD_REASONS[reason] || (item.statusBy === 'admin' ? 'Marked sold by KinBech.' : '');
-  else if (item.status === 'hidden') text = HIDDEN_REASONS[reason] || '';
+  if (item.status === 'sold') text = soldReason(reason) || (item.statusBy === 'admin' ? i18n.t('myListings.source.soldByAdmin') : '');
+  else if (item.status === 'hidden') text = hiddenReason(reason);
   else if (item.status === 'pending') {
     text = item.statusBy === 'admin'
-      ? (reason === 'reported' ? 'Held by KinBech after a report.' : 'Held by KinBech for review.')
-      : 'Held for a quick check automatically.';
+      ? (reason === 'reported' ? i18n.t('myListings.source.heldAfterReport') : i18n.t('myListings.source.heldByAdmin'))
+      : i18n.t('myListings.source.heldAuto');
   } else if (item.status === 'removed') {
-    text = item.statusBy === 'admin' ? 'Rejected by KinBech.' : 'Blocked automatically.';
+    text = item.statusBy === 'admin' ? i18n.t('myListings.source.rejectedByAdmin') : i18n.t('myListings.source.blockedAuto');
   } else if (item.status === 'active') {
-    text = ACTIVE_REASONS[reason] || '';
+    text = activeReason(reason);
     if (!text) return null;
   }
   const when = timeAgo(item.statusAt).replace(/^Posted /, '');
-  return { ...source, text, when };
+  return {
+    icon: source.icon,
+    label: i18n.t(source.labelKey),
+    short: i18n.t(source.shortKey),
+    text,
+    when,
+  };
 }
 
 const STOCK_LABELS = {
-  low_stock: 'Low stock',
-  out_of_stock: 'Out of stock',
-  unconfirmed: 'Stock not confirmed',
-  under_check: 'Buyers say unavailable',
+  low_stock: 'myListings.stock.low',
+  out_of_stock: 'myListings.stock.out',
+  unconfirmed: 'myListings.stock.unconfirmed',
+  under_check: 'myListings.stock.underCheck',
 };
 
 function trustNotice(item) {
   if (item.status === 'hidden' && item.autoHiddenReason === 'account_suspended') {
     return {
-      title: 'Hidden by KinBech',
-      text: `${HIDDEN_REASONS.account_suspended} It comes back automatically when the suspension ends.`,
+      title: i18n.t('myListings.trust.hiddenByAdmin'),
+      text: `${hiddenReason('account_suspended')} ${i18n.t('myListings.trust.suspensionEnds')}`,
       noRestore: true,
     };
   }
   if (item.status === 'hidden' && item.autoHiddenReason === 'seller_mode') {
     return {
-      title: 'Paused',
-      text: `${HIDDEN_REASONS.seller_mode} It comes back when you switch back in Settings > Seller Preference.`,
+      title: i18n.t('myListings.trust.paused'),
+      text: `${hiddenReason('seller_mode')} ${i18n.t('myListings.trust.switchBack')}`,
       noRestore: true,
     };
   }
   if (item.status === 'hidden') {
     return {
-      title: item.statusBy === 'admin' ? 'Hidden by KinBech' : 'Hidden automatically',
-      text: `${HIDDEN_REASONS[item.autoHiddenReason] || 'It looked unavailable.'} Still have it? Tap "Still available".`,
+      title: item.statusBy === 'admin' ? i18n.t('myListings.trust.hiddenByAdmin') : i18n.t('myListings.trust.hiddenAuto'),
+      text: `${hiddenReason(item.autoHiddenReason) || i18n.t('myListings.trust.lookedUnavailable')} ${i18n.t('myListings.trust.stillHaveIt')}`,
     };
   }
   if (item.autoSold) {
     return {
-      title: 'Marked sold automatically',
-      text: `${SOLD_REASONS[item.statusReason] || SOLD_REASONS.deal_completed} Still have it? Tap "Still available".`,
+      title: i18n.t('myListings.trust.markedSoldAuto'),
+      text: `${soldReason(item.statusReason) || soldReason('deal_completed')} ${i18n.t('myListings.trust.stillHaveIt')}`,
     };
   }
   if (item.needsConfirm) {
-    return { title: 'Is it still available?', text: 'Buyers are asking. Confirm so your listing stays at the top.' };
+    return { title: i18n.t('myListings.trust.stillAvailableTitle'), text: i18n.t('myListings.trust.stillAvailableText') };
   }
   if (item.stockState === 'under_check' || item.stockState === 'unconfirmed') {
-    return { title: STOCK_LABELS[item.stockState], text: 'Check the stock below or tap "Still available".' };
+    return { title: i18n.t(STOCK_LABELS[item.stockState]), text: i18n.t('myListings.trust.checkStock') };
   }
   return null;
 }
@@ -144,21 +156,22 @@ function hasStockStepper(item) {
 }
 
 const STATUS_FILTERS = [
-  { key: 'all', label: 'All' },
-  { key: 'active', label: 'Active' },
-  { key: 'hidden', label: 'Hidden' },
-  { key: 'pending', label: 'In review' },
-  { key: 'removed', label: 'Rejected' },
-  { key: 'sold', label: 'Sold' },
+  { key: 'all', labelKey: 'myListings.filters.all' },
+  { key: 'active', labelKey: 'myListings.status.active' },
+  { key: 'scheduled', labelKey: 'scheduleListing.status' },
+  { key: 'hidden', labelKey: 'myListings.status.hidden' },
+  { key: 'pending', labelKey: 'myListings.status.pending' },
+  { key: 'removed', labelKey: 'myListings.status.removed' },
+  { key: 'sold', labelKey: 'myListings.status.sold' },
 ];
 
 const SORT_OPTIONS = [
-  { key: 'newest', label: 'Newest first', icon: 'arrow-down-outline' },
-  { key: 'oldest', label: 'Oldest first', icon: 'arrow-up-outline' },
-  { key: 'priceLow', label: 'Price: low to high', icon: 'trending-up-outline' },
-  { key: 'priceHigh', label: 'Price: high to low', icon: 'trending-down-outline' },
-  { key: 'views', label: 'Most viewed', icon: 'eye-outline' },
-  { key: 'chats', label: 'Most chats', icon: 'chatbubble-outline' },
+  { key: 'newest', labelKey: 'myListings.sort.newest', icon: 'arrow-down-outline' },
+  { key: 'oldest', labelKey: 'myListings.sort.oldest', icon: 'arrow-up-outline' },
+  { key: 'priceLow', labelKey: 'myListings.sort.priceLow', icon: 'trending-up-outline' },
+  { key: 'priceHigh', labelKey: 'myListings.sort.priceHigh', icon: 'trending-down-outline' },
+  { key: 'views', labelKey: 'myListings.sort.views', icon: 'eye-outline' },
+  { key: 'chats', labelKey: 'myListings.sort.chats', icon: 'chatbubble-outline' },
 ];
 
 const BOOST_COLOR = '#D97706';
@@ -189,6 +202,8 @@ function sortItems(items, sortBy) {
 }
 
 export default function MyListingsScreen({ navigation, route }) {
+  const { t } = useTranslation();
+  const conditionLabel = (value) => t(`postListing.conditions.${value}`, { defaultValue: value });
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -246,7 +261,7 @@ export default function MyListingsScreen({ navigation, route }) {
   );
 
   const counts = useMemo(() => {
-    const next = { all: listings.length, active: 0, hidden: 0, pending: 0, removed: 0, sold: 0 };
+    const next = { all: listings.length, active: 0, scheduled: 0, hidden: 0, pending: 0, removed: 0, sold: 0 };
     listings.forEach((item) => {
       if (next[item.status] != null) next[item.status] += 1;
     });
@@ -293,7 +308,7 @@ export default function MyListingsScreen({ navigation, route }) {
   const lazyScroll = useLazyScroll();
 
   const extraFilters = (sortBy !== 'newest' ? 1 : 0) + (category !== 'all' ? 1 : 0) + (condition !== 'all' ? 1 : 0);
-  const sortLabel = SORT_OPTIONS.find((option) => option.key === sortBy)?.label || 'Newest first';
+  const sortLabel = t(SORT_OPTIONS.find((option) => option.key === sortBy)?.labelKey || 'myListings.sort.newest');
 
   const resetFilters = () => {
     setSortBy('newest');
@@ -321,16 +336,16 @@ export default function MyListingsScreen({ navigation, route }) {
   };
 
   const handleMarkSold = (item) => {
-    Alert.alert('Mark as sold', 'Mark this listing as sold?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('myListings.markSoldTitle'), t('myListings.markSoldBody'), [
+      { text: t('myListings.cancel'), style: 'cancel' },
       {
-        text: 'Mark sold',
+        text: t('myListings.markSold'),
         onPress: async () => {
           const { error } = await api.updateListing(item.id, { status: 'sold' });
           if (!error) {
             setListings((prev) => prev.map((l) => (l.id === item.id ? { ...l, status: 'sold' } : l)));
           } else {
-            Alert.alert('Error', 'Could not mark this listing as sold');
+            Alert.alert(t('myListings.error'), t('myListings.markSoldFailed'));
           }
         },
       },
@@ -347,7 +362,7 @@ export default function MyListingsScreen({ navigation, route }) {
   const handleStillAvailable = async (item) => {
     const { data, error } = await api.confirmStillAvailable(item.id);
     if (error) {
-      Alert.alert('Error', error);
+      Alert.alert(t('myListings.error'), error);
       return;
     }
     replaceListing(data?.listing);
@@ -360,7 +375,7 @@ export default function MyListingsScreen({ navigation, route }) {
     const { data, error } = await api.updateListingStock(item.id, { delta });
     if (error) {
       setListings((prev) => prev.map((l) => (l.id === item.id ? { ...l, stock: current } : l)));
-      Alert.alert('Error', error);
+      Alert.alert(t('myListings.error'), error);
       return;
     }
     replaceListing(data?.listing);
@@ -373,7 +388,7 @@ export default function MyListingsScreen({ navigation, route }) {
   const handleConfirmAllStock = async () => {
     const { error } = await api.confirmAllStock();
     if (error) {
-      Alert.alert('Error', error);
+      Alert.alert(t('myListings.error'), error);
       return;
     }
     loadListings();
@@ -389,12 +404,12 @@ export default function MyListingsScreen({ navigation, route }) {
     if (error) {
       if (data?.code === 'NO_FEATURED_CREDITS') {
         setCredits(0);
-        Alert.alert('No boost credits', 'Invite a friend to earn a free boost.', [
-          { text: 'Not now', style: 'cancel' },
-          { text: 'Invite', onPress: () => navigation.navigate(ROUTES.INVITE_FRIENDS) },
+        Alert.alert(t('myListings.noCreditsTitle'), t('myListings.noCreditsBody'), [
+          { text: t('myListings.notNow'), style: 'cancel' },
+          { text: t('myListings.invite'), onPress: () => navigation.navigate(ROUTES.INVITE_FRIENDS) },
         ]);
       } else {
-        Alert.alert('Could not boost', error);
+        Alert.alert(t('listingSuccess.couldNotBoost'), error);
         if (data?.code === 'ALREADY_FEATURED' || data?.code === 'NOT_ACTIVE') loadListings();
       }
       return;
@@ -402,28 +417,34 @@ export default function MyListingsScreen({ navigation, route }) {
     replaceListing(data?.listing);
     setCredits(Number(data?.featuredCredits) || 0);
     refreshUser?.();
-    Alert.alert('Boosted for 24 hours', 'Your listing is now Featured and shown higher to nearby buyers.');
+    Alert.alert(t('listingSuccess.boostedTitle'), t('listingSuccess.boostedBody'));
   };
+
+  const openBuyBoost = (item) => navigation.navigate(ROUTES.BOOST_LISTING, {
+    listing: { id: item.id, title: item.title, featuredUntil: item.featuredUntil },
+  });
 
   const handleBoost = (item) => {
     if (boostingId) return;
     if (credits < 1) {
       Alert.alert(
-        'Get a free boost',
-        'A boost marks your listing Featured and shows it higher to nearby buyers for 24 hours. Invite a friend to earn one.',
+        t('myListings.getFreeBoostTitle'),
+        t('paidBoost.noCreditsBody'),
         [
-          { text: 'Not now', style: 'cancel' },
-          { text: 'Invite', onPress: () => navigation.navigate(ROUTES.INVITE_FRIENDS) },
+          { text: t('myListings.notNow'), style: 'cancel' },
+          { text: t('myListings.invite'), onPress: () => navigation.navigate(ROUTES.INVITE_FRIENDS) },
+          { text: t('paidBoost.buyBoost'), onPress: () => openBuyBoost(item) },
         ],
       );
       return;
     }
     Alert.alert(
-      'Boost this listing?',
-      `It will be Featured and shown higher to nearby buyers for 24 hours. This uses 1 of your ${credits} ${credits === 1 ? 'credit' : 'credits'}.`,
+      t('myListings.boostConfirmTitle'),
+      t('myListings.boostConfirmBody', { count: credits }),
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Boost', onPress: () => runBoost(item) },
+        { text: t('myListings.cancel'), style: 'cancel' },
+        { text: t('paidBoost.buyLonger'), onPress: () => openBuyBoost(item) },
+        { text: t('myListings.boost'), onPress: () => runBoost(item) },
       ],
     );
   };
@@ -432,15 +453,45 @@ export default function MyListingsScreen({ navigation, route }) {
     if (item.status !== 'active') return null;
     const left = featuredTimeLeft(item.featuredUntil);
     if (left) {
+      const paid = item.boost;
+      const next = paid?.autoRefreshHours > 0 && paid.nextRefreshAt ? timeUntil(paid.nextRefreshAt) : null;
       return (
-        <View style={styles.boostRow}>
-          <Icon name="flash" size={14} color={BOOST_COLOR} />
-          <Text style={styles.boostRowText}>Featured · {left}</Text>
-          <Text style={styles.boostRowHint} numberOfLines={1}>Shown higher to nearby buyers</Text>
-        </View>
+        <Pressable
+          style={({ pressed }) => [styles.boostRow, styles.boostRowPaid, pressed && styles.pressed]}
+          onPress={() => openBuyBoost(item)}
+          accessibilityLabel={t('paidBoost.extend')}
+        >
+          <View style={styles.boostRowLine}>
+            <Icon name={paid ? 'rocket' : 'flash'} size={14} color={BOOST_COLOR} />
+            <Text style={styles.boostRowText}>{t('myListings.featuredLeft', { left })}</Text>
+            <Text style={styles.boostRowHint} numberOfLines={1}>{t('paidBoost.extend')}</Text>
+            <Icon name="chevron-forward" size={14} color={BOOST_COLOR} />
+          </View>
+          {paid ? (
+            <Text style={styles.boostRowSub} numberOfLines={1}>
+              {next
+                ? t('paidBoost.nextRefresh', { time: next, count: paid.autoRefreshHours })
+                : paid.autoRefreshHours > 0
+                  ? t('paidBoost.refreshDone')
+                  : t('myListings.shownHigher')}
+            </Text>
+          ) : null}
+        </Pressable>
       );
     }
-    if (credits < 1) return null;
+    if (credits < 1) {
+      return (
+        <Pressable
+          style={({ pressed }) => [styles.boostRow, styles.boostRowAction, pressed && styles.pressed]}
+          onPress={() => openBuyBoost(item)}
+        >
+          <Icon name="rocket-outline" size={14} color={BOOST_COLOR} />
+          <Text style={styles.boostRowText}>{t('paidBoost.buyBoost')}</Text>
+          <Text style={styles.boostRowHint} numberOfLines={1}>{t('paidBoost.buyHint')}</Text>
+          <Icon name="chevron-forward" size={14} color={BOOST_COLOR} />
+        </Pressable>
+      );
+    }
     const busy = boostingId === item.id;
     return (
       <Pressable
@@ -449,11 +500,31 @@ export default function MyListingsScreen({ navigation, route }) {
         disabled={Boolean(boostingId)}
       >
         <Icon name="flash-outline" size={14} color={BOOST_COLOR} />
-        <Text style={styles.boostRowText}>{busy ? 'Boosting…' : 'Boost for 24 hours'}</Text>
+        <Text style={styles.boostRowText}>{busy ? t('listingSuccess.boosting') : t('myListings.boost24h')}</Text>
         <Text style={styles.boostRowHint} numberOfLines={1}>
-          {credits} {credits === 1 ? 'credit' : 'credits'} left
+          {t('myListings.creditsLeft', { count: credits })}
         </Text>
         <Icon name="chevron-forward" size={14} color={BOOST_COLOR} />
+      </Pressable>
+    );
+  };
+
+  const renderFlashRow = (item) => {
+    if (item.status !== 'active' || item.hasVariants) return null;
+    const live = isFlashLive(item.flashDeal);
+    return (
+      <Pressable
+        style={({ pressed }) => [styles.boostRow, styles.flashRow, pressed && styles.pressed]}
+        onPress={() => navigation.navigate(ROUTES.FLASH_DEAL, { listingId: String(item.id) })}
+      >
+        <Icon name={live ? 'flash' : 'flash-outline'} size={14} color={FLASH_ACCENT} />
+        <Text style={[styles.boostRowText, { color: FLASH_ACCENT }]}>
+          {live ? t('flashDeal.rowLive', { pct: item.flashDeal.discountPercent }) : t('flashDeal.rowStart')}
+        </Text>
+        <Text style={styles.boostRowHint} numberOfLines={1}>
+          {live ? t('flashDeal.rowEnds', { time: formatWhen(item.flashDeal.endsAt, t) }) : t('flashDeal.rowHint')}
+        </Text>
+        <Icon name="chevron-forward" size={14} color={FLASH_ACCENT} />
       </Pressable>
     );
   };
@@ -476,13 +547,13 @@ export default function MyListingsScreen({ navigation, route }) {
         <View style={styles.trustActions}>
           {stepper ? (
             <View style={styles.stepper}>
-              <Pressable style={styles.stepperBtn} onPress={() => handleStock(item, -1)} hitSlop={6} accessibilityLabel="One less in stock">
+              <Pressable style={styles.stepperBtn} onPress={() => handleStock(item, -1)} hitSlop={6} accessibilityLabel={t('myListings.oneLess')}>
                 <Icon name="remove" size={16} color={colors.textSecondary} />
               </Pressable>
               <Text style={styles.stepperValue}>
-                {Number(item.stock) || 0} in stock
+                {t('variantPicker.inStock', { count: Number(item.stock) || 0 })}
               </Text>
-              <Pressable style={styles.stepperBtn} onPress={() => handleStock(item, 1)} hitSlop={6} accessibilityLabel="One more in stock">
+              <Pressable style={styles.stepperBtn} onPress={() => handleStock(item, 1)} hitSlop={6} accessibilityLabel={t('myListings.oneMore')}>
                 <Icon name="add" size={16} color={colors.textSecondary} />
               </Pressable>
             </View>
@@ -493,7 +564,7 @@ export default function MyListingsScreen({ navigation, route }) {
               onPress={() => handleStillAvailable(item)}
             >
               <Icon name="checkmark-circle-outline" size={15} color={colors.price} />
-              <Text style={[styles.actionText, styles.actionTextPrimary]}>Still available</Text>
+              <Text style={[styles.actionText, styles.actionTextPrimary]}>{t('myListings.stillAvailable')}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -501,18 +572,57 @@ export default function MyListingsScreen({ navigation, route }) {
     );
   };
 
-  const handleDelete = (item) => {
-    Alert.alert('Delete listing', 'Remove this listing permanently?', [
-      { text: 'Cancel', style: 'cancel' },
+  const handlePublishNow = (item) => {
+    Alert.alert(t('scheduleListing.publishNowTitle'), t('scheduleListing.publishNowBody'), [
+      { text: t('myListings.cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: t('scheduleListing.publishNow'),
+        onPress: async () => {
+          const { data, error } = await api.updateListing(item.id, { publishNow: true });
+          if (error) {
+            Alert.alert(t('myListings.error'), typeof error === 'string' ? error : t('scheduleListing.publishFailed'));
+            return;
+          }
+          replaceListing(data?.listing);
+        },
+      },
+    ]);
+  };
+
+  const handleCancelSchedule = (item) => {
+    Alert.alert(t('scheduleListing.cancelTitle'), t('scheduleListing.cancelBody'), [
+      { text: t('scheduleListing.keep'), style: 'cancel' },
+      {
+        text: t('scheduleListing.cancelConfirm'),
         style: 'destructive',
         onPress: async () => {
           const { error } = await api.deleteListing(item.id);
           if (!error) {
             setListings((prev) => prev.filter((row) => row.id !== item.id));
           } else {
-            Alert.alert('Error', 'Could not delete listing');
+            Alert.alert(t('myListings.error'), t('myListings.deleteFailed'));
+          }
+        },
+      },
+    ]);
+  };
+
+  const handleDelete = (item) => {
+    if (item.status === 'scheduled') {
+      handleCancelSchedule(item);
+      return;
+    }
+    Alert.alert(t('postListing.deleteListingTitle'), t('postListing.deleteListingBody'), [
+      { text: t('myListings.cancel'), style: 'cancel' },
+      {
+        text: t('myListings.delete'),
+        style: 'destructive',
+        onPress: async () => {
+          const { error } = await api.deleteListing(item.id);
+          if (!error) {
+            setListings((prev) => prev.filter((row) => row.id !== item.id));
+          } else {
+            Alert.alert(t('myListings.error'), t('myListings.deleteFailed'));
           }
         },
       },
@@ -520,29 +630,32 @@ export default function MyListingsScreen({ navigation, route }) {
   };
 
   const HEADER_STATS = [
-    { key: 'active', label: 'Active', value: counts.active, icon: 'grid-outline' },
-    { key: 'pending', label: 'In review', value: counts.pending + counts.removed, icon: 'time-outline' },
-    { key: 'sold', label: 'Sold', value: counts.sold, icon: 'bag-check-outline' },
-    { key: 'views', label: 'Views', value: totals.views, icon: 'eye-outline' },
+    { key: 'active', label: t('myListings.status.active'), value: counts.active, icon: 'grid-outline' },
+    { key: 'pending', label: t('myListings.status.pending'), value: counts.pending + counts.removed, icon: 'time-outline' },
+    { key: 'sold', label: t('myListings.status.sold'), value: counts.sold, icon: 'bag-check-outline' },
+    { key: 'views', label: t('myListings.views'), value: totals.views, icon: 'eye-outline' },
   ];
 
   const emptyCopy = (() => {
     if (query.trim() || category !== 'all' || condition !== 'all') {
-      return { icon: 'search-outline', title: 'No matching listings', body: 'Try another word or clear the filters.' };
+      return { icon: 'search-outline', title: t('myListings.empty.noMatchTitle'), body: t('myListings.empty.noMatchBody') };
     }
     if (status === 'sold') {
-      return { icon: 'bag-check-outline', title: 'No sold listings yet', body: 'When you mark a listing as sold, it shows up here.' };
+      return { icon: 'bag-check-outline', title: t('myListings.empty.soldTitle'), body: t('myListings.empty.soldBody') };
     }
     if (status === 'pending') {
-      return { icon: 'time-outline', title: 'Nothing in review', body: 'Listings held for a manual check show up here.' };
+      return { icon: 'time-outline', title: t('myListings.empty.pendingTitle'), body: t('myListings.empty.pendingBody') };
     }
     if (status === 'removed') {
-      return { icon: 'checkmark-done-outline', title: 'No rejected listings', body: 'Great. All your listings passed review.' };
+      return { icon: 'checkmark-done-outline', title: t('myListings.empty.removedTitle'), body: t('myListings.empty.removedBody') };
+    }
+    if (status === 'scheduled') {
+      return { icon: 'calendar-outline', title: t('scheduleListing.emptyTitle'), body: t('scheduleListing.emptyBody') };
     }
     if (status === 'hidden') {
-      return { icon: 'eye-outline', title: 'Nothing hidden', body: 'Listings are hidden only when buyers are affected, for example when they report an item as unavailable. Confirm them to bring them back.' };
+      return { icon: 'eye-outline', title: t('myListings.empty.hiddenTitle'), body: t('myListings.empty.hiddenBody') };
     }
-    return { icon: 'pricetag-outline', title: 'No listings yet', body: 'Post an item and it will show up here for buyers.' };
+    return { icon: 'pricetag-outline', title: t('myListings.empty.noneTitle'), body: t('myListings.empty.noneBody') };
   })();
 
   const renderCard = (item) => {
@@ -571,7 +684,7 @@ export default function MyListingsScreen({ navigation, route }) {
             )}
             {isSold ? (
               <View style={styles.soldVeil}>
-                <Text style={styles.soldVeilText}>SOLD</Text>
+                <Text style={styles.soldVeilText}>{t('myListings.soldVeil')}</Text>
               </View>
             ) : null}
             {item.photos?.length > 1 ? (
@@ -586,7 +699,7 @@ export default function MyListingsScreen({ navigation, route }) {
             <View style={styles.cardTopRow}>
               <View style={[styles.statusPill, { backgroundColor: `${tint}1A`, borderColor: `${tint}55` }]}>
                 <Icon name={meta.icon} size={10} color={tint} />
-                <Text style={[styles.statusPillText, { color: tint }]}>{meta.label}</Text>
+                <Text style={[styles.statusPillText, { color: tint }]}>{t(meta.labelKey)}</Text>
               </View>
               {source && item.status !== 'active' ? (
                 <View style={styles.sourceChip}>
@@ -608,12 +721,12 @@ export default function MyListingsScreen({ navigation, route }) {
               ) : null}
               {item.condition ? (
                 <View style={styles.tag}>
-                  <Text style={styles.tagText}>{item.condition}</Text>
+                  <Text style={styles.tagText}>{conditionLabel(item.condition)}</Text>
                 </View>
               ) : null}
               {STOCK_LABELS[item.stockState] && item.status === 'active' ? (
                 <View style={styles.tag}>
-                  <Text style={[styles.tagText, { color: colors.warning }]}>{STOCK_LABELS[item.stockState]}</Text>
+                  <Text style={[styles.tagText, { color: colors.warning }]}>{t(STOCK_LABELS[item.stockState])}</Text>
                 </View>
               ) : null}
             </View>
@@ -623,12 +736,12 @@ export default function MyListingsScreen({ navigation, route }) {
         <View style={styles.metaRow}>
           <View style={styles.metaItem}>
             <Icon name="eye-outline" size={13} color={colors.textMuted} />
-            <Text style={styles.metaText}>{item.views} views</Text>
+            <Text style={styles.metaText}>{t('myListings.viewsCount', { count: item.views })}</Text>
           </View>
           <View style={styles.metaDot} />
           <View style={styles.metaItem}>
             <Icon name="chatbubble-outline" size={12} color={colors.textMuted} />
-            <Text style={styles.metaText}>{item.chats} chats</Text>
+            <Text style={styles.metaText}>{t('myListings.chatsCount', { count: item.chats })}</Text>
           </View>
           {item.location ? (
             <>
@@ -642,6 +755,7 @@ export default function MyListingsScreen({ navigation, route }) {
         </View>
 
         {renderBoostRow(item)}
+        {renderFlashRow(item)}
 
         {showSourceLine ? (
           <View style={styles.sourceLine}>
@@ -662,14 +776,26 @@ export default function MyListingsScreen({ navigation, route }) {
             <View style={styles.reviewNoteCopy}>
               <Text style={[styles.reviewNoteTitle, item.status === 'removed' && styles.reviewNoteTitleRejected]}>
                 {item.status === 'removed'
-                  ? (item.statusBy === 'auto' ? 'Blocked automatically' : 'Rejected by KinBech')
-                  : (item.statusBy === 'admin' ? 'Held by KinBech for review' : 'Held for a quick check automatically')}
+                  ? (item.statusBy === 'auto' ? t('myListings.review.blockedAuto') : t('myListings.review.rejectedByAdmin'))
+                  : (item.statusBy === 'admin' ? t('myListings.review.heldByAdmin') : t('myListings.review.heldAuto'))}
               </Text>
               <Text style={styles.reviewNoteText} numberOfLines={3}>
                 {item.status === 'removed'
-                  ? `${reason || 'This listing did not pass review.'} Edit it to send it for review again.`
-                  : `${reason ? `${reason} ` : ''}It will go live after our team approves it.`}
+                  ? `${reason || t('myListings.review.didNotPass')} ${t('myListings.review.editToResend')}`
+                  : `${reason ? `${reason} ` : ''}${t('myListings.review.liveAfterApproval')}`}
               </Text>
+            </View>
+          </View>
+        ) : null}
+
+        {item.status === 'scheduled' ? (
+          <View style={[styles.reviewNote, styles.scheduleNote]}>
+            <Icon name="calendar-outline" size={15} color={colors.info} />
+            <View style={styles.reviewNoteCopy}>
+              <Text style={[styles.reviewNoteTitle, { color: colors.info }]}>
+                {t('scheduleListing.goesLive', { when: formatScheduleTime(item.scheduledAt) })}
+              </Text>
+              <Text style={styles.reviewNoteText}>{t('scheduleListing.manageHint')}</Text>
             </View>
           </View>
         ) : null}
@@ -677,29 +803,38 @@ export default function MyListingsScreen({ navigation, route }) {
         {renderTrustControls(item)}
 
         <View style={styles.cardActions}>
+          {item.status === 'scheduled' ? (
+            <Pressable
+              style={({ pressed }) => [styles.actionBtn, styles.actionBtnPrimary, pressed && styles.pressed]}
+              onPress={() => handlePublishNow(item)}
+            >
+              <Icon name="rocket-outline" size={15} color={colors.price} />
+              <Text style={[styles.actionText, styles.actionTextPrimary]}>{t('scheduleListing.publishNow')}</Text>
+            </Pressable>
+          ) : null}
           {item.status === 'active' ? (
             <>
               <Pressable style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]} onPress={() => handleShare(item)}>
                 <Icon name="share-social-outline" size={15} color={colors.textSecondary} />
-                <Text style={styles.actionText}>Share</Text>
+                <Text style={styles.actionText}>{t('myListings.share')}</Text>
               </Pressable>
               <Pressable
                 style={({ pressed }) => [styles.actionBtn, styles.actionBtnPrimary, pressed && styles.pressed]}
                 onPress={() => handleMarkSold(item)}
               >
                 <Icon name="bag-check-outline" size={15} color={colors.price} />
-                <Text style={[styles.actionText, styles.actionTextPrimary]}>Mark sold</Text>
+                <Text style={[styles.actionText, styles.actionTextPrimary]}>{t('myListings.markSold')}</Text>
               </Pressable>
             </>
           ) : null}
           <Pressable style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]} onPress={() => handleEdit(item)}>
             <Icon name="create-outline" size={15} color={colors.textSecondary} />
-            <Text style={styles.actionText}>{item.status === 'removed' ? 'Edit & resend' : 'Edit'}</Text>
+            <Text style={styles.actionText}>{item.status === 'removed' ? t('myListings.editResend') : t('myListings.edit')}</Text>
           </Pressable>
           <Pressable
             style={({ pressed }) => [styles.deleteBtn, pressed && styles.pressed]}
             onPress={() => handleDelete(item)}
-            accessibilityLabel="Delete listing"
+            accessibilityLabel={t('postListing.deleteListingTitle')}
           >
             <Icon name="trash-outline" size={16} color={colors.deleteRed} />
           </Pressable>
@@ -731,15 +866,15 @@ export default function MyListingsScreen({ navigation, route }) {
             )}
             {isSold ? (
               <View style={styles.soldVeil}>
-                <Text style={styles.soldVeilText}>SOLD</Text>
+                <Text style={styles.soldVeilText}>{t('myListings.soldVeil')}</Text>
               </View>
             ) : null}
             <View style={[styles.gridStatus, { backgroundColor: tint }]}>
               <Icon name={meta.icon} size={9} color={colors.white} />
               <Text style={styles.gridStatusText}>
-                {meta.label}
-                {item.status !== 'active' && item.statusBy && item.statusBy !== 'seller'
-                  ? ` · ${SOURCE_LABELS[item.statusBy]?.short || ''}`
+                {t(meta.labelKey)}
+                {item.status !== 'active' && item.statusBy && SOURCE_LABELS[item.statusBy] && item.statusBy !== 'seller'
+                  ? ` · ${t(SOURCE_LABELS[item.statusBy].shortKey)}`
                   : ''}
               </Text>
             </View>
@@ -771,14 +906,23 @@ export default function MyListingsScreen({ navigation, route }) {
                 <Icon name="chatbubble-outline" size={11} color={colors.textMuted} />
                 <Text style={styles.metaText}>{item.chats}</Text>
               </View>
+              {item.status === 'scheduled' ? (
+                <Text style={[styles.gridHeld, { color: tint }]} numberOfLines={1}>
+                  {formatScheduleTime(item.scheduledAt)}
+                </Text>
+              ) : null}
               {isHeld ? (
                 <Text style={[styles.gridHeld, { color: tint }]} numberOfLines={1}>
-                  {item.status === 'removed' ? 'Needs edit' : 'Checking'}
+                  {item.status === 'removed' ? t('myListings.needsEdit') : t('myListings.checking')}
                 </Text>
               ) : null}
               {!isHeld && (item.needsConfirm || item.autoSold || STOCK_LABELS[item.stockState]) ? (
                 <Text style={[styles.gridHeld, { color: colors.warning }]} numberOfLines={1}>
-                  {item.autoSold ? 'Tap ✓ if not sold' : item.needsConfirm ? 'Still there?' : STOCK_LABELS[item.stockState]}
+                  {item.autoSold
+                    ? t('myListings.tapIfNotSold')
+                    : item.needsConfirm
+                      ? t('myListings.stillThere')
+                      : t(STOCK_LABELS[item.stockState])}
                 </Text>
               ) : null}
             </View>
@@ -788,48 +932,58 @@ export default function MyListingsScreen({ navigation, route }) {
         <View style={styles.gridActions}>
           {item.status === 'active' ? (
             <>
-              <Pressable style={styles.gridActionBtn} onPress={() => handleShare(item)} hitSlop={4} accessibilityLabel="Share">
+              <Pressable style={styles.gridActionBtn} onPress={() => handleShare(item)} hitSlop={4} accessibilityLabel={t('myListings.share')}>
                 <Icon name="share-social-outline" size={15} color={colors.textSecondary} />
               </Pressable>
               <Pressable
                 style={[styles.gridActionBtn, styles.actionBtnPrimary]}
                 onPress={() => handleMarkSold(item)}
                 hitSlop={4}
-                accessibilityLabel="Mark sold"
+                accessibilityLabel={t('myListings.markSold')}
               >
                 <Icon name="bag-check-outline" size={15} color={colors.price} />
               </Pressable>
-              {!featuredLeft && credits > 0 ? (
+              {!featuredLeft ? (
                 <Pressable
                   style={[styles.gridActionBtn, styles.gridBoostBtn]}
-                  onPress={() => handleBoost(item)}
+                  onPress={() => (credits > 0 ? handleBoost(item) : openBuyBoost(item))}
                   disabled={Boolean(boostingId)}
                   hitSlop={4}
-                  accessibilityLabel="Boost for 24 hours"
+                  accessibilityLabel={credits > 0 ? t('myListings.boost24h') : t('paidBoost.buyBoost')}
                 >
                   <Icon name="flash-outline" size={15} color={BOOST_COLOR} />
                 </Pressable>
               ) : null}
             </>
           ) : null}
+          {item.status === 'scheduled' ? (
+            <Pressable
+              style={[styles.gridActionBtn, styles.actionBtnPrimary]}
+              onPress={() => handlePublishNow(item)}
+              hitSlop={4}
+              accessibilityLabel={t('scheduleListing.publishNow')}
+            >
+              <Icon name="rocket-outline" size={15} color={colors.price} />
+            </Pressable>
+          ) : null}
           {trustNotice(item) && !trustNotice(item).noRestore && item.status !== 'active' ? (
             <Pressable
               style={[styles.gridActionBtn, styles.actionBtnPrimary]}
               onPress={() => handleStillAvailable(item)}
               hitSlop={4}
-              accessibilityLabel="Still available"
+              accessibilityLabel={t('myListings.stillAvailable')}
             >
               <Icon name="checkmark-circle-outline" size={15} color={colors.price} />
             </Pressable>
           ) : null}
-          <Pressable style={styles.gridActionBtn} onPress={() => handleEdit(item)} hitSlop={4} accessibilityLabel="Edit">
+          <Pressable style={styles.gridActionBtn} onPress={() => handleEdit(item)} hitSlop={4} accessibilityLabel={t('myListings.edit')}>
             <Icon name="create-outline" size={15} color={colors.textSecondary} />
           </Pressable>
           <Pressable
             style={[styles.gridActionBtn, styles.deleteBtnTint]}
             onPress={() => handleDelete(item)}
             hitSlop={4}
-            accessibilityLabel="Delete listing"
+            accessibilityLabel={t('postListing.deleteListingTitle')}
           >
             <Icon name="trash-outline" size={15} color={colors.deleteRed} />
           </Pressable>
@@ -855,9 +1009,9 @@ export default function MyListingsScreen({ navigation, route }) {
               <Icon name="chevron-back" size={22} color={colors.white} />
             </Pressable>
             <View style={styles.headerTitleWrap}>
-              <Text style={styles.headerTitle}>My Listings</Text>
+              <Text style={styles.headerTitle}>{t('myListings.title')}</Text>
               <Text style={styles.headerSubtitle}>
-                {counts.all} {counts.all === 1 ? 'listing' : 'listings'} · {totals.chats} chats
+                {t('myListings.listingCount', { count: counts.all })} · {t('myListings.chatsCount', { count: totals.chats })}
               </Text>
             </View>
             <TesterModeButton />
@@ -898,7 +1052,7 @@ export default function MyListingsScreen({ navigation, route }) {
               <TextInput
                 value={query}
                 onChangeText={setQuery}
-                placeholder="Search your listings"
+                placeholder={t('myListings.searchPlaceholder')}
                 placeholderTextColor={colors.textMuted}
                 style={styles.searchInput}
                 returnKeyType="search"
@@ -914,7 +1068,7 @@ export default function MyListingsScreen({ navigation, route }) {
             <Pressable
               onPress={() => setSheetOpen(true)}
               style={({ pressed }) => [styles.filterBtn, extraFilters > 0 && styles.filterBtnActive, pressed && styles.pressed]}
-              accessibilityLabel="Sort and filter"
+              accessibilityLabel={t('myListings.sortAndFilter')}
             >
               <Icon name="options-outline" size={18} color={extraFilters > 0 ? colors.white : colors.text} />
               {extraFilters > 0 ? (
@@ -934,7 +1088,7 @@ export default function MyListingsScreen({ navigation, route }) {
                   onPress={() => setStatus(filter.key)}
                   style={[styles.chip, selected && styles.chipActive]}
                 >
-                  <Text style={[styles.chipText, selected && styles.chipTextActive]}>{filter.label}</Text>
+                  <Text style={[styles.chipText, selected && styles.chipTextActive]}>{t(filter.labelKey)}</Text>
                   <View style={[styles.chipCount, selected && styles.chipCountActive]}>
                     <Text style={[styles.chipCountText, selected && styles.chipCountTextActive]}>
                       {counts[filter.key] || 0}
@@ -949,7 +1103,7 @@ export default function MyListingsScreen({ navigation, route }) {
         <View style={styles.resultsRow}>
           <View style={styles.resultsLeft}>
             <Text style={styles.resultsText}>
-              {filteredListings.length} {filteredListings.length === 1 ? 'result' : 'results'}
+              {t('myListings.resultCount', { count: filteredListings.length })}
             </Text>
             <Pressable onPress={() => setSheetOpen(true)} hitSlop={8} style={styles.sortLink}>
               <Icon name="swap-vertical" size={13} color={colors.textSecondary} />
@@ -967,7 +1121,7 @@ export default function MyListingsScreen({ navigation, route }) {
                   key={option.key}
                   onPress={() => setViewMode(option.key)}
                   style={[styles.viewToggleBtn, selected && styles.viewToggleBtnActive]}
-                  accessibilityLabel={option.key === 'list' ? 'List view' : 'Card view'}
+                  accessibilityLabel={option.key === 'list' ? t('myListings.listView') : t('myListings.cardView')}
                 >
                   <Icon
                     name={selected ? option.icon : `${option.icon}-outline`}
@@ -999,14 +1153,16 @@ export default function MyListingsScreen({ navigation, route }) {
           user={user}
           onOpenPlans={() => navigation.navigate(ROUTES.SUBSCRIPTION)}
         />
+        <GroupBuyStatsCard />
+        <FlashDealStatsCard />
         {stockCheckCount > 0 ? (
           <View style={styles.stockBanner}>
             <Icon name="cube-outline" size={18} color={colors.warning} />
             <Text style={styles.stockBannerText}>
-              {stockCheckCount} {stockCheckCount === 1 ? 'item needs' : 'items need'} a stock check
+              {t('myListings.stockCheck', { count: stockCheckCount })}
             </Text>
             <Pressable onPress={handleConfirmAllStock} style={styles.stockBannerBtn} hitSlop={6}>
-              <Text style={styles.stockBannerBtnText}>All correct</Text>
+              <Text style={styles.stockBannerBtnText}>{t('myListings.allCorrect')}</Text>
             </Pressable>
           </View>
         ) : null}
@@ -1014,8 +1170,7 @@ export default function MyListingsScreen({ navigation, route }) {
           <View style={styles.boostBanner}>
             <Icon name="flash" size={18} color={BOOST_COLOR} />
             <Text style={styles.boostBannerText}>
-              {credits} boost {credits === 1 ? 'credit' : 'credits'} ready. Tap{' '}
-              {viewMode === 'grid' ? '⚡' : 'Boost'} on a live listing to feature it for 24 hours.
+              {t('myListings.boostBanner', { count: credits, button: viewMode === 'grid' ? '⚡' : t('myListings.boost') })}
             </Text>
           </View>
         ) : null}
@@ -1039,7 +1194,7 @@ export default function MyListingsScreen({ navigation, route }) {
             icon={emptyCopy.icon}
             title={emptyCopy.title}
             body={emptyCopy.body}
-            buttonLabel={status === 'all' && !query.trim() && extraFilters === 0 ? 'Create listing' : undefined}
+            buttonLabel={status === 'all' && !query.trim() && extraFilters === 0 ? t('myListings.createListing') : undefined}
             onButtonPress={() => navigation.navigate(ROUTES.POST_LISTING)}
           />
         ) : (
@@ -1064,13 +1219,13 @@ export default function MyListingsScreen({ navigation, route }) {
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
           <View style={styles.sheetHandle} />
           <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>Sort & filter</Text>
+            <Text style={styles.sheetTitle}>{t('myListings.sortFilterTitle')}</Text>
             <Pressable onPress={resetFilters} hitSlop={8} disabled={extraFilters === 0}>
-              <Text style={[styles.sheetReset, extraFilters === 0 && styles.sheetResetDisabled]}>Reset</Text>
+              <Text style={[styles.sheetReset, extraFilters === 0 && styles.sheetResetDisabled]}>{t('myListings.reset')}</Text>
             </Pressable>
           </View>
           <ScrollView showsVerticalScrollIndicator={false} style={styles.sheetScroll}>
-            <Text style={styles.sheetSection}>Sort by</Text>
+            <Text style={styles.sheetSection}>{t('myListings.sortBy')}</Text>
             <View style={styles.sortList}>
               {SORT_OPTIONS.map((option) => {
                 const selected = sortBy === option.key;
@@ -1081,7 +1236,7 @@ export default function MyListingsScreen({ navigation, route }) {
                     style={[styles.sortOption, selected && styles.sortOptionActive]}
                   >
                     <Icon name={option.icon} size={16} color={selected ? colors.gradientStart : colors.textSecondary} />
-                    <Text style={[styles.sortOptionText, selected && styles.sortOptionTextActive]}>{option.label}</Text>
+                    <Text style={[styles.sortOptionText, selected && styles.sortOptionTextActive]}>{t(option.labelKey)}</Text>
                     <Icon
                       name={selected ? 'radio-button-on' : 'radio-button-off'}
                       size={18}
@@ -1094,14 +1249,14 @@ export default function MyListingsScreen({ navigation, route }) {
 
             {categories.length > 1 ? (
               <>
-                <Text style={styles.sheetSection}>Category</Text>
+                <Text style={styles.sheetSection}>{t('postListing.category')}</Text>
                 <View style={styles.wrapChips}>
                   {['all', ...categories].map((name) => {
                     const selected = category === name;
                     return (
                       <Pressable key={name} onPress={() => setCategory(name)} style={[styles.chip, selected && styles.chipActive]}>
                         <Text style={[styles.chipText, selected && styles.chipTextActive]}>
-                          {name === 'all' ? 'All categories' : name}
+                          {name === 'all' ? t('myListings.allCategories') : name}
                         </Text>
                       </Pressable>
                     );
@@ -1112,14 +1267,14 @@ export default function MyListingsScreen({ navigation, route }) {
 
             {conditions.length > 1 ? (
               <>
-                <Text style={styles.sheetSection}>Condition</Text>
+                <Text style={styles.sheetSection}>{t('postListing.condition')}</Text>
                 <View style={styles.wrapChips}>
                   {['all', ...conditions].map((name) => {
                     const selected = condition === name;
                     return (
                       <Pressable key={name} onPress={() => setCondition(name)} style={[styles.chip, selected && styles.chipActive]}>
                         <Text style={[styles.chipText, selected && styles.chipTextActive]}>
-                          {name === 'all' ? 'Any condition' : name}
+                          {name === 'all' ? t('myListings.anyCondition') : conditionLabel(name)}
                         </Text>
                       </Pressable>
                     );
@@ -1130,7 +1285,7 @@ export default function MyListingsScreen({ navigation, route }) {
           </ScrollView>
           <Pressable style={styles.sheetDone} onPress={() => setSheetOpen(false)}>
             <Text style={styles.sheetDoneText}>
-              Show {filteredListings.length} {filteredListings.length === 1 ? 'result' : 'results'}
+              {t('myListings.showResults', { count: filteredListings.length })}
             </Text>
           </Pressable>
         </View>
@@ -1139,11 +1294,11 @@ export default function MyListingsScreen({ navigation, route }) {
       <View style={[styles.tabBar, { paddingBottom: insets.bottom + 10 }]}>
         <Pressable style={styles.tabBarItem} onPress={() => navigateToTab(navigation, TABS.HOME)}>
           <Icon name="home-outline" size={22} color={colors.textMuted} />
-          <Text style={styles.tabBarLabel}>Home</Text>
+          <Text style={styles.tabBarLabel}>{t('tabs.home')}</Text>
         </Pressable>
         <Pressable style={styles.tabBarItem} onPress={() => navigateToTab(navigation, TABS.EXPLORE)}>
           <Icon name="compass-outline" size={22} color={colors.textMuted} />
-          <Text style={styles.tabBarLabel}>Explore</Text>
+          <Text style={styles.tabBarLabel}>{t('tabs.explore')}</Text>
         </Pressable>
 
         <Pressable style={styles.fabWrap} onPress={() => navigateToTab(navigation, TABS.POST)}>
@@ -1157,11 +1312,11 @@ export default function MyListingsScreen({ navigation, route }) {
             <Icon name="chatbubble-outline" size={22} color={colors.textMuted} />
             <View style={styles.chatDot} />
           </View>
-          <Text style={styles.tabBarLabel}>Chats</Text>
+          <Text style={styles.tabBarLabel}>{t('tabs.chats')}</Text>
         </Pressable>
         <Pressable style={styles.tabBarItem} onPress={() => navigateToTab(navigation, TABS.PROFILE)}>
           <Icon name="person-outline" size={22} color={colors.textMuted} />
-          <Text style={styles.tabBarLabel}>Profile</Text>
+          <Text style={styles.tabBarLabel}>{t('tabs.profile')}</Text>
         </Pressable>
       </View>
     </View>
@@ -1705,6 +1860,10 @@ const createStyles = (colors) => ({
     borderWidth: 1,
     borderColor: `${colors.warning}59`,
   },
+  scheduleNote: {
+    backgroundColor: `${colors.info}1A`,
+    borderColor: `${colors.info}59`,
+  },
   reviewNoteRejected: {
     backgroundColor: `${colors.deleteRed}14`,
     borderColor: `${colors.deleteRed}59`,
@@ -1813,6 +1972,28 @@ const createStyles = (colors) => ({
   boostRowAction: {
     borderWidth: 1,
     borderColor: `${BOOST_COLOR}40`,
+  },
+  flashRow: {
+    marginTop: 6,
+    borderWidth: 1,
+    borderColor: `${FLASH_ACCENT}40`,
+    backgroundColor: `${FLASH_ACCENT}10`,
+  },
+  boostRowPaid: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: 3,
+  },
+  boostRowLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  boostRowSub: {
+    paddingLeft: 20,
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: colors.textSecondary,
   },
   boostRowText: {
     fontSize: 12.5,

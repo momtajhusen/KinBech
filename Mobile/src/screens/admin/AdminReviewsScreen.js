@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Image, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import Icon from '../../components/Icon';
 import {
   AdminActions,
@@ -22,13 +23,14 @@ import { formatDateTime, timeAgo } from '../../utils/admin';
 import { resolveMediaUrl } from '../../utils/listing';
 
 const FILTERS = [
-  { value: 'pending', label: 'Pending', icon: 'time' },
-  { value: 'approved', label: 'Approved', icon: 'checkmark-circle' },
-  { value: 'rejected', label: 'Rejected', icon: 'eye-off' },
-  { value: '', label: 'All', icon: 'apps' },
+  { value: 'pending', labelKey: 'adminReviews.filters.pending', icon: 'time' },
+  { value: 'approved', labelKey: 'adminReviews.filters.approved', icon: 'checkmark-circle' },
+  { value: 'rejected', labelKey: 'adminReviews.filters.rejected', icon: 'eye-off' },
+  { value: '', labelKey: 'adminReviews.filters.all', icon: 'apps' },
 ];
 
 export default function AdminReviewsScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [status, setStatus] = useState('pending');
@@ -67,11 +69,11 @@ export default function AdminReviewsScreen({ navigation }) {
             <Image source={{ uri: avatar }} style={styles.avatar} />
           ) : (
             <View style={[styles.avatar, styles.avatarEmpty]}>
-              <Icon name="person" size={18} color={colors.primary} />
+              <Icon name="person" size={18} color={colors.icon} />
             </View>
           )}
           <View style={styles.flex1}>
-            <Text style={styles.name} numberOfLines={1}>{item.reviewer?.name || 'Buyer'}</Text>
+            <Text style={styles.name} numberOfLines={1}>{item.reviewer?.name || t('adminReviews.buyer')}</Text>
             <View style={styles.stars}>
               {[1, 2, 3, 4, 5].map((n) => (
                 <SoftPop key={n} index={n}>
@@ -91,11 +93,11 @@ export default function AdminReviewsScreen({ navigation }) {
             <Text style={styles.body}>{item.review}</Text>
           </View>
         ) : (
-          <Text style={styles.noBody}>No written review</Text>
+          <Text style={styles.noBody}>{t('adminReviews.noWritten')}</Text>
         )}
 
         <MetaRow>
-          {item.shopId?.name ? <MetaChip icon="storefront" tone="info" label={item.shopId.name} /> : <MetaChip icon="person" label="Individual seller" />}
+          {item.shopId?.name ? <MetaChip icon="storefront" tone="info" label={item.shopId.name} /> : <MetaChip icon="person" label={t('adminReviews.individualSeller')} />}
           {item.listing?.title ? <MetaChip icon="pricetag" label={item.listing.title} /> : null}
           {(item.tags || []).map((tag) => <MetaChip key={tag} icon="checkmark" tone="success" label={tag} />)}
           <MetaChip icon="calendar" label={formatDateTime(item.createdAt)} />
@@ -103,8 +105,8 @@ export default function AdminReviewsScreen({ navigation }) {
 
         <AdminActions
           actions={[
-            item.status !== 'approved' && { label: 'Approve', icon: 'checkmark-circle', tone: 'success', solid: true, onPress: () => setReviewStatus(item, 'approved') },
-            item.status !== 'rejected' && { label: 'Hide', icon: 'eye-off', tone: 'error', onPress: () => setReviewStatus(item, 'rejected') },
+            item.status !== 'approved' && { label: t('adminReviews.approve'), icon: 'checkmark-circle', tone: 'success', solid: true, onPress: () => setReviewStatus(item, 'approved') },
+            item.status !== 'rejected' && { label: t('adminReviews.hide'), icon: 'eye-off', tone: 'error', onPress: () => setReviewStatus(item, 'rejected') },
           ]}
         />
       </AdminCard>
@@ -117,18 +119,18 @@ export default function AdminReviewsScreen({ navigation }) {
         list={list}
         renderItem={renderItem}
         emptyIcon="star"
-        emptyTitle="No reviews here"
-        emptyBody="Buyer reviews of sellers show up in this list."
+        emptyTitle={t('adminReviews.empty.title')}
+        emptyBody={t('adminReviews.empty.body')}
         header={
           <>
             <AdminHeader
               icon="star"
-              title="Reviews"
-              subtitle={`${list.total || 0} review${list.total === 1 ? '' : 's'}`}
+              title={t('adminReviews.title')}
+              subtitle={t('adminReviews.count', { count: list.total || 0 })}
               onBack={() => navigation.goBack()}
             />
-            <AdminSearch value={query} onChangeText={setQuery} placeholder="Search review text" />
-            <AdminChips options={FILTERS} value={status} onChange={setStatus} />
+            <AdminSearch value={query} onChangeText={setQuery} placeholder={t('adminReviews.search')} />
+            <AdminChips options={FILTERS.map((f) => ({ ...f, label: t(f.labelKey) }))} value={status} onChange={setStatus} />
           </>
         }
       />

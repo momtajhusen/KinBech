@@ -14,6 +14,8 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
+import i18n from 'i18next';
 import Icon from '../Icon';
 import { Float, PressableScale, Reanimated, Shimmer, SoftPop, Wiggle, enterCard, enterUp } from '../Motion';
 import { titleCase } from '../../utils/admin';
@@ -120,6 +122,7 @@ export function toneColors(colors, tone) {
 
 /** Page header from the web admin: green clay hub icon, title and hint, with an optional back button. */
 export function AdminHeader({ title, subtitle, icon = 'shield-checkmark', onBack, right, children }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -137,7 +140,7 @@ export function AdminHeader({ title, subtitle, icon = 'shield-checkmark', onBack
           </Wiggle>
         </SoftPop>
         <Reanimated.View entering={enterUp(0, 0)} style={styles.flex1}>
-          <Text style={styles.eyebrow}>KINBECH ADMIN</Text>
+          <Text style={styles.eyebrow}>{t('adminKit.eyebrow')}</Text>
           <Text style={styles.headerTitle} numberOfLines={1}>{title}</Text>
           {subtitle ? <Text style={styles.headerSub} numberOfLines={2}>{subtitle}</Text> : null}
         </Reanimated.View>
@@ -149,13 +152,14 @@ export function AdminHeader({ title, subtitle, icon = 'shield-checkmark', onBack
 }
 
 export function StatusPill({ status, label }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const tone = toneColors(colors, STATUS_TONE[status] || 'muted');
   return (
     <View style={[styles.pill, { backgroundColor: tone.bg }]}>
       <Icon name={STATUS_ICON[status] || 'ellipse'} size={10} color={tone.fg} />
-      <Text style={[styles.pillText, { color: tone.fg }]}>{label || titleCase(status)}</Text>
+      <Text style={[styles.pillText, { color: tone.fg }]}>{label || t(`adminKit.status.${status}`, { defaultValue: titleCase(status) })}</Text>
     </View>
   );
 }
@@ -240,7 +244,8 @@ export function AdminChips({ options, value, onChange }) {
   );
 }
 
-export function AdminSearch({ value, onChangeText, placeholder = 'Search' }) {
+export function AdminSearch({ value, onChangeText, placeholder }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   return (
@@ -249,7 +254,7 @@ export function AdminSearch({ value, onChangeText, placeholder = 'Search' }) {
       <TextInput
         value={value}
         onChangeText={onChangeText}
-        placeholder={placeholder}
+        placeholder={placeholder || t('adminKit.search')}
         placeholderTextColor={colors.textMuted}
         style={styles.searchInput}
         returnKeyType="search"
@@ -352,7 +357,7 @@ export function AdminEmpty({ icon = 'checkmark-done', title, body }) {
   return (
     <Reanimated.View entering={enterUp(0)} style={styles.empty}>
       <Float distance={5} duration={1500} style={styles.emptyIcon}>
-        <Icon name={icon} size={30} color={colors.primary} />
+        <Icon name={icon} size={30} color={colors.icon} />
       </Float>
       <Text style={styles.emptyTitle}>{title}</Text>
       {body ? <Text style={styles.emptyBody}>{body}</Text> : null}
@@ -426,7 +431,7 @@ export function useAdminList(load, key) {
     try {
       res = await loadRef.current(list.page + 1);
     } catch (e) {
-      res = { error: e?.message || 'Could not load more.' };
+      res = { error: e?.message || i18n.t('adminKit.loadMoreFailed') };
     }
     if (id !== reqRef.current) return;
     moreRef.current = false;
@@ -468,6 +473,7 @@ export function useAdminList(load, key) {
 }
 
 function ListFooter({ list, styles, colors }) {
+  const { t } = useTranslation();
   if (list.status !== 'ready' || !list.items.length) return null;
   const shown = list.items.length;
   const total = Math.max(list.total ?? shown, shown);
@@ -477,7 +483,7 @@ function ListFooter({ list, styles, colors }) {
         <SkeletonCard index={0} />
         <View style={styles.footerRow}>
           <ActivityIndicator size="small" color={colors.primary} />
-          <Text style={styles.footerText}>Loading more…</Text>
+          <Text style={styles.footerText}>{t('adminKit.loadingMore')}</Text>
         </View>
       </View>
     );
@@ -488,7 +494,7 @@ function ListFooter({ list, styles, colors }) {
         <Text style={styles.footerText}>{list.moreError}</Text>
         <PressableScale onPress={list.loadMore} contentStyle={[styles.retryBtn, styles.solidGreen]}>
           <Icon name="refresh" size={15} color={colors.white} />
-          <Text style={styles.retryText}>Try again</Text>
+          <Text style={styles.retryText}>{t('adminKit.tryAgain')}</Text>
         </PressableScale>
       </View>
     );
@@ -496,13 +502,14 @@ function ListFooter({ list, styles, colors }) {
   return (
     <Text style={styles.footerMeta}>
       {list.hasMore
-        ? `Showing ${shown.toLocaleString('en-IN')} of ${total.toLocaleString('en-IN')}`
-        : `All ${total.toLocaleString('en-IN')} loaded`}
+        ? t('adminKit.showingOf', { shown: shown.toLocaleString('en-IN'), total: total.toLocaleString('en-IN') })
+        : t('adminKit.allLoaded', { total: total.toLocaleString('en-IN') })}
     </Text>
   );
 }
 
 export function AdminList({ list, renderItem, header, emptyTitle, emptyBody, emptyIcon }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -546,7 +553,7 @@ export function AdminList({ list, renderItem, header, emptyTitle, emptyBody, emp
             <Text style={styles.errorText}>{list.error}</Text>
             <PressableScale onPress={() => list.reload()} contentStyle={[styles.retryBtn, styles.solidGreen]}>
               <Icon name="refresh" size={15} color={colors.white} />
-              <Text style={styles.retryText}>Try again</Text>
+              <Text style={styles.retryText}>{t('adminKit.tryAgain')}</Text>
             </PressableScale>
           </Reanimated.View>
         ) : (
@@ -558,17 +565,17 @@ export function AdminList({ list, renderItem, header, emptyTitle, emptyBody, emp
   );
 }
 
-export function confirmAction({ title, message, confirmText = 'Confirm', destructive = false }) {
+export function confirmAction({ title, message, confirmText, destructive = false }) {
   return new Promise((resolve) => {
     Alert.alert(title, message, [
-      { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
-      { text: confirmText, style: destructive ? 'destructive' : 'default', onPress: () => resolve(true) },
+      { text: i18n.t('adminKit.cancel'), style: 'cancel', onPress: () => resolve(false) },
+      { text: confirmText || i18n.t('adminKit.confirm'), style: destructive ? 'destructive' : 'default', onPress: () => resolve(true) },
     ], { cancelable: true, onDismiss: () => resolve(false) });
   });
 }
 
 export function showAdminError(message) {
-  Alert.alert('Could not update', message || 'Please try again.');
+  Alert.alert(i18n.t('adminKit.couldNotUpdate'), message || i18n.t('adminKit.pleaseTryAgain'));
 }
 
 const splitReasons = (text) => String(text || '').split(/\.\s*/).map((part) => part.trim()).filter(Boolean);
@@ -618,6 +625,7 @@ export function usePrompt() {
 }
 
 function PromptSheet({ config, onChange, onChoice, onPreset, onCancel, onSubmit }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -677,14 +685,14 @@ function PromptSheet({ config, onChange, onChoice, onPreset, onCancel, onSubmit 
           />
           <View style={styles.sheetActions}>
             <Pressable onPress={onCancel} style={[styles.sheetBtn, styles.sheetBtnGhost]}>
-              <Text style={styles.sheetBtnGhostText}>Cancel</Text>
+              <Text style={styles.sheetBtnGhostText}>{t('adminKit.cancel')}</Text>
             </Pressable>
             <Pressable
               onPress={onSubmit}
               disabled={!canSubmit}
               style={[styles.sheetBtn, config?.destructive ? styles.sheetBtnDanger : styles.solidGreen, !canSubmit && styles.disabled]}
             >
-              <Text style={styles.sheetBtnText}>{config?.confirmText || 'Save'}</Text>
+              <Text style={styles.sheetBtnText}>{config?.confirmText || t('adminKit.save')}</Text>
             </Pressable>
           </View>
         </View>

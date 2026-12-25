@@ -8,6 +8,7 @@ const { integrityEnabled, issueIntegrityNonce, verifyIntegrityToken } = require(
 const { noteAdminLoginFailure } = require('../utils/captcha');
 const { recordAudit } = require('../utils/audit');
 const { raiseAlert } = require('../utils/securityAlerts');
+const { removeTokens } = require('../utils/pushDevices');
 const {
   clientIp,
   startSession,
@@ -416,7 +417,7 @@ async function logoutCurrent(req, res, next) {
     if (payload?.userId && payload.sid) await revokeSession(payload.userId, payload.sid);
     const deviceToken = String(req.body?.deviceToken || '').trim().slice(0, 4096);
     // Holding the FCM token means this is that phone, so no account keeps ringing it after sign-out.
-    if (deviceToken) await User.updateMany({ fcmToken: deviceToken }, { $set: { fcmToken: '' } });
+    if (deviceToken) await removeTokens([deviceToken]);
     res.json({ message: 'Signed out' });
   } catch (error) {
     next(error);

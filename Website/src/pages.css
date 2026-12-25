@@ -473,3 +473,132 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Referral landing (/ref/:code) */
+.referral-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 2.5rem 1rem 3rem;
+}
+
+.referral-card {
+  width: 100%;
+  max-width: 520px;
+  padding: 2rem 1.5rem;
+  border-radius: 24px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  text-align: center;
+  box-shadow: 0 18px 40px rgba(4, 120, 87, 0.1);
+}
+
+.referral-card h1 {
+  margin: 0.9rem 0 0.2rem;
+  font-size: clamp(1.4rem, 4vw, 1.9rem);
+  line-height: 1.25;
+}
+
+.referral-gift,
+.referral-avatar {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto;
+  border-radius: 50%;
+}
+
+.referral-gift {
+  display: grid;
+  place-items: center;
+  color: #f59e0b;
+  background: color-mix(in srgb, #f59e0b 16%, transparent);
+}
+
+.referral-gift svg {
+  font-size: 2.2rem;
+}
+
+.referral-avatar {
+  display: block;
+  object-fit: cover;
+  border: 3px solid color-mix(in srgb, var(--primary) 35%, transparent);
+}
+
+.referral-ne {
+  margin: 0;
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.referral-sub {
+  margin: 0.8rem 0 0;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.referral-code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 1.4rem 0 0;
+  padding: 0.85rem 1rem;
+  border-radius: 16px;
+  border: 1.5px dashed color-mix(in srgb, var(--primary) 55%, transparent);
+  background: color-mix(in srgb, var(--primary) 7%, transparent);
+}
+
+.referral-code-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.referral-code strong {
+  flex: 1;
+  font-size: 1.5rem;
+  letter-spacing: 0.18em;
+  color: var(--primary);
+  user-select: all;
+}
+
+.referral-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.45rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--primary);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.referral-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.7rem;
+  margin-top: 1.3rem;
+}
+
+.referral-actions .play-badge {
+  align-self: center;
+}
+
+.referral-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+.referral-steps {
+  margin: 1.5rem 0 0;
+  padding-left: 1.2rem;
+  text-align: left;
+  color: var(--text-muted);
+  line-height: 1.6;
+}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cropImageRect } from '../utils/pickImage';
@@ -76,6 +77,7 @@ function mapFrameToPhoto(photoW, photoH, viewW, viewH, frame) {
 }
 
 function ListingCamera({ visible, aspect, maxWidth, onCancel, onDone }) {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const cameraRef = useRef(null);
   const viewSize = useRef({ width: 0, height: 0 });
@@ -156,9 +158,9 @@ function ListingCamera({ visible, aspect, maxWidth, onCancel, onDone }) {
           />
         ) : (
           <View style={styles.permission}>
-            <Text style={styles.permissionText}>Allow camera access to take a listing photo.</Text>
+            <Text style={styles.permissionText}>{t('listingPhotos.cameraPhotoBody')}</Text>
             <Pressable style={styles.permissionBtn} onPress={requestPermission}>
-              <Text style={styles.permissionBtnText}>Allow camera</Text>
+              <Text style={styles.permissionBtnText}>{t('listingCamera.allow')}</Text>
             </Pressable>
           </View>
         )}
@@ -177,7 +179,7 @@ function ListingCamera({ visible, aspect, maxWidth, onCancel, onDone }) {
               <View style={[styles.dim, { flex: 1 }]} />
             </View>
             <View style={[styles.dim, styles.dimRest, { alignItems: 'center' }]}>
-              <Text style={styles.hint}>Keep the product inside this frame</Text>
+              <Text style={styles.hint}>{t('listingCamera.hint')}</Text>
             </View>
           </View>
         ) : null}

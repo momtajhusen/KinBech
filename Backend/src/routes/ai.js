@@ -26,6 +26,7 @@ const { LEVELS, levelLimits, sellerLevel } = require('../utils/aiSellerLevel');
 const { listProductCategoryNames, resolveProductCategory } = require('../utils/productCategory');
 const { rememberSearch } = require('../utils/searchUnderstanding');
 const { findSellerByName } = require('../utils/searchLogic');
+const { searchByImage } = require('../utils/imageSearch');
 const {
   addAiAccount,
   candidateAccounts,
@@ -470,6 +471,31 @@ router.post('/voice-search', requireAuth, aiLimiter, async (req, res) => {
     else console.warn('[ai] voice-search:', error.message);
     const message = status === 502 ? 'Voice helper could not answer. Please try again.' : error.message;
     return res.status(status).json({ message });
+  }
+});
+
+const IMAGE_SEARCHES_PER_DAY = 40;
+
+/** Search by photo: the AI names the product and category, the reply carries matching listings. */
+router.post('/image-search', requireAuth, aiLimiter, async (req, res) => {
+  const userId = String(req.user._id);
+  try {
+    if (!takeVoiceTurn(userId, 'image', IMAGE_SEARCHES_PER_DAY)) {
+      return res.status(429).json({ message: 'Photo search limit reached for today. Please type to search.', code: 'IMAGE_LIMIT' });
+    }
+    const result = await searchByImage(req.body || {}, { userId, lat: req.body?.lat, lng: req.body?.lng });
+    return res.json(result);
+  } catch (error) {
+    if (error.status && error.status < 500 && error.status !== 429) {
+      return res.status(error.status).json({ message: error.message, code: error.code });
+    }
+    const status = error.status === 429 || error.status === 503 ? error.status : 502;
+    if (status === 502) console.error('[ai] image-search failed:', error.message || error);
+    else console.warn('[ai] image-search:', error.message);
+    return res.status(status).json({
+      message: status === 502 ? 'Photo search could not read that picture. Please try again.' : error.message,
+      code: 'AI_UNAVAILABLE',
+    });
   }
 });
 

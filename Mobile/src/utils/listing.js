@@ -1,3 +1,4 @@
+import i18n from 'i18next';
 import { coordsForPlaceName, haversineKm } from './locations';
 import { formatListingPrice } from './listingVariants';
 import { formatMoney } from './currency';
@@ -68,16 +69,17 @@ export function shuffleArray(items) {
   return arr;
 }
 
+/** English day counts start with "Posted " (some callers strip it); ne/hi leave that word out. */
 export function timeAgo(dateValue) {
   if (!dateValue) return '';
   const then = new Date(dateValue).getTime();
   const minutes = Math.max(0, Math.round((Date.now() - then) / 60000));
-  if (minutes < 1) return 'Just now';
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1) return i18n.t('listingUtils.justNow');
+  if (minutes < 60) return i18n.t('listingUtils.minAgo', { count: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} hr ago`;
+  if (hours < 24) return i18n.t('listingUtils.hrAgo', { count: hours });
   const days = Math.round(hours / 24);
-  return `Posted ${days} day${days === 1 ? '' : 's'} ago`;
+  return i18n.t('listingUtils.postedDaysAgo', { count: days });
 }
 
 /** "5h left" while a boost runs, '' once it has ended. */
@@ -85,8 +87,26 @@ export function featuredTimeLeft(featuredUntil) {
   if (!featuredUntil) return '';
   const minutes = Math.ceil((new Date(featuredUntil).getTime() - Date.now()) / 60000);
   if (!(minutes > 0)) return '';
-  if (minutes < 60) return `${minutes}m left`;
-  return `${Math.ceil(minutes / 60)}h left`;
+  if (minutes < 60) return i18n.t('listingUtils.minutesLeft', { count: minutes });
+  const hours = Math.ceil(minutes / 60);
+  if (hours < 48) return i18n.t('listingUtils.hoursLeft', { count: hours });
+  const days = Math.floor(hours / 24);
+  const rest = hours % 24;
+  return rest ? i18n.t('listingUtils.daysHoursLeft', { d: days, h: rest }) : i18n.t('listingUtils.daysLeft', { count: days });
+}
+
+const CONDITION_KEYS = {
+  New: 'new',
+  'Like New': 'likeNew',
+  Good: 'good',
+  Fair: 'fair',
+  Used: 'used',
+};
+
+/** Display text for a stored condition value; the value itself is never translated. */
+export function conditionLabel(condition) {
+  const key = CONDITION_KEYS[condition];
+  return key ? i18n.t(`listingUtils.condition.${key}`) : condition || '';
 }
 
 export function categoryIcon(category) {
@@ -195,7 +215,9 @@ export function toCardItem(listing) {
     sellerId: seller.id,
     sellerType: listing.sellerType || 'individual',
     shopId: listing.shopId || null,
-    sellerName: listing.sellerType === 'shop' ? (shop.name || 'Shop') : (seller.name || 'Seller'),
+    sellerName: listing.sellerType === 'shop'
+      ? (shop.name || i18n.t('listingUtils.shop'))
+      : (seller.name || i18n.t('listingUtils.seller')),
     verified: Boolean(listing.verified),
     verificationKind: listing.verificationKind || null,
     verificationLabel: listing.verificationLabel || null,
@@ -222,7 +244,7 @@ export function toDetailItem(listing) {
     condition: listing.condition || 'Good',
     location: listing.location || '',
     posted: timeAgo(listing.createdAt),
-    seller: seller.name || 'Seller',
+    seller: seller.name || i18n.t('listingUtils.seller'),
     sellerId: seller.id,
     sellerData: seller
       ? {

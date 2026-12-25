@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
 import { useTheme, useThemedStyles } from '../theme';
 
@@ -11,13 +12,13 @@ const escapeHtml = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 
 /** Auto-submitting form: eSewa ePay only accepts a browser POST. */
-function checkoutHtml({ formUrl, fields }) {
+function checkoutHtml({ formUrl, fields }, openingText) {
   const inputs = Object.entries(fields || {})
     .map(([name, value]) => `<input type="hidden" name="${escapeHtml(name)}" value="${escapeHtml(value)}">`)
     .join('');
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;color:#555">
-<p>Opening eSewa…</p>
+<p>${escapeHtml(openingText)}</p>
 <form id="pay" method="POST" action="${escapeHtml(formUrl)}">${inputs}</form>
 <script>document.getElementById('pay').submit();</script></body></html>`;
 }
@@ -43,12 +44,14 @@ function readReturn(url, returnUrl) {
  * Calls `onReturn({ outcome, data })` when eSewa sends the buyer back, or `onClose()` if they leave.
  */
 export default function EsewaCheckoutModal({ checkout, onReturn, onClose }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState(true);
   const doneRef = useRef(false);
-  const html = useMemo(() => (checkout ? checkoutHtml(checkout) : ''), [checkout]);
+  const openingText = t('esewa.opening');
+  const html = useMemo(() => (checkout ? checkoutHtml(checkout, openingText) : ''), [checkout, openingText]);
   const sandbox = checkout?.mode === 'sandbox';
 
   const handleUrl = (url) => {
@@ -70,10 +73,10 @@ export default function EsewaCheckoutModal({ checkout, onReturn, onClose }) {
           <View style={styles.headerCopy}>
             <View style={styles.titleRow}>
               <View style={styles.brandDot} />
-              <Text style={styles.title}>Pay with eSewa</Text>
+              <Text style={styles.title}>{t('esewa.title')}</Text>
               {sandbox ? (
                 <View style={styles.testBadge}>
-                  <Text style={styles.testBadgeText}>TEST</Text>
+                  <Text style={styles.testBadgeText}>{t('esewa.testBadge')}</Text>
                 </View>
               ) : null}
             </View>
@@ -88,7 +91,7 @@ export default function EsewaCheckoutModal({ checkout, onReturn, onClose }) {
           <View style={styles.testStrip}>
             <Icon name="information-circle-outline" size={15} color={colors.warning} />
             <Text style={styles.testStripText}>
-              Test mode: eSewa ID 9806800001, password Nepal@123, code 123456. No real money.
+              {t('esewa.testStrip', { id: '9806800001', password: 'Nepal@123', code: '123456' })}
             </Text>
           </View>
         ) : null}
@@ -116,7 +119,7 @@ export default function EsewaCheckoutModal({ checkout, onReturn, onClose }) {
 
         <View style={[styles.footer, { paddingBottom: insets.bottom + 8 }]}>
           <Icon name="shield-checkmark-outline" size={14} color={colors.textMuted} />
-          <Text style={styles.footerText}>You pay on eSewa's own page. KinBech never sees your eSewa password.</Text>
+          <Text style={styles.footerText}>{t('esewa.footer')}</Text>
         </View>
       </View>
     </Modal>

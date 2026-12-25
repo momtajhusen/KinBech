@@ -1,3 +1,4 @@
+import i18n from 'i18next';
 import { STOREFRONT_BASE_URL } from '../config/storefront';
 import { BRAND_TAGLINE } from '../content/brand';
 import { resolveMediaUrl } from './listing';
@@ -19,16 +20,20 @@ export function formatSharePrice(price) {
 }
 
 export function buildShareMessage(listing) {
-  if (!listing) return `Check this out on KinBech — ${BRAND_TAGLINE}`;
+  if (!listing) return i18n.t('listingShare.checkThisOut', { tagline: BRAND_TAGLINE });
   const url = buildListingShareUrl(listing.id);
   const priceLabel = formatSharePrice(listing.price);
   const lines = [
-    listing.title || 'New listing on KinBech',
+    listing.title || i18n.t('listingShare.newListingOnKinBech'),
     priceLabel,
     listing.location ? `📍 ${listing.location}` : null,
-    listing.condition ? `Condition: ${listing.condition}` : null,
+    listing.condition
+      ? i18n.t('listingShare.conditionLine', {
+          condition: i18n.t(`postListing.conditions.${listing.condition}`, { defaultValue: listing.condition }),
+        })
+      : null,
     '',
-    `Buy & sell local on KinBech — ${BRAND_TAGLINE}`,
+    i18n.t('listingShare.buySellLocal', { tagline: BRAND_TAGLINE }),
     url,
   ].filter(Boolean);
   return lines.join('\n');
@@ -38,7 +43,7 @@ export function normalizeListingForShare(listing) {
   if (!listing) return null;
   return {
     id: listing.id || listing._id,
-    title: listing.title || 'Listing',
+    title: listing.title || i18n.t('listingShare.listingFallback'),
     price: listing.price,
     imageUrl: resolveMediaUrl(
       listing.imageUrl || listing.photos?.[0] || listing.photo || ''

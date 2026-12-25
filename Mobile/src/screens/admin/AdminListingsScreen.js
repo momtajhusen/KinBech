@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import Icon from '../../components/Icon';
 import {
   AdminActions,
@@ -30,15 +31,16 @@ import {
 import { resolveMediaUrl } from '../../utils/listing';
 
 const FILTERS = [
-  { value: 'pending', label: 'Pending', icon: 'time' },
-  { value: 'reported', label: 'Reported', icon: 'flag' },
-  { value: 'active', label: 'Active', icon: 'checkmark-circle' },
-  { value: 'sold', label: 'Sold', icon: 'bag-check' },
-  { value: 'removed', label: 'Removed', icon: 'trash' },
-  { value: 'all', label: 'All', icon: 'apps' },
+  { value: 'pending', labelKey: 'adminListings.filters.pending', icon: 'time' },
+  { value: 'reported', labelKey: 'adminListings.filters.reported', icon: 'flag' },
+  { value: 'active', labelKey: 'adminListings.filters.active', icon: 'checkmark-circle' },
+  { value: 'sold', labelKey: 'adminListings.filters.sold', icon: 'bag-check' },
+  { value: 'removed', labelKey: 'adminListings.filters.removed', icon: 'trash' },
+  { value: 'all', labelKey: 'adminListings.filters.all', icon: 'apps' },
 ];
 
 export default function AdminListingsScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [viewer, setViewer] = useState('');
@@ -68,15 +70,19 @@ export default function AdminListingsScreen({ navigation }) {
   const setListingStatus = async (listing, nextStatus) => {
     let reason = '';
     if (nextStatus === 'rejected' || nextStatus === 'removed' || nextStatus === 'pending') {
-      const titles = { rejected: 'Reject listing', removed: 'Remove listing', pending: 'Hold for review' };
+      const titles = {
+        rejected: t('adminListings.prompt.rejectTitle'),
+        removed: t('adminListings.prompt.removeTitle'),
+        pending: t('adminListings.prompt.holdTitle'),
+      };
       const text = await ask({
         title: titles[nextStatus],
-        message: 'Tap one or more reasons, or type your own. The seller sees this.',
+        message: t('adminListings.prompt.message'),
         presets: nextStatus === 'pending' ? LISTING_HOLD_REASONS : LISTING_REJECT_REASONS,
-        placeholder: 'Or type a reason, or add detail',
+        placeholder: t('adminListings.prompt.placeholder'),
         required: nextStatus !== 'pending',
         destructive: nextStatus !== 'pending',
-        confirmText: nextStatus === 'pending' ? 'Hold' : nextStatus === 'rejected' ? 'Reject' : 'Remove',
+        confirmText: nextStatus === 'pending' ? t('adminListings.actions.hold') : nextStatus === 'rejected' ? t('adminListings.actions.reject') : t('adminListings.actions.remove'),
         maxLength: 300,
       });
       if (text === null) return;
@@ -102,21 +108,21 @@ export default function AdminListingsScreen({ navigation }) {
 
   const renderItem = ({ item }) => {
     const photo = resolveMediaUrl(item.photos?.[0]);
-    const sellerName = item.shopId?.name || item.seller?.name || 'Seller';
+    const sellerName = item.shopId?.name || item.seller?.name || t('adminListings.sellerFallback');
     const sellerId = String(item.seller?.id || item.seller?._id || (typeof item.seller === 'string' ? item.seller : ''));
     const actions =
       item.status === 'pending'
         ? [
-            { label: 'Approve', icon: 'checkmark-circle', tone: 'success', solid: true, onPress: () => setListingStatus(item, 'active') },
-            { label: 'Reject', icon: 'close-circle', tone: 'error', onPress: () => setListingStatus(item, 'rejected') },
+            { label: t('adminListings.actions.approve'), icon: 'checkmark-circle', tone: 'success', solid: true, onPress: () => setListingStatus(item, 'active') },
+            { label: t('adminListings.actions.reject'), icon: 'close-circle', tone: 'error', onPress: () => setListingStatus(item, 'rejected') },
           ]
         : item.status === 'active'
           ? [
-              { label: 'Hold', icon: 'pause-circle', tone: 'warning', onPress: () => setListingStatus(item, 'pending') },
-              { label: 'Remove', icon: 'trash', tone: 'error', onPress: () => setListingStatus(item, 'removed') },
+              { label: t('adminListings.actions.hold'), icon: 'pause-circle', tone: 'warning', onPress: () => setListingStatus(item, 'pending') },
+              { label: t('adminListings.actions.remove'), icon: 'trash', tone: 'error', onPress: () => setListingStatus(item, 'removed') },
             ]
           : item.status === 'removed' || item.status === 'hidden'
-            ? [{ label: 'Restore', icon: 'refresh', tone: 'success', onPress: () => setListingStatus(item, 'active') }]
+            ? [{ label: t('adminListings.actions.restore'), icon: 'refresh', tone: 'success', onPress: () => setListingStatus(item, 'active') }]
             : [];
 
     const photoCount = item.photos?.length || 0;
@@ -151,10 +157,10 @@ export default function AdminListingsScreen({ navigation }) {
             </View>
             <View style={styles.priceRow}>
               <Text style={styles.price}>{formatNpr(item.price)}</Text>
-              {waiting ? <Text style={styles.waiting}>waiting {waiting}</Text> : null}
+              {waiting ? <Text style={styles.waiting}>{t('adminListings.waiting', { time: waiting })}</Text> : null}
             </View>
             <Pressable onPress={openSeller} disabled={!openSeller} style={styles.sellerRow} hitSlop={4}>
-              <Icon name={isShop ? 'storefront' : 'person'} size={11} color={colors.primary} />
+              <Icon name={isShop ? 'storefront' : 'person'} size={11} color={colors.icon} />
               <Text style={styles.seller} numberOfLines={1}>{sellerName}</Text>
               {item.verified ? <Icon name="checkmark-circle" size={12} color={colors.success} /> : null}
               <Text style={styles.time} numberOfLines={1}>· {timeAgo(item.createdAt)}</Text>
@@ -163,17 +169,17 @@ export default function AdminListingsScreen({ navigation }) {
         </View>
 
         <MetaRow>
-          {item.reportsCount ? <MetaChip icon="flag" label={`${item.reportsCount} report${item.reportsCount === 1 ? '' : 's'}`} tone="error" /> : null}
-          {item.isFeatured ? <MetaChip icon="flash" label="Featured" tone="warning" /> : null}
+          {item.reportsCount ? <MetaChip icon="flag" label={t('adminListings.reports', { count: item.reportsCount })} tone="error" /> : null}
+          {item.isFeatured ? <MetaChip icon="flash" label={t('adminListings.featured')} tone="warning" /> : null}
           {item.verificationLabel && item.verified ? <MetaChip icon="shield-checkmark" label={item.verificationLabel} tone="success" /> : null}
           <MetaChip icon="grid" label={item.category} />
           <MetaChip icon="sparkles" label={item.condition ? titleCase(item.condition) : ''} />
           <MetaChip icon="location" label={item.location} />
-          <MetaChip icon="eye" label={`${item.views || 0} views`} />
-          <MetaChip icon={isShop ? 'storefront' : 'person'} label={isShop ? 'Shop' : 'Individual'} />
-          {item.listingKind === 'stock' ? <MetaChip icon="cube" label={item.stockState ? `Stock · ${titleCase(item.stockState)}` : 'Stock item'} /> : null}
+          <MetaChip icon="eye" label={t('adminListings.views', { count: item.views || 0 })} />
+          <MetaChip icon={isShop ? 'storefront' : 'person'} label={isShop ? t('adminListings.shop') : t('adminListings.individual')} />
+          {item.listingKind === 'stock' ? <MetaChip icon="cube" label={item.stockState ? t('adminListings.stockState', { state: titleCase(item.stockState) }) : t('adminListings.stockItem')} /> : null}
           {item.meetupOption ? <MetaChip icon="walk" label={titleCase(item.meetupOption)} /> : null}
-          {item.autoSold ? <MetaChip icon="time" label="Auto sold" tone="info" /> : null}
+          {item.autoSold ? <MetaChip icon="time" label={t('adminListings.autoSold')} tone="info" /> : null}
           {item.autoHiddenReason ? <MetaChip icon="eye-off" label={item.autoHiddenReason} tone="muted" /> : null}
           <MetaChip icon="calendar" label={formatDateTime(item.createdAt)} />
         </MetaRow>
@@ -215,13 +221,13 @@ export default function AdminListingsScreen({ navigation }) {
         list={list}
         renderItem={renderItem}
         emptyIcon="pricetags"
-        emptyTitle={status === 'pending' ? 'Review queue is clear' : 'No listings here'}
-        emptyBody={status === 'pending' ? 'New listings that need a check show up here.' : 'Try another filter or search.'}
+        emptyTitle={status === 'pending' ? t('adminListings.empty.pendingTitle') : t('adminListings.empty.title')}
+        emptyBody={status === 'pending' ? t('adminListings.empty.pendingBody') : t('adminListings.empty.body')}
         header={
           <>
-            <AdminHeader icon="pricetags" title="Listings" subtitle={`${list.total || 0} listing${list.total === 1 ? '' : 's'}`} />
-            <AdminSearch value={query} onChangeText={setQuery} placeholder="Search title or description" />
-            <AdminChips options={FILTERS} value={status} onChange={setStatus} />
+            <AdminHeader icon="pricetags" title={t('adminListings.title')} subtitle={t('adminListings.count', { count: list.total || 0 })} />
+            <AdminSearch value={query} onChangeText={setQuery} placeholder={t('adminListings.search')} />
+            <AdminChips options={FILTERS.map((f) => ({ ...f, label: t(f.labelKey) }))} value={status} onChange={setStatus} />
           </>
         }
       />
