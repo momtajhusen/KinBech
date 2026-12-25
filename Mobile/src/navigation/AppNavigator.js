@@ -48,6 +48,7 @@ import {
   subscribeNativeChatAlert,
   subscribeQueuedAlertOpen,
 } from '../services/pushAlerts';
+import { syncNotificationChannelNames } from '../services/notificationChannels';
 import { useTheme } from '../theme';
 import CallScreen from '../screens/CallScreen';
 import ChatListScreen from '../screens/ChatListScreen';
@@ -343,7 +344,9 @@ function PushAlertBridge() {
     const unsubscribe = subscribeAlertPress(openAlert);
     const unsubscribeNative = subscribeNativeChatAlert(openAlert);
     const unsubscribeQueued = subscribeQueuedAlertOpen(openAlert);
-    ensureAlertChannel().catch(() => {});
+    ensureAlertChannel()
+      .catch(() => {})
+      .then(() => syncNotificationChannelNames());
 
     const tick = async () => {
       const { data, error } = await api.getNotifications();
@@ -552,7 +555,7 @@ function MainTabs() {
   return (
     <Tab.Navigator
       tabBar={(props) => <BottomTabBar {...props} />}
-      screenOptions={{ headerShown: false }}
+      screenOptions={{ headerShown: false, freezeOnBlur: true }}
     >
       <Tab.Screen name="Home" component={HomeScreen} options={{ title: t('tabs.home') }} />
       <Tab.Screen 
@@ -655,6 +658,7 @@ export default function AppNavigator() {
         initialRouteName="Splash"
         screenOptions={{
           headerShown: false,
+          freezeOnBlur: true,
           contentStyle: { backgroundColor: 'transparent' },
           animation: 'fade_from_bottom',
           animationDuration: 320,

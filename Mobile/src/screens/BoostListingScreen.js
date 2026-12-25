@@ -6,12 +6,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import Icon from '../components/Icon';
 import ScreenLoader from '../components/ScreenLoader';
+import { ScreenSkeleton } from '../components/SkeletonLoader';
 import EsewaCheckoutModal from '../components/EsewaCheckoutModal';
 import { AlertModal, showErrorAlert } from '../components/AlertModal';
 import { api } from '../services/api';
+import { withCached } from '../services/swrCache';
 import { ROUTES } from '../navigation/helpers';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 import { featuredTimeLeft } from '../utils/listing';
+import { dateLocale } from '../i18n';
 
 const BOOST_COLOR = '#F59E0B';
 const MANUAL_METHODS = ['esewa', 'khalti', 'ime', 'bank'];
@@ -20,7 +23,7 @@ const METHOD_LABELS = { esewa: 'eSewa', khalti: 'Khalti', ime: 'IME Pay', bank: 
 const npr = (value) => `Rs ${Number(value || 0).toLocaleString('en-IN')}`;
 const dateTimeLabel = (value) => {
   try {
-    return new Date(value).toLocaleString('en-NP', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    return new Date(value).toLocaleString(dateLocale(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   } catch (_) {
     return '';
   }
@@ -47,18 +50,24 @@ export default function BoostListingScreen({ navigation, route }) {
   const [sending, setSending] = useState(false);
   const intentRef = useRef(null);
 
-  const load = useCallback(async () => {
-    const { data } = await api.getBoostPlans();
-    if (data) {
-      const list = data.tiers || [];
-      setTiers(list);
-      setRefreshChoices(data.refreshChoices?.length ? data.refreshChoices : [0, 6, 12]);
-      setPayment(data.payment || {});
-      setGateways(data.gateways || {});
-      setTierId((current) => (list.some((tier) => tier.id === current) ? current : list[1]?.id || list[0]?.id || ''));
-    }
-    setLoading(false);
+  const applyPlans = useCallback((data) => {
+    if (!data) return;
+    const list = data.tiers || [];
+    setTiers(list);
+    setRefreshChoices(data.refreshChoices?.length ? data.refreshChoices : [0, 6, 12]);
+    setPayment(data.payment || {});
+    setGateways(data.gateways || {});
+    setTierId((current) => (list.some((tier) => tier.id === current) ? current : list[1]?.id || list[0]?.id || ''));
   }, []);
+
+  const load = useCallback(async () => {
+    const { data } = await withCached(({ data: cached }) => {
+      applyPlans(cached);
+      setLoading(false);
+    }, () => api.getBoostPlans());
+    applyPlans(data);
+    setLoading(false);
+  }, [applyPlans]);
 
   useFocusEffect(
     useCallback(() => {
@@ -358,7 +367,7 @@ export default function BoostListingScreen({ navigation, route }) {
 
       <EsewaCheckoutModal checkout={checkout} onReturn={finishEsewa} onClose={() => finishEsewa()} />
       <AlertModal visible={!!alertConfig} onClose={() => setAlertConfig(null)} {...(alertConfig || {})} />
-      {loading ? <ScreenLoader overlay label={t('paidBoost.loading')} /> : null}
+      {loading ? <ScreenSkeleton /> : null}
       {confirming ? <ScreenLoader overlay label={t('paidBoost.talkingToEsewa')} /> : null}
     </View>
   );

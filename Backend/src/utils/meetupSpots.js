@@ -67,6 +67,8 @@ function presentSpot(spot, { origin = null, admin = false } = {}) {
       flaggedAt: spot.flaggedAt || null,
       timesShared: spot.timesShared || 0,
       seeded: Boolean(spot.seedKey),
+      pinVerified: Boolean(spot.pinVerified),
+      pinVerifiedAt: spot.pinVerifiedAt || null,
       createdAt: spot.createdAt,
       updatedAt: spot.updatedAt,
     });
@@ -193,6 +195,7 @@ async function seedMeetupSpots() {
           ...fields,
           location: { type: 'Point', coordinates: [lng, lat] },
           safetyScore: safetyScore({ adminRating: fields.adminRating }),
+          pinVerified: false,
         },
       },
       { upsert: true }

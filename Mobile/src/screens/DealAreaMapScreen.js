@@ -11,8 +11,10 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import * as Location from 'expo-location';
 import { WebView } from 'react-native-webview';
+import AreaPickerSheet from '../components/AreaPickerSheet';
 import Icon from '../components/Icon';
 import { openItemDetail } from '../navigation/helpers';
 import { api, getAuthToken } from '../services/api';
@@ -24,13 +26,34 @@ import {
   RADIUS_OPTIONS,
   removeSavedArea,
   savePreferredRadius,
+  syncSavedAreas,
   toggleSavedAreaAlerts,
 } from '../services/savedAreas';
 import { useTheme, ThemeStatusBar } from '../theme';
 import { getHomePlace } from '../utils/homeListingsCache';
-import { formatPrice, resolveMediaUrl } from '../utils/listing';
+import { formatPrice, thumbUrl } from '../utils/listing';
 
-const FALLBACK_COORDS = { lat: 27.7172, lng: 85.324 }; // Kathmandu
+/** Whole-Nepal view shown until we know where to look; never used as the user's location. */
+const NEPAL_VIEW = { lat: 28.3949, lng: 84.124, zoom: 7 };
+
+/** Resolves to `{ coords }`, or `{ reason }` ('denied' | 'off' | 'unavailable') when GPS can't help. */
+async function locateDevice({ ask = true } = {}) {
+  try {
+    let perm = await Location.getForegroundPermissionsAsync();
+    if (!perm.granted && ask && perm.canAskAgain !== false) perm = await Location.requestForegroundPermissionsAsync();
+    if (!perm.granted) return { reason: 'denied' };
+    if (!(await Location.hasServicesEnabledAsync().catch(() => true))) return { reason: 'off' };
+    let position = await Promise.race([
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null),
+      new Promise((resolve) => setTimeout(() => resolve(null), 12000)),
+    ]);
+    if (!position?.coords) position = await Location.getLastKnownPositionAsync().catch(() => null);
+    if (!position?.coords) return { reason: 'unavailable' };
+    return { coords: { lat: position.coords.latitude, lng: position.coords.longitude } };
+  } catch {
+    return { reason: 'unavailable' };
+  }
+}
 
 function shortPrice(price) {
   const n = Number(price) || 0;
@@ -60,7 +83,7 @@ function buildMapHtml(isDark) {
 <div id="map"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-  var map = L.map('map', { zoomControl: false }).setView([${FALLBACK_COORDS.lat}, ${FALLBACK_COORDS.lng}], 13);
+  var map = L.map('map', { zoomControl: false }).setView([${NEPAL_VIEW.lat}, ${NEPAL_VIEW.lng}], ${NEPAL_VIEW.zoom});
   L.tileLayer('${tileUrl}', { maxZoom: 19, attribution: '&copy; OSM' }).addTo(map);
   var userMarker = null;
   var radiusCircle = null;
@@ -134,14 +157,18 @@ function buildMapHtml(isDark) {
 }
 
 export default function DealAreaMapScreen({ navigation }) {
+  const { t } = useTranslation();
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const webRef = useRef(null);
   const mapReadyRef = useRef(false);
 
   const initialPlace = getHomePlace();
-  const [userCoords, setUserCoords] = useState(initialPlace?.coords || FALLBACK_COORDS);
-  const [centerCoords, setCenterCoords] = useState(initialPlace?.coords || FALLBACK_COORDS);
+  const homeCoords = initialPlace?.coords?.lat != null ? initialPlace.coords : null;
+  const [userCoords, setUserCoords] = useState(null);
+  const [centerCoords, setCenterCoords] = useState(null);
+  const [areaPicker, setAreaPicker] = useState({ open: false, reason: null });
+  const [gpsNotice, setGpsNotice] = useState(null);
   const [radiusKm, setRadiusKm] = useState(DEFAULT_RADIUS_KM);
   const [markers, setMarkers] = useState([]);
   const [selected, setSelected] = useState(null);
@@ -196,45 +223,77 @@ export default function DealAreaMapScreen({ navigation }) {
       if (!alive) return;
       setSavedAreas(areas);
       setRadiusKm(prefKm);
+      syncSavedAreas().then((synced) => {
+        if (alive) setSavedAreas(synced);
+      });
 
-      let coords = initialPlace?.coords || FALLBACK_COORDS;
-      try {
-        const perm = await Location.getForegroundPermissionsAsync();
-        const granted = perm.granted || (await Location.requestForegroundPermissionsAsync()).granted;
-        if (granted) {
-          const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-          if (pos?.coords) coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        }
-      } catch {
-        /* fall back to saved/default coords */
-      }
+      const { coords, reason } = await locateDevice();
       if (!alive) return;
-      setUserCoords(coords);
-      setCenterCoords(coords);
-      mapCenterRef.current = coords;
-      loadNearby(coords, prefKm, { recenter: true });
+      if (coords) {
+        setUserCoords(coords);
+        showArea(coords, prefKm);
+      } else if (homeCoords) {
+        setGpsNotice(initialPlace?.location || t('dealAreaMap.yourArea'));
+        showArea(homeCoords, prefKm);
+      } else {
+        setLoading(false);
+        setAreaPicker({ open: true, reason });
+      }
     })();
     return () => { alive = false; };
   }, []);
 
+  function showArea(coords, km) {
+    setCenterCoords(coords);
+    mapCenterRef.current = coords;
+    loadNearby(coords, km, { recenter: true });
+  }
+
   const handleRadius = async (km) => {
     setRadiusKm(km);
     await savePreferredRadius(km);
+    if (!centerCoords) return;
     loadNearby(centerCoords, km, { recenter: true });
     if (getAuthToken()) {
       api.getListings({ lat: centerCoords.lat, lng: centerCoords.lng, radiusKm: km, page: 1, limit: 1 }).catch(() => {});
     }
   };
 
-  const handleRecenter = async () => {
+  /** Used by the picker's "Use my current location"; null means it worked. */
+  const locateMe = async () => {
+    const { coords, reason } = await locateDevice();
+    if (!coords) return reason;
+    setUserCoords(coords);
     setActiveAreaId(null);
-    setCenterCoords(userCoords);
-    mapCenterRef.current = userCoords;
-    loadNearby(userCoords, radiusKm, { recenter: true });
+    setGpsNotice(null);
+    showArea(coords, radiusKm);
+    return null;
+  };
+
+  const handleRecenter = async () => {
+    if (!userCoords) {
+      const reason = await locateMe();
+      if (reason) setAreaPicker({ open: true, reason });
+      return;
+    }
+    setActiveAreaId(null);
+    showArea(userCoords, radiusKm);
+  };
+
+  const pickArea = (place) => {
+    setAreaPicker({ open: false, reason: null });
+    setActiveAreaId(null);
+    setSelected(null);
+    setGpsNotice(null);
+    showArea({ lat: place.lat, lng: place.lng }, radiusKm);
   };
 
   const openSaveAreaModal = async () => {
     const target = mapCenterRef.current || centerCoords;
+    if (!target) {
+      setAreaPicker({ open: true, reason: null });
+      return;
+    }
     let suggested = '';
     try {
       const [place] = await Location.reverseGeocodeAsync({ latitude: target.lat, longitude: target.lng });
@@ -250,7 +309,7 @@ export default function DealAreaMapScreen({ navigation }) {
   const handleSaveArea = async () => {
     const target = mapCenterRef.current || centerCoords;
     const { item, list } = await addSavedArea({
-      name: areaName.trim() || 'Deal Area',
+      name: areaName.trim() || t('dealAreaMap.defaultName'),
       lat: target.lat,
       lng: target.lng,
       radiusKm,
@@ -267,11 +326,10 @@ export default function DealAreaMapScreen({ navigation }) {
   const selectSavedArea = (area) => {
     const coords = { lat: area.lat, lng: area.lng };
     setActiveAreaId(area.id);
-    setCenterCoords(coords);
-    mapCenterRef.current = coords;
     setRadiusKm(area.radiusKm || DEFAULT_RADIUS_KM);
     setSelected(null);
-    loadNearby(coords, area.radiusKm || DEFAULT_RADIUS_KM, { recenter: true });
+    setGpsNotice(null);
+    showArea(coords, area.radiusKm || DEFAULT_RADIUS_KM);
   };
 
   const handleToggleAlert = async (area) => {
@@ -319,14 +377,18 @@ export default function DealAreaMapScreen({ navigation }) {
           <Icon name="chevron-back" size={24} color={colors.text} />
         </Pressable>
         <View style={styles.headerCenter}>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>Local Deal Map</Text>
+          <Text style={[styles.headerTitle, { color: colors.text }]}>{t('dealAreaMap.title')}</Text>
           <Text style={[styles.headerSub, { color: colors.textSecondary }]}>
-            {loading ? 'Finding nearby deals…' : `${markers.length} deals within ${radiusKm} km`}
+            {loading
+              ? t('dealAreaMap.finding')
+              : centerCoords
+                ? t('dealAreaMap.count', { count: markers.length, km: radiusKm })
+                : t('dealAreaMap.noAreaSub')}
           </Text>
         </View>
         <Pressable onPress={openSaveAreaModal} hitSlop={8} style={[styles.saveBtn, { backgroundColor: colors.primary }]}>
           <Icon name="bookmark-outline" size={16} color="#fff" />
-          <Text style={styles.saveBtnText}>Save area</Text>
+          <Text style={styles.saveBtnText}>{t('dealAreaMap.saveArea')}</Text>
         </Pressable>
       </View>
 
@@ -346,7 +408,7 @@ export default function DealAreaMapScreen({ navigation }) {
                   },
                 ]}
               >
-                <Text style={[styles.chipText, { color: active ? '#fff' : colors.text }]}>{km} km</Text>
+                <Text style={[styles.chipText, { color: active ? '#fff' : colors.text }]}>{t('dealAreaMap.km', { km })}</Text>
               </Pressable>
             );
           })}
@@ -399,6 +461,32 @@ export default function DealAreaMapScreen({ navigation }) {
           style={styles.webview}
         />
 
+        {gpsNotice ? (
+          <View style={[styles.notice, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Icon name="navigate-circle-outline" size={18} color={colors.warning} />
+            <Text style={[styles.noticeText, { color: colors.text }]} numberOfLines={2}>
+              {t('dealAreaMap.showingNear', { place: gpsNotice })}
+            </Text>
+            <Pressable onPress={() => setAreaPicker({ open: true, reason: null })} hitSlop={8}>
+              <Text style={[styles.noticeAction, { color: colors.primary }]}>{t('dealAreaMap.change')}</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {!centerCoords && !loading ? (
+          <View style={[styles.noArea, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Icon name="location-outline" size={28} color={colors.textMuted} />
+            <Text style={[styles.noAreaTitle, { color: colors.text }]}>{t('dealAreaMap.noLocationTitle')}</Text>
+            <Text style={[styles.noAreaBody, { color: colors.textSecondary }]}>{t('dealAreaMap.noLocationBody')}</Text>
+            <Pressable
+              onPress={() => setAreaPicker({ open: true, reason: null })}
+              style={[styles.noAreaBtn, { backgroundColor: colors.primary }]}
+            >
+              <Text style={styles.saveBtnText}>{t('dealAreaMap.chooseArea')}</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
         {loading ? (
           <View style={[styles.loadingBadge, { backgroundColor: colors.surface }]}>
             <ActivityIndicator size="small" color={colors.primary} />
@@ -421,7 +509,7 @@ export default function DealAreaMapScreen({ navigation }) {
             ]}
           >
             {selected.photo ? (
-              <Image source={{ uri: resolveMediaUrl(selected.photo) }} style={styles.previewImg} />
+              <Image source={{ uri: thumbUrl(selected.photo, 200) }} resizeMethod="resize" style={styles.previewImg} />
             ) : (
               <View style={[styles.previewImg, styles.previewPlaceholder, { backgroundColor: colors.iconBackground }]}>
                 <Icon name="image-outline" size={22} color={colors.textMuted} />
@@ -442,14 +530,14 @@ export default function DealAreaMapScreen({ navigation }) {
       <Modal visible={saveModalOpen} transparent animationType="fade" onRequestClose={() => setSaveModalOpen(false)}>
         <Pressable style={styles.modalBackdrop} onPress={() => setSaveModalOpen(false)}>
           <Pressable style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={() => {}}>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>Save this deal area</Text>
+            <Text style={[styles.modalTitle, { color: colors.text }]}>{t('dealAreaMap.saveTitle')}</Text>
             <Text style={[styles.modalHint, { color: colors.textSecondary }]}>
-              Save the current map area ({radiusKm} km radius) to jump back quickly and receive deal alerts.
+              {t('dealAreaMap.saveHint', { km: radiusKm })}
             </Text>
             <TextInput
               value={areaName}
               onChangeText={setAreaName}
-              placeholder="e.g. Baneshwor, Patan, Pokhara Lakeside"
+              placeholder={t('dealAreaMap.namePlaceholder')}
               placeholderTextColor={colors.textMuted}
               style={[styles.modalInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
               autoFocus
@@ -461,26 +549,65 @@ export default function DealAreaMapScreen({ navigation }) {
                 color={areaAlerts ? colors.warning : colors.textMuted}
               />
               <Text style={[styles.alertToggleText, { color: colors.text }]}>
-                {areaAlerts ? 'Deal alerts enabled for this area' : 'Deal alerts off for this area'}
+                {areaAlerts ? t('dealAreaMap.alertsOn') : t('dealAreaMap.alertsOff')}
               </Text>
             </Pressable>
             <View style={styles.modalActions}>
               <Pressable onPress={() => setSaveModalOpen(false)} style={[styles.modalBtn, { borderColor: colors.border, borderWidth: 1 }]}>
-                <Text style={{ color: colors.text, fontWeight: '700' }}>Cancel</Text>
+                <Text style={{ color: colors.text, fontWeight: '700' }}>{t('dealAreaMap.cancel')}</Text>
               </Pressable>
               <Pressable onPress={handleSaveArea} style={[styles.modalBtn, { backgroundColor: colors.primary }]}>
-                <Text style={{ color: '#fff', fontWeight: '700' }}>Save area</Text>
+                <Text style={{ color: '#fff', fontWeight: '700' }}>{t('dealAreaMap.saveArea')}</Text>
               </Pressable>
             </View>
           </Pressable>
         </Pressable>
       </Modal>
+
+      <AreaPickerSheet
+        visible={areaPicker.open}
+        reason={areaPicker.reason}
+        current={gpsNotice || ''}
+        coords={centerCoords}
+        onPick={pickArea}
+        onUseLocation={locateMe}
+        onClose={() => setAreaPicker({ open: false, reason: null })}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  notice: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    right: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  noticeText: { flex: 1, fontSize: 12.5, fontWeight: '600' },
+  noticeAction: { fontSize: 13, fontWeight: '800' },
+  noArea: {
+    position: 'absolute',
+    left: 24,
+    right: 24,
+    top: '30%',
+    alignItems: 'center',
+    gap: 8,
+    padding: 20,
+    borderRadius: 18,
+    borderWidth: 1,
+  },
+  noAreaTitle: { fontSize: 15, fontWeight: '800', textAlign: 'center' },
+  noAreaBody: { fontSize: 13, textAlign: 'center' },
+  noAreaBtn: { marginTop: 4, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 12 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

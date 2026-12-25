@@ -13,6 +13,7 @@ const {
   safetyScore,
   escapeRegex,
   isValidId,
+  coordsOf,
 } = require('../utils/meetupSpots');
 
 function bad(res, message, code = 'BAD_SPOT') {
@@ -108,6 +109,17 @@ async function postFeedback(req, res, next) {
 
 /* ---------- Admin ---------- */
 
+function pinCheck(verified, userId) {
+  return verified
+    ? { pinVerified: true, pinVerifiedAt: new Date(), pinVerifiedBy: userId }
+    : { pinVerified: false, pinVerifiedAt: null, pinVerifiedBy: null };
+}
+
+/** About 1 m; the edit form always resends lat/lng, so only a real move counts as re-placing the pin. */
+function samePoint(a, b) {
+  return Boolean(a && b) && Math.abs(a.lat - b.lat) < 1e-5 && Math.abs(a.lng - b.lng) < 1e-5;
+}
+
 function readSpotInput(body = {}, { partial = false } = {}) {
   const out = {};
   const has = (key) => body[key] !== undefined;
@@ -156,6 +168,7 @@ async function adminList(req, res, next) {
     if (status === 'active' || status === 'hidden') filter.status = status;
     if (status === 'flagged') filter.flagged = true;
     if (status === 'needs_review') filter.needsReview = true;
+    if (status === 'unverified') filter.pinVerified = { $ne: true };
     if (req.query.area) filter.area = String(req.query.area).slice(0, 60);
     const q = String(req.query.q || '').trim().slice(0, 60);
     if (q) {
@@ -170,13 +183,14 @@ async function adminList(req, res, next) {
         MeetupSpot.countDocuments({ flagged: true }),
         MeetupSpot.countDocuments({ needsReview: true }),
         MeetupSpot.countDocuments({ status: 'hidden' }),
+        MeetupSpot.countDocuments({ pinVerified: { $ne: true } }),
       ]),
       MeetupSpot.distinct('area'),
     ]);
-    const [total, live, flagged, needsReview, hidden] = counts;
+    const [total, live, flagged, needsReview, hidden, unverified] = counts;
     res.json({
       spots: docs.map((doc) => presentSpot(doc, { admin: true })),
-      counts: { total, live, flagged, needsReview, hidden },
+      counts: { total, live, flagged, needsReview, hidden, unverified },
       areas: areas.sort(),
       types: MeetupSpot.SPOT_TYPES,
       districts: MeetupSpot.DISTRICTS,
@@ -194,6 +208,7 @@ async function adminCreate(req, res, next) {
     const spot = await MeetupSpot.create({
       ...fields,
       safetyScore: safetyScore({ adminRating: fields.adminRating }),
+      ...pinCheck(true, req.user._id),
       createdBy: req.user._id,
       updatedBy: req.user._id,
     });
@@ -209,9 +224,14 @@ async function adminUpdate(req, res, next) {
     if (!isValidId(req.params.id)) return res.status(404).json({ message: 'Meetup spot not found' });
     const { fields, error } = readSpotInput(req.body, { partial: true });
     if (error) return bad(res, error);
+    const set = { ...fields, updatedBy: req.user._id };
+    if (fields.location) {
+      const before = await MeetupSpot.findById(req.params.id).select('location').lean();
+      if (before && !samePoint(coordsOf(before), coordsOf(fields))) Object.assign(set, pinCheck(true, req.user._id));
+    }
     const spot = await MeetupSpot.findByIdAndUpdate(
       req.params.id,
-      { $set: { ...fields, updatedBy: req.user._id } },
+      { $set: set },
       { new: true }
     ).lean();
     if (!spot) return res.status(404).json({ message: 'Meetup spot not found' });
@@ -267,6 +287,22 @@ async function adminMarkReviewed(req, res, next) {
   }
 }
 
+/** POST /meetup-spots/admin/:id/verify { verified } — an admin checked (or un-checked) the pin on the map. */
+async function adminVerifyPin(req, res, next) {
+  try {
+    if (!isValidId(req.params.id)) return res.status(404).json({ message: 'Meetup spot not found' });
+    const spot = await MeetupSpot.findByIdAndUpdate(
+      req.params.id,
+      { $set: pinCheck(req.body?.verified !== false, req.user._id) },
+      { new: true }
+    ).lean();
+    if (!spot) return res.status(404).json({ message: 'Meetup spot not found' });
+    res.json({ spot: presentSpot(spot, { admin: true }) });
+  } catch (error) {
+    next(error);
+  }
+}
+
 /** GET /meetup-spots/admin/:id/feedback */
 async function adminFeedback(req, res, next) {
   try {
@@ -313,6 +349,7 @@ module.exports = {
   adminDelete,
   adminFlag,
   adminMarkReviewed,
+  adminVerifyPin,
   adminFeedback,
   adminSeed,
 };

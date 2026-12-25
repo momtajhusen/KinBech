@@ -299,6 +299,10 @@ export default function LeaderboardScreen({ navigation, route }) {
       <FlatList
         data={rows.length ? rest : []}
         keyExtractor={(item) => item.userId}
+        initialNumToRender={12}
+        maxToRenderPerBatch={10}
+        windowSize={9}
+        removeClippedSubviews
         renderItem={renderRow}
         ListHeaderComponent={rows.length || !loading ? listHeader : null}
         ListEmptyComponent={rows.length ? null : empty}

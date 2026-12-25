@@ -13,8 +13,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import i18n from 'i18next';
 import ScreenLoader from '../components/ScreenLoader';
+import { ScreenSkeleton } from '../components/SkeletonLoader';
 import { api } from '../services/api';
-import { formatPrice, resolveMediaUrl } from '../utils/listing';
+import { withCached } from '../services/swrCache';
+import { formatPrice, resolveMediaUrl, thumbUrl } from '../utils/listing';
 import { convertFromNpr, currencySymbol } from '../utils/currency';
 import { openItemDetail, ROUTES } from '../navigation/helpers';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
@@ -234,7 +236,7 @@ function ProductRow({ item, rank, colors, styles, onPress, showHint }) {
       {rank != null ? <Text style={styles.rank}>{rank}</Text> : null}
       <View style={styles.productThumb}>
         {item.photos?.[0] ? (
-          <Image source={{ uri: resolveMediaUrl(item.photos[0]) }} style={styles.fill} />
+          <Image source={{ uri: thumbUrl(item.photos[0], 200) }} resizeMethod="resize" style={styles.fill} />
         ) : (
           <Icon name="cube-outline" size={18} color={colors.textMuted} />
         )}
@@ -325,10 +327,16 @@ export default function ShopDashboardScreen({ navigation }) {
   const [error, setError] = useState('');
 
   const loadAnalytics = useCallback(async () => {
+    let shown = false;
     setLoading(true);
     setError('');
-    const { data: res, error: err } = await api.getMyShopAnalytics(period);
+    const { data: res, error: err } = await withCached(({ data: cached }) => {
+      shown = true;
+      setData(cached);
+      setLoading(false);
+    }, () => api.getMyShopAnalytics(period));
     setLoading(false);
+    if (err && shown) return;
     if (err) {
       setError(err.message || i18n.t('shopDashboard.loadError'));
       setData(null);
@@ -774,7 +782,7 @@ export default function ShopDashboardScreen({ navigation }) {
           </View>
         </View>
       </ScrollView>
-      {loading && !data ? <ScreenLoader overlay label={t('shopDashboard.loadingShop')} /> : null}
+      {loading && !data ? <ScreenSkeleton /> : null}
     </View>
   );
 }

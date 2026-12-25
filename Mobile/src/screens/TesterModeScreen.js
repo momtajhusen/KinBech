@@ -8,6 +8,7 @@ import Icon from '../components/Icon';
 import { useAuth } from '../context/AuthContext';
 import { ROUTES } from '../navigation/helpers';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
+import { dateLocale } from '../i18n';
 
 const TINT = '#7C3AED';
 
@@ -24,7 +25,7 @@ const FLOW = ['turnedOn', 'quiet', 'testFreely', 'ends'];
 const sinceLabel = (value) => {
   if (!value) return '';
   try {
-    return new Date(value).toLocaleDateString('en-NP', { day: 'numeric', month: 'short', year: 'numeric' });
+    return new Date(value).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
   } catch (_) {
     return '';
   }

@@ -11,11 +11,13 @@ import { PressableScale, enterUp } from '../components/Motion';
 import LazyList, { LazyScrollProvider, useLazyScroll } from '../components/LazyList';
 import { ROUTES } from '../navigation/helpers';
 import { api } from '../services/api';
+import { withCached } from '../services/swrCache';
 import { requireCallSetup } from '../services/callReadiness';
 import { formatPrice, resolveMediaUrl, thumbUrl } from '../utils/listing';
 import { useDisplayCurrency } from '../utils/currency';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 import { usePullRefresh, refreshControl } from '../hooks/usePullRefresh';
+import { dateLocale } from '../i18n';
 
 function formatChatTime(dateValue, t) {
   if (!dateValue) return '';
@@ -29,7 +31,7 @@ function formatChatTime(dateValue, t) {
     date.getDate() === now.getDate();
 
   if (sameDay) {
-    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }).replace(/^0/, '');
+    return date.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' }).replace(/^0/, '');
   }
 
   const yesterday = new Date(now);
@@ -41,7 +43,7 @@ function formatChatTime(dateValue, t) {
 
   if (isYesterday) return t('chatList.yesterday');
 
-  return date.toLocaleDateString([], { day: 'numeric', month: 'short' });
+  return date.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' });
 }
 
 const OFFER_PREVIEW = {
@@ -257,7 +259,11 @@ export default function ChatListScreen({ navigation }) {
 
   const loadChats = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoading(true);
-    const { data, error } = await api.getChats();
+    const { data, error } = await withCached(({ data: cached }) => {
+      setChats(cached?.chats || []);
+      setCallAllowance(cached?.callAllowance || null);
+      setLoading(false);
+    }, () => api.getChats());
     if (error) {
       console.error('Failed to load chats:', error);
       if (!hasLoadedRef.current) setChats([]);

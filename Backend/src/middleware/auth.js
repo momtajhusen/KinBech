@@ -1,7 +1,7 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const { touchLastActive } = require('../utils/platformBI');
-const { isAdminRole, hasScope } = require('../utils/adminScopes');
+const { isAdminRole, hasScope, adminTwoFactorRequired } = require('../utils/adminScopes');
 const { findLiveSession, touchSession } = require('../utils/sessions');
 
 const SUSPENDED_MESSAGE =
@@ -60,6 +60,23 @@ function attachSession(req, session) {
   touchSession(session.session, req);
 }
 
+// Google guards these sign-ins; password-less Google admins predate per-session sign-in methods.
+function signedInWithGoogle(session) {
+  return session.session?.signInMethod === 'google' || Boolean(session.user.googleId && !session.user.password);
+}
+
+/** A password admin session that has not set up two-step verification yet. */
+function needsTwoFactorSetup(session) {
+  return isAdminRole(session.user.role) && adminTwoFactorRequired() && !session.user.twoFactorEnabled && !signedInWithGoogle(session);
+}
+
+const TWO_FACTOR_SETUP_REQUIRED = {
+  message: 'Turn on two-step verification to continue.',
+  code: 'TWO_FACTOR_SETUP_REQUIRED',
+};
+// What the setup screen itself needs from requireAuth routes.
+const SETUP_SCREEN_URL = /^(?:\/v1)?\/auth\/(?:me|logout|presence)(?:\?|$)/;
+
 function suspendedResponse(res) {
   return res.status(403).json({ message: SUSPENDED_MESSAGE, code: 'ACCOUNT_SUSPENDED' });
 }
@@ -78,6 +95,9 @@ async function requireAuth(req, res, next) {
     }
 
     if (session.user.status === 'suspended') return suspendedResponse(res);
+    if (needsTwoFactorSetup(session) && !SETUP_SCREEN_URL.test(req.originalUrl)) {
+      return res.status(403).json(TWO_FACTOR_SETUP_REQUIRED);
+    }
 
     touchLastActive(session.user);
     attachSession(req, session);
@@ -108,9 +128,7 @@ async function requireAdmin(req, res, next) {
     }
     if (user.status === 'suspended') return suspendedResponse(res);
 
-    // Google guards these sign-ins; password-less Google admins predate per-session sign-in methods.
-    const viaGoogle =
-      session.session?.signInMethod === 'google' || Boolean(user.googleId && !user.password);
+    const viaGoogle = signedInWithGoogle(session);
 
     if (user.mustChangePassword && !viaGoogle && !PASSWORD_CHANGE_PATHS.has(req.path)) {
       return res.status(403).json({
@@ -118,16 +136,8 @@ async function requireAdmin(req, res, next) {
         code: 'PASSWORD_CHANGE_REQUIRED',
       });
     }
-    if (
-      process.env.ADMIN_2FA_REQUIRED === 'true' &&
-      !user.twoFactorEnabled &&
-      !viaGoogle &&
-      !TWO_FACTOR_SETUP_PATHS.test(req.path)
-    ) {
-      return res.status(403).json({
-        message: 'Turn on two-step verification to continue.',
-        code: 'TWO_FACTOR_SETUP_REQUIRED',
-      });
+    if (needsTwoFactorSetup(session) && !TWO_FACTOR_SETUP_PATHS.test(req.path)) {
+      return res.status(403).json(TWO_FACTOR_SETUP_REQUIRED);
     }
 
     attachSession(req, session);

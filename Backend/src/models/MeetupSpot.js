@@ -36,6 +36,10 @@ const meetupSpotSchema = new mongoose.Schema(
     flagReason: { type: String, trim: true, default: '', maxlength: 300 },
     flaggedAt: { type: Date, default: null },
     flaggedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    /** An admin checked the pin on the map. Built-in seeds start unchecked; their coordinates are approximate. */
+    pinVerified: { type: Boolean, default: false, index: true },
+    pinVerifiedAt: { type: Date, default: null },
+    pinVerifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     status: { type: String, enum: ['active', 'hidden'], default: 'active', index: true },
     timesShared: { type: Number, default: 0 },
     /** Set on spots from the built-in seed list so re-seeding never duplicates them. */

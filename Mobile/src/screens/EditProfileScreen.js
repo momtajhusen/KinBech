@@ -10,6 +10,7 @@ import { AlertModal, showErrorAlert, showSuccessAlert, showImageSafetyAlert } fr
 import { FormScroll, KeyboardForm } from '../components/FormScroll';
 import { EditField, EditSection } from '../components/ProfileEditKit';
 import ScreenLoader from '../components/ScreenLoader';
+import { ScreenSkeleton } from '../components/SkeletonLoader';
 import { INDIVIDUAL_GRADIENT } from '../components/SellerProfileCard';
 import { useAuth } from '../context/AuthContext';
 import { ROUTES } from '../navigation/helpers';
@@ -155,7 +156,7 @@ export default function EditProfileScreen({ navigation }) {
     }
   };
 
-  if (checkingShop) return <ScreenLoader />;
+  if (checkingShop) return <ScreenSkeleton headerHeight={0} />;
 
   return (
     <View style={styles.root}>

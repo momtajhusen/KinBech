@@ -5,10 +5,11 @@ import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
 import { useTheme, useThemedStyles } from '../theme';
 import { timeUntil } from '../hooks/usePostQuota';
+import { dateLocale } from '../i18n';
 
 const shortDate = (value) => {
   try {
-    return new Date(value).toLocaleDateString('en-NP', { day: 'numeric', month: 'short' });
+    return new Date(value).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' });
   } catch (_) {
     return '';
   }

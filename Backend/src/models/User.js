@@ -78,6 +78,22 @@ const userSchema = new mongoose.Schema(
       ],
       default: [],
     },
+    /** Deal Map areas the user saved; the app keeps a copy for offline use. */
+    dealAreas: {
+      type: [
+        {
+          _id: false,
+          id: { type: String, required: true, maxlength: 40 },
+          name: { type: String, trim: true, default: '', maxlength: 60 },
+          lat: { type: Number, required: true },
+          lng: { type: Number, required: true },
+          radiusKm: { type: Number, default: 15 },
+          alertsEnabled: { type: Boolean, default: true },
+          savedAt: { type: Number, default: 0 },
+        },
+      ],
+      default: [],
+    },
     paymentMethods: {
       type: [
         {

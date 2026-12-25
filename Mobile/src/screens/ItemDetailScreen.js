@@ -25,6 +25,8 @@ import GroupBuyBanner from '../components/GroupBuyBanner';
 import FlashDealBanner from '../components/FlashDealBanner';
 import { INFO_COPY, ROUTES } from '../navigation/helpers';
 import { api } from '../services/api';
+import { withCached } from '../services/swrCache';
+import { DetailSkeleton } from '../components/SkeletonLoader';
 import EmptyState from '../components/EmptyState';
 import ProductCard from '../components/ProductCard';
 import VariantPicker from '../components/VariantPicker';
@@ -148,12 +150,22 @@ export default function ItemDetailScreen({ navigation, route }) {
   const listingId = route?.params?.listingId || listing?.id || listing?._id;
   const searchQuery = route?.params?.searchQuery || '';
 
+  const [loadFailed, setLoadFailed] = useState(false);
+
   const loadListing = useCallback(async () => {
-    if (!listingId) return;
-    const { data, error } = await api.getListing(listingId);
+    if (!listingId) {
+      setLoadFailed(true);
+      return;
+    }
+    const showCached = ({ data }) => {
+      if (data?.listing) setListing((current) => current || data.listing);
+    };
+    const { data, error } = await withCached(showCached, () => api.getListing(listingId));
     if (error) {
       console.error('Failed to load listing:', error);
+      setLoadFailed(true);
     } else if (data?.listing) {
+      setLoadFailed(false);
       setListing(data.listing);
       rememberViewedListing(data.listing);
       if (data.listing.hasVariants) {
@@ -261,6 +273,15 @@ export default function ItemDetailScreen({ navigation, route }) {
     }, AUTO_SLIDE_MS);
     return () => clearTimeout(timer);
   }, [activeIndex, autoPaused, viewerOpen, isFocused, listing]);
+
+  if (!listing && !loadFailed) {
+    return (
+      <View style={styles.root}>
+        <ThemeStatusBar variant="header" />
+        <DetailSkeleton topInset={insets.top} onBack={() => navigation.goBack()} />
+      </View>
+    );
+  }
 
   if (!listing) {
     return (

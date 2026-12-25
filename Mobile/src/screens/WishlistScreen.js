@@ -19,6 +19,7 @@ import EmptyState from '../components/EmptyState';
 import { ProductCardSkeleton } from '../components/SkeletonLoader';
 import { navigateToTab, openItemDetail, TABS } from '../navigation/helpers';
 import { api } from '../services/api';
+import { cachedThenFresh } from '../services/swrCache';
 import { attachDistanceToCard, categoryIcon, conditionLabel, formatPrice, resolveMediaUrl, thumbUrl } from '../utils/listing';
 import { useDisplayCurrency } from '../utils/currency';
 import { getHomePlace } from '../utils/homeListingsCache';
@@ -92,9 +93,7 @@ export default function WishlistScreen({ navigation }) {
 
   const gridCardWidth = (windowWidth - 32 - GRID_GAP) / 2;
 
-  const loadWishlist = useCallback(async () => {
-    refresh();
-    const { data, error } = await api.getWishlist();
+  const applyWishlist = useCallback(({ data, error }) => {
     setLoaded(true);
     if (error) {
       console.error('Failed to load wishlist:', error);
@@ -129,7 +128,12 @@ export default function WishlistScreen({ navigation }) {
         );
       })
     );
-  }, [refresh]);
+  }, []);
+
+  const loadWishlist = useCallback(async () => {
+    refresh();
+    await cachedThenFresh([() => api.getWishlist()], ([res]) => applyWishlist(res));
+  }, [refresh, applyWishlist]);
 
   const { refreshing, onRefresh } = usePullRefresh(loadWishlist);
   useOnReconnect(loadWishlist);

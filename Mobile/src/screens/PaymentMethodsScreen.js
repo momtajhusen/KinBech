@@ -3,6 +3,7 @@ import Icon from '../components/Icon';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
 import ScreenLoader from '../components/ScreenLoader';
+import { ScreenSkeleton } from '../components/SkeletonLoader';
 import { Modal, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +15,7 @@ import { EditField } from '../components/ProfileEditKit';
 import { PressableScale, Reanimated, enterUp } from '../components/Motion';
 import { AlertModal, showErrorAlert, showSuccessAlert } from '../components/AlertModal';
 import { api } from '../services/api';
+import { withCached } from '../services/swrCache';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 import { usePullRefresh, refreshControl } from '../hooks/usePullRefresh';
 
@@ -72,9 +74,15 @@ export default function PaymentMethodsScreen({ navigation }) {
   const fail = (title, message) => setAlertConfig(showErrorAlert({ title, message, onConfirm: closeAlert }));
 
   const load = useCallback(async () => {
+    let shown = false;
     setLoading(true);
-    const { data } = await api.getPaymentMethods();
+    const { data } = await withCached(({ data: cached }) => {
+      shown = true;
+      setMethods(Array.isArray(cached?.paymentMethods) ? cached.paymentMethods : []);
+      setLoading(false);
+    }, () => api.getPaymentMethods());
     setLoading(false);
+    if (!data && shown) return;
     setMethods(Array.isArray(data?.paymentMethods) ? data.paymentMethods : []);
   }, []);
 
@@ -435,7 +443,7 @@ export default function PaymentMethodsScreen({ navigation }) {
       </Modal>
 
       <AlertModal visible={!!alertConfig} onClose={closeAlert} {...(alertConfig || {})} />
-      {loading && methods.length === 0 ? <ScreenLoader overlay label={t('paymentMethods.loading')} /> : null}
+      {loading && methods.length === 0 ? <ScreenSkeleton hero={false} /> : null}
     </SafeAreaView>
   );
 }

@@ -6,11 +6,13 @@ import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { navigateToTab, openItemDetail, TABS } from '../navigation/helpers';
 import { api } from '../services/api';
+import { cachedThenFresh } from '../services/swrCache';
 import { Skeleton } from '../components/SkeletonLoader';
 import LazyList, { LazyScrollProvider, useLazyScroll } from '../components/LazyList';
 import { formatPrice, thumbUrl } from '../utils/listing';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 import { usePullRefresh, refreshControl } from '../hooks/usePullRefresh';
+import { dateLocale } from '../i18n';
 
 export default function MyPurchasesScreen({ navigation }) {
   const { t } = useTranslation();
@@ -22,14 +24,15 @@ export default function MyPurchasesScreen({ navigation }) {
   const lazyScroll = useLazyScroll();
 
   const load = useCallback(async () => {
-    const { data } = await api.getMyPurchases();
-    setItems(
-      (data?.listings || []).map((listing) => ({
-        ...listing,
-        id: listing.id || listing._id,
-      }))
-    );
-    setLoaded(true);
+    await cachedThenFresh([() => api.getMyPurchases()], ([{ data }]) => {
+      setItems(
+        (data?.listings || []).map((listing) => ({
+          ...listing,
+          id: listing.id || listing._id,
+        }))
+      );
+      setLoaded(true);
+    });
   }, []);
 
   const { refreshing, onRefresh } = usePullRefresh(load);
@@ -117,7 +120,7 @@ export default function MyPurchasesScreen({ navigation }) {
                     ) : null}
                     {item.createdAt ? (
                       <Text style={styles.rowMetaText}>
-                        {new Date(item.createdAt).toLocaleDateString(undefined, {
+                        {new Date(item.createdAt).toLocaleDateString(dateLocale(), {
                           month: 'short',
                           day: 'numeric',
                         })}

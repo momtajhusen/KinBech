@@ -62,7 +62,7 @@ app.use(perUserLimiter);
 const withV1 = (paths) => paths.flatMap((path) => [path, `/v1${path}`]);
 
 // Body limits: tiny for auth, large only where base64 media is posted.
-const AUTH_BODY_PATHS = ['/auth/login', '/auth/signup', '/auth/otp', '/auth/admin/login', '/auth/complete-signup'];
+const AUTH_BODY_PATHS = ['/auth/admin/login', '/auth/complete-signup'];
 app.use(withV1(AUTH_BODY_PATHS), express.json({ limit: '16kb' }));
 app.use(withV1(['/media/upload-base64']), express.json({ limit: '40mb' }));
 app.use(withV1(['/ai/listing-suggest']), express.json({ limit: '15mb' }));

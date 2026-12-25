@@ -9,7 +9,8 @@ const {
   boundingDelta,
   ALLOWED_RADIUS_KM,
 } = require('../utils/geo');
-const { coordsForPlaceName } = require('../utils/nepalLocations');
+const { coordsForPlaceName, listPlaces, placeKey } = require('../utils/nepalLocations');
+const { listAreas } = require('../utils/meetupSpots');
 
 const SELLER_POPULATE = 'name avatarUrl location coordinates';
 const SHOP_POPULATE = 'name logo coverImage ratingAverage reviewCount isVerified location coordinates category';
@@ -222,6 +223,29 @@ async function getNearbyMap(req, res, next) {
   }
 }
 
+/**
+ * GET /map/places — cities plus neighbourhoods that have meetup spots, for the app's manual area picker.
+ * The app keeps a bundled copy of the city list for offline use.
+ */
+async function getPlaces(req, res, next) {
+  try {
+    const places = listPlaces().map((place) => ({ ...place, kind: 'city' }));
+    const known = new Set(places.map((place) => placeKey(place.name.split(',')[0])));
+    const areas = await listAreas().catch(() => []);
+    for (const area of areas) {
+      const key = placeKey(area.area);
+      if (!key || known.has(key) || !Number.isFinite(area.lat) || !Number.isFinite(area.lng)) continue;
+      known.add(key);
+      places.push({ name: [area.area, area.district].filter(Boolean).join(', '), lat: area.lat, lng: area.lng, kind: 'area' });
+    }
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.json({ places });
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   getNearbyMap,
+  getPlaces,
 };

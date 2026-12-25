@@ -514,5 +514,10 @@
       "harassment": "Harassment",
       "other": "Other"
     }
+  },
+  "notificationChannels": {
+    "ongoing": "Ongoing calls",
+    "ongoingDescription": "Shows while a KinBech voice call is in progress",
+    "incomingDescription": "Rings when someone calls you on KinBech"
   }
 }

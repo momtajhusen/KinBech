@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import ScreenLoader from '../components/ScreenLoader';
+import { ScreenSkeleton } from '../components/SkeletonLoader';
 import EmptyState from '../components/EmptyState';
 import { api } from '../services/api';
 import { useTheme, ThemeStatusBar } from '../theme';
@@ -49,7 +50,7 @@ export default function EditListingScreen({ navigation, route }) {
     );
   }
 
-  if (!listing) return <ScreenLoader label={t('editListing.loading')} />;
+  if (!listing) return <ScreenSkeleton headerHeight={0} />;
 
   return listing.sellerType === 'shop' ? (
     <ShopPostListingScreen navigation={navigation} editListing={listing} />

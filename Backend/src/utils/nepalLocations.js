@@ -67,4 +67,8 @@ function coordsForPlaceName(name) {
   return { lat: matches[0].lat, lng: matches[0].lng };
 }
 
-module.exports = { coordsForPlaceName };
+function listPlaces() {
+  return PLACES.map((place) => ({ ...place }));
+}
+
+module.exports = { coordsForPlaceName, listPlaces, placeKey };

@@ -315,6 +315,10 @@ export default function SafeMeetupSpotsScreen({ navigation, route }) {
       <FlatList
         data={shown}
         keyExtractor={(s) => s.id}
+        initialNumToRender={12}
+        maxToRenderPerBatch={10}
+        windowSize={9}
+        removeClippedSubviews
         renderItem={renderSpot}
         contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 24 }]}
         keyboardShouldPersistTaps="handled"

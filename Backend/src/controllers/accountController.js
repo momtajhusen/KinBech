@@ -36,6 +36,55 @@ async function getAddresses(req, res, next) {
   }
 }
 
+const DEAL_AREA_LIMIT = 15;
+const DEAL_AREA_RADII = [5, 10, 15, 25, 50];
+
+function readDealAreas(list) {
+  if (!Array.isArray(list)) return null;
+  const seen = new Set();
+  const out = [];
+  for (const raw of list) {
+    const id = String(raw?.id || '').trim().slice(0, 40);
+    const lat = Number(raw?.lat);
+    const lng = Number(raw?.lng);
+    if (!id || seen.has(id) || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) continue;
+    seen.add(id);
+    out.push({
+      id,
+      name: String(raw.name || '').trim().slice(0, 60),
+      lat,
+      lng,
+      radiusKm: DEAL_AREA_RADII.includes(Number(raw.radiusKm)) ? Number(raw.radiusKm) : 15,
+      alertsEnabled: raw.alertsEnabled !== false,
+      savedAt: Number.isFinite(Number(raw.savedAt)) ? Number(raw.savedAt) : Date.now(),
+    });
+    if (out.length === DEAL_AREA_LIMIT) break;
+  }
+  return out;
+}
+
+/** GET /auth/deal-areas */
+async function getDealAreas(req, res, next) {
+  try {
+    res.json({ areas: readDealAreas(req.user.dealAreas || []) });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/** PUT /auth/deal-areas { areas }: replaces the whole list (up to 15). */
+async function saveDealAreas(req, res, next) {
+  try {
+    const areas = readDealAreas(req.body?.areas);
+    if (!areas) return res.status(400).json({ message: 'areas must be a list' });
+    req.user.dealAreas = areas;
+    await req.user.save();
+    res.json({ areas });
+  } catch (error) {
+    next(error);
+  }
+}
+
 async function createAddress(req, res, next) {
   try {
     const label = String(req.body.label || 'Home').trim() || 'Home';
@@ -343,6 +392,8 @@ async function exportMyData(req, res, next) {
 }
 
 module.exports = {
+  getDealAreas,
+  saveDealAreas,
   requestAccountDeletion,
   exportMyData,
   getAddresses,

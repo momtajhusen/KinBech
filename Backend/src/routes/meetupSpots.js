@@ -13,6 +13,7 @@ router.put('/admin/:id', admin, auditRoute('meetup_spot.update', { targetType: '
 router.delete('/admin/:id', admin, auditRoute('meetup_spot.delete', { targetType: 'meetup_spot', param: 'id' }), spots.adminDelete);
 router.post('/admin/:id/flag', admin, auditRoute('meetup_spot.flag', { targetType: 'meetup_spot', param: 'id' }), spots.adminFlag);
 router.post('/admin/:id/reviewed', admin, auditRoute('meetup_spot.reviewed', { targetType: 'meetup_spot', param: 'id' }), spots.adminMarkReviewed);
+router.post('/admin/:id/verify', admin, auditRoute('meetup_spot.verify_pin', { targetType: 'meetup_spot', param: 'id' }), spots.adminVerifyPin);
 router.get('/admin/:id/feedback', admin, spots.adminFeedback);
 
 router.get('/', spots.getSpots);

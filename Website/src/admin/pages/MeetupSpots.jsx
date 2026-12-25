@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { AlertTriangle, Flag, MapPin, MessageSquareText, ShieldCheck, Store } from 'lucide-react';
+import { AlertTriangle, Crosshair, Flag, MapPin, MessageSquareText, ShieldCheck, Store } from 'lucide-react';
 import api from '../services/api';
 import Modal, { ModalSwitch } from '../components/Modal';
 import PromptModal from '../components/PromptModal';
@@ -27,6 +27,7 @@ const ISSUE_LABELS = {
 };
 const FILTERS = [
   { key: '', label: 'All' },
+  { key: 'unverified', label: 'Pin not verified' },
   { key: 'needs_review', label: 'Needs review' },
   { key: 'flagged', label: 'Flagged' },
   { key: 'hidden', label: 'Hidden' },
@@ -57,11 +58,16 @@ function scoreColor(spot) {
   return '#DC2626';
 }
 
+const UNVERIFIED_RING = '#7C3AED';
+
+const googleMapsUrl = (spot) => `https://www.google.com/maps/search/?api=1&query=${spot.lat},${spot.lng}`;
+
 function pinIcon(spot, selected) {
   const size = selected ? 22 : 16;
+  const ring = spot.pinVerified ? '#fff' : UNVERIFIED_RING;
   return L.divIcon({
     className: '',
-    html: `<span style="display:block;width:${size}px;height:${size}px;border-radius:50%;background:${scoreColor(spot)};border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)"></span>`,
+    html: `<span style="display:block;width:${size}px;height:${size}px;border-radius:50%;background:${scoreColor(spot)};border:3px solid ${ring};box-shadow:0 1px 4px rgba(0,0,0,.4)"></span>`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
   });
@@ -346,6 +352,24 @@ export default function MeetupSpots() {
     }
   };
 
+  const verifyPin = async (spot, verified = true) => {
+    const ids = spots.map((s) => s.id);
+    const next = spots.slice(ids.indexOf(spot.id) + 1).concat(spots).find((s) => s.id !== spot.id && !s.pinVerified);
+    try {
+      const response = await api.post(`/meetup-spots/admin/${spot.id}/verify`, { verified });
+      replace(response.data.spot);
+      if (verified) {
+        toast.success(next ? `Next: ${next.name}` : 'Every pin in this list is checked.', { title: `${spot.name} verified` });
+        if (next) setSelectedId(next.id);
+      } else {
+        toast.success('It is back in the "Pin not verified" queue.', { title: 'Marked unverified' });
+      }
+      load();
+    } catch {
+      /* the API layer shows the error */
+    }
+  };
+
   const seed = async () => {
     setBusy(true);
     try {
@@ -370,6 +394,7 @@ export default function MeetupSpots() {
         <Stat icon={ShieldCheck} title="Live in app" value={c.live} color="#047857" />
         <Stat icon={AlertTriangle} title="Needs review" value={c.needsReview} color="#DC2626" />
         <Stat icon={Flag} title="Flagged" value={c.flagged} color="#D97706" />
+        <Stat icon={Crosshair} title="Pins to verify" value={c.unverified ?? 0} color={UNVERIFIED_RING} />
       </div>
 
       <div className="card">
@@ -379,6 +404,7 @@ export default function MeetupSpots() {
               <button key={f.key || 'all'} type="button" className={`u360-chip ${status === f.key ? 'on' : ''}`} onClick={() => setStatus(f.key)}>
                 {f.label}
                 {f.key === 'needs_review' && c.needsReview ? ` (${c.needsReview})` : ''}
+                {f.key === 'unverified' && c.unverified ? ` (${c.unverified})` : ''}
               </button>
             ))}
           </div>
@@ -404,6 +430,7 @@ export default function MeetupSpots() {
                     <strong>{spot.name}</strong>
                     <div>{spot.area} · {TYPE_LABELS[spot.type]}</div>
                     <div>Safety {spot.safetyScore}/100</div>
+                    <div>{spot.pinVerified ? `Pin verified ${when(spot.pinVerifiedAt)}` : 'Pin not verified yet'}</div>
                   </Popup>
                 </Marker>
               ))}
@@ -427,6 +454,7 @@ export default function MeetupSpots() {
                         <span className="u360-li-sub">{TYPE_LABELS[spot.type]}</span>
                         {spot.flagged ? <span className="status-badge rejected">Flagged</span> : null}
                         {spot.needsReview ? <span className="status-badge rejected">Needs review</span> : null}
+                        {spot.pinVerified ? null : <span className="status-badge" style={{ color: UNVERIFIED_RING }}>Pin not verified</span>}
                         {spot.status === 'hidden' ? <span className="status-badge">Hidden</span> : null}
                       </div>
                       <span className="u360-li-sub" style={{ display: 'block' }}>
@@ -438,7 +466,13 @@ export default function MeetupSpots() {
                       {spot.flagged && spot.flagReason ? <span className="u360-li-sub" style={{ display: 'block', color: '#B45309' }}>Flag: {spot.flagReason}</span> : null}
                       {spot.id === selectedId ? (
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }} onClick={(e) => e.stopPropagation()}>
-                          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setForm({ ...EMPTY_FORM, ...spot })}>Edit</button>
+                          {spot.pinVerified ? (
+                            <button type="button" className="btn btn-secondary btn-sm" onClick={() => verifyPin(spot, false)}>Mark pin unverified</button>
+                          ) : (
+                            <button type="button" className="btn btn-primary btn-sm" onClick={() => verifyPin(spot)}>Pin is correct</button>
+                          )}
+                          <a className="btn btn-secondary btn-sm" href={googleMapsUrl(spot)} target="_blank" rel="noreferrer">Check in Google Maps</a>
+                          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setForm({ ...EMPTY_FORM, ...spot })}>Edit / move pin</button>
                           {spot.flagged ? (
                             <button type="button" className="btn btn-secondary btn-sm" onClick={() => unflag(spot)}>Unflag</button>
                           ) : (
@@ -464,8 +498,11 @@ export default function MeetupSpots() {
           </div>
         </div>
         <p className="form-hint">
-          Pins: green = safe, amber = fair, red = low score or needs review, grey = flagged or hidden. A spot needs review after 2 unsafe answers
-          (or 1 when its score is under 60). Flagged spots disappear from the picker; chat cards that already show them get a warning.
+          Pins: green = safe, amber = fair, red = low score or needs review, grey = flagged or hidden. A purple ring means the pin has not been
+          checked yet. Built-in spots start unchecked because their coordinates are approximate: open each one, compare it in Google Maps, then
+          press "Pin is correct", or use "Edit / move pin" to drag it to the right place (moving a pin marks it verified). A spot needs review
+          after 2 unsafe answers (or 1 when its score is under 60). Flagged spots disappear from the picker; chat cards that already show them get
+          a warning.
         </p>
       </div>
 

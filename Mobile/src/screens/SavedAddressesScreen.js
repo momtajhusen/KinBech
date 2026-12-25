@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import Icon from '../components/Icon';
 import ScreenLoader from '../components/ScreenLoader';
+import { ScreenSkeleton } from '../components/SkeletonLoader';
 import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
@@ -13,6 +14,7 @@ import { EditField } from '../components/ProfileEditKit';
 import { PressableScale, Reanimated, enterUp } from '../components/Motion';
 import { AlertModal, showErrorAlert, showSuccessAlert } from '../components/AlertModal';
 import { api } from '../services/api';
+import { withCached } from '../services/swrCache';
 import { formatCityDistrict } from '../utils/locations';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 import { usePullRefresh, refreshControl } from '../hooks/usePullRefresh';
@@ -54,9 +56,15 @@ export default function SavedAddressesScreen({ navigation }) {
   const fail = (title, message) => setAlertConfig(showErrorAlert({ title, message, onConfirm: closeAlert }));
 
   const load = useCallback(async () => {
+    let shown = false;
     setLoading(true);
-    const { data, error } = await api.getAddresses();
+    const { data, error } = await withCached(({ data: cached }) => {
+      shown = true;
+      setAddresses(Array.isArray(cached?.addresses) ? cached.addresses : []);
+      setLoading(false);
+    }, () => api.getAddresses());
     setLoading(false);
+    if (error && shown) return;
     setAddresses(!error && Array.isArray(data?.addresses) ? data.addresses : []);
   }, []);
 
@@ -305,7 +313,7 @@ export default function SavedAddressesScreen({ navigation }) {
           </View>
         </View>
       </ScrollView>
-      {loading && addresses.length === 0 ? <ScreenLoader overlay label={t('savedAddresses.loading')} /> : null}
+      {loading && addresses.length === 0 ? <ScreenSkeleton hero={false} /> : null}
 
       <Modal visible={sheetOpen} transparent animationType="slide" onRequestClose={() => setSheetOpen(false)}>
         <View style={styles.modalBackdrop}>

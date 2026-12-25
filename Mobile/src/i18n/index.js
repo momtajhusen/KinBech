@@ -85,6 +85,13 @@ export function nativeLanguageName(code) {
   return LANGUAGES.find((lang) => lang.code === code)?.nativeName || 'English';
 }
 
+const DATE_LOCALES = { en: 'en-GB', ne: 'ne-NP', hi: 'hi-IN' };
+
+/** Locale for dates and times in the app language (Nepali gets Devanagari month names and digits). */
+export function dateLocale(language = i18n.language) {
+  return DATE_LOCALES[String(language || DEFAULT_LANGUAGE).slice(0, 2)] || DATE_LOCALES[DEFAULT_LANGUAGE];
+}
+
 function deviceLanguage() {
   try {
     const locales = getLocales();

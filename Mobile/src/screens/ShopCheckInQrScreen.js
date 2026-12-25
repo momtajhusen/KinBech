@@ -9,6 +9,7 @@ import * as Sharing from 'expo-sharing';
 import QRCode from 'react-native-qrcode-svg';
 import Icon from '../components/Icon';
 import ScreenLoader from '../components/ScreenLoader';
+import { ScreenSkeleton } from '../components/SkeletonLoader';
 import EmptyState from '../components/EmptyState';
 import { CheckInStatTiles } from '../components/CheckInStatsCard';
 import { api, ensureFreshToken, getAuthToken } from '../services/api';
@@ -100,7 +101,7 @@ export default function ShopCheckInQrScreen({ navigation }) {
     </LinearGradient>
   );
 
-  if (loading && !data) return <ScreenLoader label={t('shopCheckIn.loading')} />;
+  if (loading && !data) return <ScreenSkeleton headerHeight={0} />;
   if (error || !data) {
     return (
       <View style={styles.root}>

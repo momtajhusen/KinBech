@@ -40,23 +40,65 @@ function badRequest(res, message) {
   return res.status(400).json({ message });
 }
 
-function presentPlan(plan) {
-  return {
+const PLAN_LANGUAGES = ['ne', 'hi'];
+
+/** 'ne' or 'hi' from the app's Accept-Language header; null for English and anything else. */
+function requestLanguage(req) {
+  const code = String(req.get?.('accept-language') || '').trim().slice(0, 2).toLowerCase();
+  return PLAN_LANGUAGES.includes(code) ? code : null;
+}
+
+function readFeatures(value) {
+  return (Array.isArray(value) ? value : String(value || '').split('\n'))
+    .map((item) => String(item).trim().slice(0, 80))
+    .filter(Boolean)
+    .slice(0, 8);
+}
+
+function readPlanTranslations(body) {
+  const out = {};
+  for (const lang of PLAN_LANGUAGES) {
+    const src = body?.translations?.[lang] || {};
+    const text = {
+      name: String(src.name || '').trim().slice(0, 40),
+      tagline: String(src.tagline || '').trim().slice(0, 90),
+      description: String(src.description || '').trim().slice(0, 140),
+      badge: String(src.badge || '').trim().slice(0, 24),
+      features: readFeatures(src.features),
+    };
+    if (text.name || text.tagline || text.description || text.badge || text.features.length) out[lang] = text;
+  }
+  return out;
+}
+
+/** `lang` swaps in that language's text where the admin filled it; admins (no lang) also get the raw translations. */
+function presentPlan(plan, { lang = null } = {}) {
+  const text = (lang && plan.translations?.[lang]) || {};
+  const base = {
     id: String(plan._id),
-    name: plan.name,
-    tagline: plan.tagline || '',
-    description: plan.description || '',
+    name: text.name || plan.name,
+    tagline: text.tagline || plan.tagline || '',
+    description: text.description || plan.description || '',
     icon: plan.icon || '',
-    badge: plan.badge || '',
+    badge: text.badge || plan.badge || '',
     price: plan.price,
     durationDays: plan.durationDays,
     individualDailyListings: plan.individualDailyListings ?? null,
     shopDailyListings: plan.shopDailyListings ?? null,
-    features: plan.features || [],
+    features: text.features?.length ? text.features : plan.features || [],
     highlight: Boolean(plan.highlight),
     active: Boolean(plan.active),
     sortOrder: plan.sortOrder || 0,
   };
+  if (!lang) {
+    base.translations = Object.fromEntries(
+      PLAN_LANGUAGES.map((code) => {
+        const row = plan.translations?.[code] || {};
+        return [code, { name: row.name || '', tagline: row.tagline || '', description: row.description || '', badge: row.badge || '', features: row.features || [] }];
+      })
+    );
+  }
+  return base;
 }
 
 /** Bill number shown to the seller and admins. Online payments use the ID sent to the gateway. */
@@ -212,10 +254,7 @@ function readPlan(body) {
   if (individual.value == null && shop.value == null) {
     return { error: 'Give the plan a daily limit for individual posts, store posts, or both' };
   }
-  const features = (Array.isArray(body.features) ? body.features : String(body.features || '').split('\n'))
-    .map((item) => String(item).trim().slice(0, 80))
-    .filter(Boolean)
-    .slice(0, 8);
+  const features = readFeatures(body.features);
   const icon = String(body.icon || '').trim();
   if (!PLAN_ICONS.includes(icon)) return { error: 'Pick an icon from the list' };
   return {
@@ -233,6 +272,7 @@ function readPlan(body) {
       highlight: Boolean(body.highlight),
       active: body.active === undefined ? true : Boolean(body.active),
       sortOrder: Number.isFinite(Number(body.sortOrder)) ? Math.round(Number(body.sortOrder)) : 0,
+      translations: readPlanTranslations(body),
     },
   };
 }
@@ -320,7 +360,7 @@ async function listPlans(req, res, next) {
       sellerAccountType(req.user),
     ]);
     res.json({
-      plans: plans.filter((plan) => planFitsAccount(plan, accountType)).map(presentPlan),
+      plans: plans.filter((plan) => planFitsAccount(plan, accountType)).map((plan) => presentPlan(plan, { lang: requestLanguage(req) })),
       accountType,
       payment: await paymentDetails(),
       screen: await screenTexts(),

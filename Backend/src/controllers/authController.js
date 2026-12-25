@@ -1,6 +1,5 @@
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
-const Otp = require('../models/Otp');
 const User = require('../models/User');
 const Listing = require('../models/Listing');
 const Report = require('../models/Report');
@@ -35,7 +34,6 @@ const { recordAudit } = require('../utils/audit');
 const { ADMIN_ROLES, scopesForRole } = require('../utils/adminScopes');
 const { SUSPENDED_MESSAGE } = require('../middleware/auth');
 const { cancelDeletion } = require('../utils/accountDeletion');
-const { sendOtpSms, smsConfigured } = require('../utils/sms');
 const { googleAuthConfigured, verifyGoogleIdToken } = require('../utils/googleAuth');
 const {
   startSession,
@@ -48,21 +46,11 @@ const {
   installIdOf,
 } = require('../utils/sessions');
 const { saveUserDevice } = require('../utils/pushDevices');
-const OtpEvent = require('../models/OtpEvent');
 
 function referralContext(req) {
   return { installId: installIdOf(req), ip: clientIp(req) };
 }
 
-function logOtpEvent(req, phone, event, user = null) {
-  OtpEvent.create({
-    phone,
-    ip: clientIp(req),
-    installId: installIdOf(req),
-    event,
-    user: user?._id || null,
-  }).catch(() => {});
-}
 const {
   passwordBreached,
   BREACHED_MESSAGE,
@@ -85,227 +73,6 @@ const {
   errorActivityEvent,
   alertActivityEvent,
 } = require('../utils/activityEvents');
-
-function otpExpiry() {
-  const minutes = Number(process.env.OTP_EXPIRES_MINUTES || 5);
-  return new Date(Date.now() + minutes * 60 * 1000);
-}
-
-const isProduction = () => process.env.NODE_ENV === 'production';
-
-/** Phones (e.g. Play Store review account) that get OTP_TEST_CODE instead of an SMS in production. */
-function isOtpTestPhone(phone) {
-  const list = String(process.env.OTP_TEST_PHONES || '')
-    .split(',')
-    .map((p) => normalizePhone(p))
-    .filter(Boolean);
-  return Boolean(process.env.OTP_TEST_CODE) && list.includes(phone);
-}
-
-/** Production without an SMS gateway falls back to DEFAULT_OTP (1111) so login keeps working. */
-const fixedOtpMode = () => !isProduction() || !smsConfigured();
-
-function makeOtp(phone) {
-  if (isProduction()) {
-    if (isOtpTestPhone(phone)) return String(process.env.OTP_TEST_CODE).replace(/\D/g, '').padStart(4, '0').slice(-4);
-    if (smsConfigured()) return String(crypto.randomInt(0, 10000)).padStart(4, '0');
-  }
-  // DEFAULT_OTP=1111 (default) for easy QA; DEFAULT_OTP=random for real codes.
-  const fixed = String(process.env.DEFAULT_OTP || '1111').trim().toLowerCase();
-  if (fixed && fixed !== 'random') {
-    return fixed.replace(/\D/g, '').padStart(4, '0').slice(-4);
-  }
-  return String(crypto.randomInt(0, 10000)).padStart(4, '0');
-}
-
-/** Creates the OTP and texts it. `sent` is false only when production SMS delivery failed. */
-async function issueOtp(req, phone, purpose, name = '') {
-  const result = await createAndSendOtp(phone, purpose, name);
-  logOtpEvent(req, phone, result.sent ? 'sent' : 'sms_failed');
-  return result;
-}
-
-async function createAndSendOtp(phone, purpose, name) {
-  const code = makeOtp(phone);
-  const hashed = await bcrypt.hash(code, 10);
-
-  await Otp.updateMany({ phone, consumed: false }, { consumed: true });
-  const record = await Otp.create({
-    phone,
-    code: hashed,
-    purpose,
-    name,
-    expiresAt: otpExpiry(),
-  });
-
-  const mustSend = fixedOtpMode()
-    ? !isProduction() && process.env.SMS_SEND_IN_DEV === 'true'
-    : !isOtpTestPhone(phone);
-  if (!mustSend) return { code, sent: true };
-  const sent = await sendOtpSms(phone, code);
-  if (!sent && isProduction()) {
-    record.consumed = true;
-    await record.save();
-  }
-  return { code, sent: sent || !isProduction() };
-}
-
-function otpReply(res, status, payload, { code, sent }) {
-  if (!sent) {
-    return res.status(503).json({ message: 'We could not send the code right now. Please try again in a minute.', code: 'SMS_FAILED' });
-  }
-  return res.status(status).json(isProduction() ? payload : { ...payload, otp: code });
-}
-
-async function signup(req, res, next) {
-  try {
-    const phone = normalizePhone(req.body.phone);
-    const name = String(req.body.name || '').trim();
-
-    if (!name) {
-      return res.status(400).json({ message: 'Please enter your name to continue' });
-    }
-
-    if (!phone || phone.replace(/\D/g, '').length < 10) {
-      return res.status(400).json({ message: 'Please enter a valid 10-digit phone number' });
-    }
-
-    const existing = await User.findOne({ phone });
-    if (existing) {
-      return res.status(409).json({ message: 'An account with this number already exists. Please log in instead.' });
-    }
-
-    const contentCheck = await evaluatePublicText({ name }, 'profile');
-    if (!contentCheck.ok) {
-      return res.status(contentCheck.httpStatus || 400).json(publicProhibitedBody(contentCheck));
-    }
-
-    const otp = await issueOtp(req, phone, 'signup', name);
-    return otpReply(res, 201, { message: 'Verification code sent successfully', phone }, otp);
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function login(req, res, next) {
-  try {
-    const phone = normalizePhone(req.body.phone);
-
-    if (!phone || phone.replace(/\D/g, '').length < 10) {
-      return res.status(400).json({ message: 'Please enter a valid 10-digit phone number' });
-    }
-
-    const user = await User.findOne({ phone });
-    
-    // Auto-signup: if user doesn't exist, treat as signup without name
-    if (!user) {
-      const otp = await issueOtp(req, phone, 'signup', '');
-      return otpReply(res, 201, { message: 'Verification code sent successfully', phone, isNewUser: true }, otp);
-    }
-
-    const otp = await issueOtp(req, phone, 'login', user.name);
-    return otpReply(res, 200, { message: 'Verification code sent successfully', phone, isNewUser: false }, otp);
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function verifyOtp(req, res, next) {
-  try {
-    const phone = normalizePhone(req.body.phone);
-    const code = String(req.body.otp || req.body.code || '').trim();
-
-    if (!phone || !code) {
-      return res.status(400).json({ message: 'Phone number and verification code are required' });
-    }
-
-    if (code.length !== 4) {
-      return res.status(400).json({ message: 'Please enter the 4-digit verification code' });
-    }
-
-    const record = await Otp.findOne({
-      phone,
-      consumed: false,
-      expiresAt: { $gt: new Date() },
-    }).sort({ createdAt: -1 });
-
-    if (!record) {
-      return res.status(400).json({ message: 'This verification code has expired. Please request a new one.' });
-    }
-
-    const matches = await bcrypt.compare(code, record.code);
-    if (!matches) {
-      logOtpEvent(req, phone, 'failed');
-      return res.status(400).json({ message: 'The verification code you entered is incorrect. Please try again.' });
-    }
-
-    record.consumed = true;
-    await record.save();
-
-    let user = await User.findOne({ phone });
-    let isNewUser = false;
-
-    // Auto-create user if this was a signup OTP (without name initially)
-    if (!user && record.purpose === 'signup') {
-      user = await User.create({
-        phone,
-        name: '',
-        profileComplete: false,
-      });
-      isNewUser = true;
-      await ensureReferralCode(user);
-      emitActivity(userActivityEvent(user));
-      notifyAdmins({
-        scope: 'users',
-        title: 'New user joined',
-        body: `${phone} signed up with phone number`,
-        icon: 'person-add-outline',
-        route: 'AdminUserDetail',
-        params: { userId: String(user._id) },
-      });
-    }
-
-    if (!user) {
-      return res.json({
-        isNewUser: true,
-        phone,
-      });
-    }
-
-    if (user.status === 'suspended') {
-      logOtpEvent(req, phone, 'blocked_suspended', user);
-      return res.status(403).json({ message: SUSPENDED_MESSAGE, code: 'ACCOUNT_SUSPENDED' });
-    }
-    logOtpEvent(req, phone, 'verified', user);
-
-    await ensureReferralCode(user);
-
-    // Optional referral on first OTP verify
-    if (isNewUser && req.body.referralCode) {
-      await applyReferralCode(user, req.body.referralCode, referralContext(req));
-    }
-
-    const deletionCancelled = user.deletionScheduledFor ? await cancelDeletion(user._id) : false;
-    if (deletionCancelled) {
-      user.deletionRequestedAt = null;
-      user.deletionScheduledFor = null;
-    }
-
-    user.lastActiveAt = new Date();
-    await user.save();
-
-    const { token, refreshToken } = await startSession(req, user, 'app');
-    return res.json({
-      token,
-      ...(refreshToken ? { refreshToken } : {}),
-      user: publicUser(user, { includePrivate: true }),
-      isNewUser,
-      ...(deletionCancelled ? { deletionCancelled: true } : {}),
-    });
-  } catch (error) {
-    next(error);
-  }
-}
 
 /** Staff account a super admin added under Admin Roles for this email. */
 function findAdminByEmail(email) {
@@ -557,8 +324,8 @@ async function applyMyReferral(req, res, next) {
 }
 
 /**
- * Finish signup for an account that already passed OTP (requireAuth).
- * Never creates users: accounts only come from verifyOtp.
+ * Finish signup for a signed-in account (requireAuth).
+ * Never creates users: accounts only come from Google sign-in.
  */
 async function completeSignup(req, res, next) {
   try {
@@ -1913,9 +1680,6 @@ module.exports = {
   getAuditLogs,
   changeAdminPassword,
   logoutAllDevices,
-  signup,
-  login,
-  verifyOtp,
   googleLogin,
   me,
   getLinkedAccount,

@@ -41,7 +41,17 @@ function hasScope(role, scope) {
   return scopesForRole(role).includes(scope);
 }
 
+/**
+ * Password sign-in to the admin panel always needs an authenticator code in production; an admin
+ * without one is held on the setup screen. ADMIN_2FA_REQUIRED=false only switches this off locally.
+ */
+function adminTwoFactorRequired() {
+  if (process.env.NODE_ENV === 'production') return true;
+  return process.env.ADMIN_2FA_REQUIRED !== 'false';
+}
+
 module.exports = {
+  adminTwoFactorRequired,
   ADMIN_ROLES,
   ALL_SCOPES,
   ROLE_SCOPES,

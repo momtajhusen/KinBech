@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import Icon from '../components/Icon';
 import ScreenLoader from '../components/ScreenLoader';
+import { ScreenSkeleton } from '../components/SkeletonLoader';
 import { AlertModal, showErrorAlert } from '../components/AlertModal';
 import { GROUP_BUY_COLORS } from '../components/GroupBuyBanner';
 import { api } from '../services/api';
@@ -447,7 +448,7 @@ export default function GroupBuyScreen({ navigation, route }) {
         <View style={styles.body}>{!loading && (canStart ? renderStart() : renderLive(groupBuy))}</View>
       </ScrollView>
       <AlertModal visible={!!alertConfig} onClose={() => setAlertConfig(null)} {...(alertConfig || {})} />
-      {loading ? <ScreenLoader overlay label={t('groupBuy.loading')} /> : null}
+      {loading ? <ScreenSkeleton /> : null}
       {busy ? <ScreenLoader overlay label={t('groupBuy.working')} /> : null}
     </View>
   );

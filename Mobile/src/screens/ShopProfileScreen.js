@@ -32,7 +32,8 @@ import LazyList, { LazyScrollProvider, useLazyScroll } from '../components/LazyL
 import { Ping, PressableScale, Reanimated, enterQuick } from '../components/Motion';
 import { openItemDetail, ROUTES } from '../navigation/helpers';
 import { api } from '../services/api';
-import { formatDistanceLabel, resolveMediaUrl, toCardItem } from '../utils/listing';
+import { cachedThenFresh } from '../services/swrCache';
+import { formatDistanceLabel, resolveMediaUrl, toCardItem, thumbUrl } from '../utils/listing';
 import { haversineKm } from '../utils/locations';
 import { useCategories } from '../utils/categories';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
@@ -188,21 +189,25 @@ export default function ShopProfileScreen({ route, navigation }) {
   const loadShopData = useCallback(
     async ({ silent } = {}) => {
       if (!silent) setLoading(true);
-      const [shopRes, listingsRes, reviewsRes] = await Promise.all([
-        api.getShopById(shopId),
-        api.getShopListings(shopId, { page: 1, limit: SHOP_PAGE }),
-        api.getShopReviews(shopId),
-      ]);
-      if (shopRes.data?.shop) setShop(shopRes.data.shop);
-      const incoming = listingsRes.data?.listings || [];
-      if (pagingRef.current.shopId === shopId && pagingRef.current.page > 1) {
-        setListings((prev) => mergeById(prev, incoming));
-      } else {
-        setListings(incoming);
-        pagingRef.current = { shopId, page: 1, hasMore: Boolean(listingsRes.data?.hasMore) };
-      }
-      setReviews(reviewsRes.data?.reviews || []);
-      if (!silent) setLoading(false);
+      await cachedThenFresh(
+        [
+          () => api.getShopById(shopId),
+          () => api.getShopListings(shopId, { page: 1, limit: SHOP_PAGE }),
+          () => api.getShopReviews(shopId),
+        ],
+        ([shopRes, listingsRes, reviewsRes]) => {
+          if (shopRes.data?.shop) setShop(shopRes.data.shop);
+          const incoming = listingsRes.data?.listings || [];
+          if (pagingRef.current.shopId === shopId && pagingRef.current.page > 1) {
+            setListings((prev) => mergeById(prev, incoming));
+          } else {
+            setListings(incoming);
+            pagingRef.current = { shopId, page: 1, hasMore: Boolean(listingsRes.data?.hasMore) };
+          }
+          setReviews(reviewsRes.data?.reviews || []);
+          if (!silent) setLoading(false);
+        }
+      );
     },
     [shopId]
   );
@@ -809,7 +814,7 @@ export default function ShopProfileScreen({ route, navigation }) {
             <View style={styles.reviewHeader}>
               <View style={styles.reviewAvatar}>
                 {review.reviewer?.avatarUrl ? (
-                  <Image source={{ uri: resolveMediaUrl(review.reviewer.avatarUrl) }} style={styles.fillImage} />
+                  <Image source={{ uri: thumbUrl(review.reviewer.avatarUrl, 200) }} resizeMethod="resize" style={styles.fillImage} />
                 ) : (
                   <Text style={styles.reviewInitials}>{initials(review.reviewer?.name || t('shopProfile.buyer'))}</Text>
                 )}

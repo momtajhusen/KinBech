@@ -7,6 +7,7 @@ import Icon from './Icon';
 import { GoogleLogo } from './GoogleButton';
 import { resolveMediaUrl } from '../utils/listing';
 import { useTheme, useThemedStyles } from '../theme';
+import { dateLocale } from '../i18n';
 
 const CARD_WIDTH = Math.min(Dimensions.get('window').width - 36, 390);
 /** Lets the login screen/sheet finish leaving before the card comes in. */
@@ -82,7 +83,7 @@ function memberSince(value) {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+  return date.toLocaleDateString(dateLocale(), { month: 'short', year: 'numeric' });
 }
 
 function detailRows(info) {

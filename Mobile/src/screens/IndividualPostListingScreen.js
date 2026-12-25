@@ -30,6 +30,7 @@ import {
 } from '../utils/categories';
 import { getHomePlace, loadHomeListingsCache } from '../utils/homeListingsCache';
 import { formatCityDistrict } from '../utils/locations';
+import { nearestPlaceName } from '../services/places';
 import { coordinatesForPlace, resolveMediaUrl } from '../utils/listing';
 import { AlertModal, showErrorAlert, showImageSafetyAlert, showSuccessAlert } from '../components/AlertModal';
 import ScheduleListingPicker, { formatScheduleTime, isFutureSchedule } from '../components/ScheduleListingPicker';
@@ -293,7 +294,7 @@ export default function IndividualPostListingScreen({ navigation, editListing = 
         }
         return;
       }
-      setLocation(formatCityDistrict(addr, 'Kathmandu'));
+      setLocation(formatCityDistrict(addr, '') || nearestPlaceName({ lat: coords.latitude, lng: coords.longitude }));
       setPin({ lat: coords.latitude, lng: coords.longitude });
     } catch (e) {
       if (!silent) {

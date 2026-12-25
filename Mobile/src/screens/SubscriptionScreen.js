@@ -7,14 +7,17 @@ import i18n from 'i18next';
 import { useTranslation } from 'react-i18next';
 import Icon from '../components/Icon';
 import ScreenLoader from '../components/ScreenLoader';
+import { ScreenSkeleton } from '../components/SkeletonLoader';
 import EsewaCheckoutModal from '../components/EsewaCheckoutModal';
 import { BillRow, ReceiptSheet } from '../components/PlanBill';
 import { AlertModal, showErrorAlert } from '../components/AlertModal';
 import { api } from '../services/api';
+import { withCached } from '../services/swrCache';
 import { ROUTES } from '../navigation/helpers';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 import { usePullRefresh, refreshControl } from '../hooks/usePullRefresh';
 import { timeUntil } from '../hooks/usePostQuota';
+import { dateLocale } from '../i18n';
 
 const STEP_ICONS = ['hand-left-outline', 'wallet-outline', 'rocket-outline'];
 const SCREEN_TEXT_FIELDS = ['headerSubtitle', 'freePlanName', 'sectionTitle', 'sectionNote', 'stepsTitle', 'helpText'];
@@ -43,7 +46,7 @@ function localizeScreen(server, t) {
 const npr = (value) => `Rs ${Number(value || 0).toLocaleString('en-IN')}`;
 const dateLabel = (value) => {
   try {
-    return new Date(value).toLocaleDateString('en-NP', { day: 'numeric', month: 'short', year: 'numeric' });
+    return new Date(value).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
   } catch (_) {
     return '';
   }
@@ -169,6 +172,7 @@ export default function SubscriptionScreen({ navigation, route }) {
   const [plans, setPlans] = useState([]);
   const [mine, setMine] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [alertConfig, setAlertConfig] = useState(null);
   const [gateways, setGateways] = useState({});
   const [serverScreen, setScreen] = useState({});
@@ -179,12 +183,22 @@ export default function SubscriptionScreen({ navigation, route }) {
   const fromLimit = route?.params?.reason === 'limit';
 
   const load = useCallback(async () => {
-    const [plansRes, mineRes] = await Promise.all([api.getSubscriptionPlans(), api.getMySubscription()]);
-    if (plansRes.data) {
-      setPlans(plansRes.data.plans || []);
-      setGateways(plansRes.data.gateways || {});
-      if (plansRes.data.screen) setScreen(plansRes.data.screen);
-    }
+    const applyPlans = (data) => {
+      setPlans(data.plans || []);
+      setGateways(data.gateways || {});
+      if (data.screen) setScreen(data.screen);
+    };
+    let plansShown = false;
+    const [plansRes, mineRes] = await Promise.all([
+      withCached(({ data }) => {
+        plansShown = true;
+        applyPlans(data);
+        setLoading(false);
+      }, () => api.getSubscriptionPlans()),
+      withCached(({ data }) => setMine(data), () => api.getMySubscription()),
+    ]);
+    setLoadFailed(!plansRes.data && !plansShown);
+    if (plansRes.data) applyPlans(plansRes.data);
     if (mineRes.data) setMine(mineRes.data);
     setLoading(false);
   }, []);
@@ -507,9 +521,14 @@ export default function SubscriptionScreen({ navigation, route }) {
         </View>
         {!loading && !plans.length ? (
           <View style={styles.empty}>
-            <Icon name="pricetags-outline" size={28} color={colors.textMuted} />
-            <Text style={styles.emptyTitle}>{t('subscription.empty.title')}</Text>
-            <Text style={styles.emptySub}>{t('subscription.empty.sub')}</Text>
+            <Icon name={loadFailed ? 'cloud-offline-outline' : 'pricetags-outline'} size={28} color={colors.textMuted} />
+            <Text style={styles.emptyTitle}>{t(loadFailed ? 'subscription.loadFailed.title' : 'subscription.empty.title')}</Text>
+            <Text style={styles.emptySub}>{t(loadFailed ? 'subscription.loadFailed.sub' : 'subscription.empty.sub')}</Text>
+            {loadFailed ? (
+              <Pressable style={({ pressed }) => [styles.retryBtn, pressed && { opacity: 0.7 }]} onPress={load}>
+                <Text style={styles.retryText}>{t('subscription.loadFailed.retry')}</Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
         {plans.map((plan) => (
@@ -564,7 +583,7 @@ export default function SubscriptionScreen({ navigation, route }) {
       <ReceiptSheet bill={bill} onClose={() => setBill(null)} />
       <EsewaCheckoutModal checkout={checkout} onReturn={finishEsewa} onClose={() => finishEsewa()} />
       <AlertModal visible={!!alertConfig} onClose={() => setAlertConfig(null)} {...(alertConfig || {})} />
-      {loading ? <ScreenLoader overlay label={t('subscription.loadingPlans')} /> : null}
+      {loading ? <ScreenSkeleton /> : null}
       {confirming ? <ScreenLoader overlay label={t('subscription.talkingToEsewa')} /> : null}
     </View>
   );
@@ -685,6 +704,8 @@ const createStyles = (colors) => ({
   empty: { alignItems: 'center', gap: 6, padding: 24, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   emptyTitle: { fontSize: 15, fontWeight: '800', color: colors.text },
   emptySub: { fontSize: 12.5, color: colors.textMuted, textAlign: 'center' },
+  retryBtn: { marginTop: 6, paddingHorizontal: 18, paddingVertical: 9, borderRadius: 12, backgroundColor: colors.primary },
+  retryText: { fontSize: 13.5, fontWeight: '800', color: '#FFFFFF' },
   howCard: { padding: 16, gap: 14, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   howTitle: { fontSize: 16, fontWeight: '800', color: colors.text },
   billsCard: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 4, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },

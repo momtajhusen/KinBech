@@ -1,8 +1,9 @@
 const { Router } = require('express');
-const { getNearbyMap } = require('../controllers/mapController');
+const { getNearbyMap, getPlaces } = require('../controllers/mapController');
 
 const router = Router();
 
 router.get('/nearby', getNearbyMap);
+router.get('/places', getPlaces);
 
 module.exports = router;

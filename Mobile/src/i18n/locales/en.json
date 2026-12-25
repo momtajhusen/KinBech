@@ -58,7 +58,8 @@
     "allCategories": "All",
     "verified": "VERIFIED",
     "storeLabel": "Store",
-    "individualLabel": "Individual"
+    "individualLabel": "Individual",
+    "chooseArea": "Choose your area"
   },
   "item": {
     "notFoundTitle": "Item not found",
@@ -215,5 +216,45 @@
   "offline": {
     "banner": "You're offline — showing saved listings",
     "backOnline": "Back online — updating"
+  },
+  "areaPicker": {
+    "title": "Choose your area",
+    "subtitle": "We show items and sellers near this place.",
+    "useLocation": "Use my current location",
+    "locating": "Finding you…",
+    "nearYou": "Near you",
+    "searchPlaceholder": "Search city or area",
+    "noMatch": "No place matches that. Try a nearby city.",
+    "error": {
+      "denied": "Location permission is off. Pick your area below, or allow location in Settings.",
+      "off": "Location (GPS) is turned off on this phone. Turn it on, or pick your area below.",
+      "unavailable": "We couldn't find your location right now. Pick your area below."
+    }
+  },
+  "apiErrors": {
+    "shopNotFound": "This shop is no longer available.",
+    "userNotFound": "This account is no longer available.",
+    "listingNotFound": "This item is no longer available.",
+    "chatNotFound": "This chat is no longer available.",
+    "spotNotFound": "This meetup spot is no longer available.",
+    "notFound": "This is no longer available.",
+    "sessionExpired": "Your session has ended. Please sign in again.",
+    "wrongCode": "That code isn't correct. Use the latest code.",
+    "invalidPhone": "Enter a valid 10-digit phone number.",
+    "nameRequired": "Enter your name to continue.",
+    "planUnavailable": "This plan is no longer available.",
+    "alreadyFeatured": "This item is already featured.",
+    "referralUsed": "You have already used a referral code.",
+    "imageFormat": "Use a JPG, PNG or WebP photo.",
+    "imageRequired": "Choose a photo to upload.",
+    "voiceLimit": "You've used today's voice searches. Please type to search.",
+    "messageRequired": "Type a message first.",
+    "tooMany": "Too many tries. Wait a moment and try again.",
+    "requestFailed": "That didn't work. Please try again.",
+    "timeout": "The server took too long. Please try again.",
+    "network": "No internet connection. Check your network and try again.",
+    "server": "Something went wrong on our side. Please try again shortly.",
+    "cannotReach": "Can't reach KinBech right now. Check your internet and try again.",
+    "retryLater": "That didn't work. Please try again shortly."
   }
 }

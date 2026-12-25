@@ -21,7 +21,7 @@ import Icon from '../components/Icon';
 import { api } from '../services/api';
 import { ROUTES } from '../navigation/helpers';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
-import { formatPrice, resolveMediaUrl } from '../utils/listing';
+import { formatPrice, thumbUrl } from '../utils/listing';
 import { CHECKIN_ACCENT, CHECKIN_COLORS, checkInError, formatDateTime, looksLikeCheckInCode, rewardLabel } from '../utils/checkIn';
 
 const BURST = 12;
@@ -317,6 +317,10 @@ export default function CheckInScreen({ navigation, route }) {
       <FlatList
         data={history.checkIns}
         keyExtractor={(item) => item.id}
+        initialNumToRender={12}
+        maxToRenderPerBatch={10}
+        windowSize={9}
+        removeClippedSubviews
         contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24, gap: 10 }}
         ListHeaderComponent={
           <LinearGradient colors={CHECKIN_COLORS} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.totalsCard}>
@@ -350,7 +354,7 @@ export default function CheckInScreen({ navigation, route }) {
           <Pressable onPress={() => navigation.navigate(ROUTES.SHOP_PROFILE, { shopId: item.shopId })} style={({ pressed }) => [styles.row, pressed && { opacity: 0.85 }]}>
             <View style={styles.rowLogo}>
               {item.shopLogo ? (
-                <Image source={{ uri: resolveMediaUrl(item.shopLogo) }} style={styles.rowLogoImg} />
+                <Image source={{ uri: thumbUrl(item.shopLogo, 200) }} resizeMethod="resize" style={styles.rowLogoImg} />
               ) : (
                 <Icon name="storefront" size={18} color={CHECKIN_ACCENT} />
               )}

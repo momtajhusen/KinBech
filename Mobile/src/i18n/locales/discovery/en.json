@@ -970,5 +970,26 @@
     "typeInstead": "Type instead",
     "searchGuess": "Search \"{{product}}\"",
     "browseInstead": "Or browse a category"
+  },
+  "dealAreaMap": {
+    "title": "Local Deal Map",
+    "finding": "Finding nearby deals…",
+    "count": "{{count}} deals within {{km}} km",
+    "noAreaSub": "Choose an area to see deals",
+    "saveArea": "Save area",
+    "saveTitle": "Save this deal area",
+    "saveHint": "Save the current map area ({{km}} km radius) to jump back quickly and receive deal alerts.",
+    "namePlaceholder": "e.g. Baneshwor, Patan, Pokhara Lakeside",
+    "alertsOn": "Deal alerts on for this area",
+    "alertsOff": "Deal alerts off for this area",
+    "cancel": "Cancel",
+    "defaultName": "Deal area",
+    "km": "{{km}} km",
+    "noLocationTitle": "We couldn't find your location",
+    "noLocationBody": "Choose an area to see deals near it.",
+    "showingNear": "Location unavailable. Showing deals near {{place}}.",
+    "yourArea": "your area",
+    "chooseArea": "Choose area",
+    "change": "Change"
   }
 }

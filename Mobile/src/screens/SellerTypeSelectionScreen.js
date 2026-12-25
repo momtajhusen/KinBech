@@ -12,6 +12,7 @@ import { useAuth } from '../context/AuthContext';
 import { ROUTES } from '../navigation/helpers';
 import { api } from '../services/api';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
+import { dateLocale } from '../i18n';
 
 const OPTIONS = [
   {
@@ -43,9 +44,9 @@ const OPTIONS = [
 const MODE_TITLE_KEY = { individual: 'sellerType.individual', shop: 'sellerType.shop' };
 const kindsFor = (mode) => [mode === 'shop' ? 'store' : 'personal'];
 const formatDate = (value) =>
-  value ? new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  value ? new Date(value).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 const formatTime = (value) =>
-  value ? new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+  value ? new Date(value).toLocaleString(dateLocale(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
 
 /** Mirrors the backend switch rules so the screen can explain a change before it is saved. */
 function switchPlan(status, from, to) {

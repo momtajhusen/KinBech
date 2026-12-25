@@ -7,6 +7,7 @@ const { publicUser, signCallWatchToken } = require('../utils/token');
 const { integrityEnabled, issueIntegrityNonce, verifyIntegrityToken } = require('../utils/deviceIntegrity');
 const { noteAdminLoginFailure } = require('../utils/captcha');
 const { recordAudit } = require('../utils/audit');
+const { adminTwoFactorRequired } = require('../utils/adminScopes');
 const { raiseAlert } = require('../utils/securityAlerts');
 const { removeTokens } = require('../utils/pushDevices');
 const {
@@ -263,7 +264,7 @@ async function twoFactorStatus(req, res, next) {
     res.json({
       enabled: Boolean(user.twoFactorEnabled),
       backupCodesLeft: (user.twoFactorBackupCodes || []).length,
-      required: process.env.ADMIN_2FA_REQUIRED === 'true',
+      required: adminTwoFactorRequired(),
     });
   } catch (error) {
     next(error);
@@ -309,7 +310,7 @@ async function twoFactorEnable(req, res, next) {
 
 async function twoFactorDisable(req, res, next) {
   try {
-    if (process.env.ADMIN_2FA_REQUIRED === 'true') {
+    if (adminTwoFactorRequired()) {
       return res.status(400).json({ message: 'Two-step verification is required for admin accounts' });
     }
     const user = await User.findById(req.user._id).select(`+password ${TWO_FACTOR_FIELDS}`);

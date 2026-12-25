@@ -18,8 +18,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import Icon from '../components/Icon';
 import ScreenLoader from '../components/ScreenLoader';
+import { ScreenSkeleton } from '../components/SkeletonLoader';
 import EmptyState from '../components/EmptyState';
 import { api } from '../services/api';
+import { withCached } from '../services/swrCache';
 import { openItemDetail, ROUTES } from '../navigation/helpers';
 import { useAuth } from '../context/AuthContext';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
@@ -65,7 +67,13 @@ export default function ShowroomScreen({ route, navigation }) {
       return;
     }
     if (isRefresh) setRefreshing(true);
-    const { data } = await api.getShowroom(sellerId);
+    const { data } = await withCached(({ data: cached }) => {
+      if (!cached?.showroom) return;
+      setShowroom(cached.showroom);
+      setListings(Array.isArray(cached.listings) ? cached.listings : []);
+      setCategories(Array.isArray(cached.categories) ? cached.categories : []);
+      setLoading(false);
+    }, () => api.getShowroom(sellerId));
     if (data?.showroom) {
       setShowroom(data.showroom);
       setListings(Array.isArray(data.listings) ? data.listings : []);
@@ -168,7 +176,7 @@ export default function ShowroomScreen({ route, navigation }) {
     return (
       <View style={styles.root}>
         <ThemeStatusBar variant="header" />
-        <ScreenLoader overlay label={t('showroom.loading')} />
+        <ScreenSkeleton headerHeight={0} />
       </View>
     );
   }

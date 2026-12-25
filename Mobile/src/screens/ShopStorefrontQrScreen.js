@@ -19,6 +19,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import QRCode from 'react-native-qrcode-svg';
 import ScreenLoader from '../components/ScreenLoader';
+import { ScreenSkeleton } from '../components/SkeletonLoader';
 import EmptyState from '../components/EmptyState';
 import { api, ensureFreshToken, getAuthToken } from '../services/api';
 import { getApiBaseUrlCandidates } from '../config/apiUrl';
@@ -181,7 +182,7 @@ export default function ShopStorefrontQrScreen({ navigation }) {
   );
 
   if (loading && !storefront) {
-    return <ScreenLoader label={t('shopQr.preparing')} />;
+    return <ScreenSkeleton headerHeight={0} />;
   }
 
   if (error || !storefront) {

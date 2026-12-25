@@ -18,12 +18,14 @@ import EmptyState from '../components/EmptyState';
 import { FormScroll, KeyboardForm } from '../components/FormScroll';
 import { ChipSelect, EditField, EditSection, FieldRow } from '../components/ProfileEditKit';
 import ScreenLoader from '../components/ScreenLoader';
+import { ScreenSkeleton } from '../components/SkeletonLoader';
 import { useAuth } from '../context/AuthContext';
 import { ROUTES } from '../navigation/helpers';
 import { api } from '../services/api';
 import { useCategories } from '../utils/categories';
 import { resolveMediaUrl } from '../utils/listing';
 import { coordsForPlaceName, formatCityDistrict } from '../utils/locations';
+import { nearestPlaceName } from '../services/places';
 import { uploadMediaUri } from '../utils/mediaUpload';
 import { pickFromLibrary } from '../utils/pickImage';
 import { SOCIAL_MAX, SOCIAL_PLATFORMS, socialLinkError } from '../utils/socialLinks';
@@ -169,7 +171,8 @@ export default function EditShopScreen({ navigation }) {
         latitude: loc.coords.latitude,
         longitude: loc.coords.longitude,
       });
-      if (geocode?.[0]) set('location')(formatCityDistrict(geocode[0], 'Kathmandu'));
+      const label = formatCityDistrict(geocode?.[0], '') || nearestPlaceName({ lat: loc.coords.latitude, lng: loc.coords.longitude });
+      if (label) set('location')(label);
       setCoords({ lat: loc.coords.latitude, lng: loc.coords.longitude });
     } catch {
       fail(t('editShop.locationErrorTitle'), t('editShop.locationErrorMsg'));
@@ -271,7 +274,7 @@ export default function EditShopScreen({ navigation }) {
     );
   };
 
-  if (loading) return <ScreenLoader />;
+  if (loading) return <ScreenSkeleton headerHeight={0} />;
 
   if (!shop) {
     return (

@@ -13,15 +13,7 @@ import { photoForAi } from '../hooks/useListingAiFill';
 import { openItemDetail } from '../navigation/helpers';
 import { api } from '../services/api';
 import { formatMoney } from '../utils/currency';
-import {
-  attachDistanceToCard,
-  cardPrice,
-  categoryIcon,
-  conditionLabel,
-  resolveMediaUrl,
-  thumbUrl,
-  toCardItem,
-} from '../utils/listing';
+import { attachDistanceToCard, cardPrice, categoryIcon, conditionLabel, thumbUrl, toCardItem } from '../utils/listing';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 
 const SORT_OPTIONS = [
@@ -287,7 +279,7 @@ export default function SimilarProductsScreen({ navigation, route }) {
     <View style={styles.sourceCard}>
       <View style={styles.sourceThumb}>
         {photoUri ? (
-          <Image source={{ uri: resolveMediaUrl(photoUri) }} style={styles.thumbImg} />
+          <Image source={{ uri: thumbUrl(photoUri, 200) }} resizeMethod="resize" style={styles.thumbImg} />
         ) : (
           <Icon name="image-outline" size={26} color={colors.textMuted} />
         )}

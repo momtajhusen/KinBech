@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import BadgeRow from '../components/BadgeRow';
 import { INFO_COPY, ROUTES } from '../navigation/helpers';
 import { api } from '../services/api';
+import { cachedThenFresh } from '../services/swrCache';
 import GradientButton from '../components/GradientButton';
 import LogoutConfirmModal from '../components/LogoutConfirmModal';
 import { AlertModal } from '../components/AlertModal';
@@ -21,6 +22,7 @@ import { useAccountStatus } from '../hooks/useAccountStatus';
 import { useAccountSwitch } from '../hooks/useAccountSwitch';
 import AccountStatusCard from '../components/AccountStatusCard';
 import TesterModeButton from '../components/TesterModeButton';
+import { dateLocale } from '../i18n';
 
 const SELLER_LEVELS = {
   top: { label: 'profile.levels.top.label', icon: 'trophy-outline', tint: 'success', tip: 'profile.levels.top.tip' },
@@ -244,23 +246,27 @@ function MemberProfile({ navigation }) {
   const isShopAccount = user?.sellerTypePreference === 'shop';
 
   const loadProfile = useCallback(async () => {
-    const [{ data, error }, purchasesRes, shopRes, notesRes] = await Promise.all([
-      api.getMyListings(),
-      api.getMyPurchases(),
-      isShopAccount ? api.getMyShop() : Promise.resolve({ data: null }),
-      api.getNotifications(),
-    ]);
     Promise.resolve(refreshUserRef.current?.()).catch(() => {});
-    setUnreadCount(notesRes.data?.unreadCount || 0);
-    if (error) {
-      console.error('Failed to load profile data:', error);
-      setListings([]);
-    } else {
-      setListings(data?.listings || []);
-    }
-    setPurchaseCount(purchasesRes.data?.listings?.length || 0);
-    setMyShop(shopRes.data?.shop || null);
-    setStatsLoaded(true);
+    await cachedThenFresh(
+      [
+        () => api.getMyListings(),
+        () => api.getMyPurchases(),
+        isShopAccount ? () => api.getMyShop() : null,
+        () => api.getNotifications(),
+      ],
+      ([{ data, error }, purchasesRes, shopRes, notesRes]) => {
+        setUnreadCount(notesRes.data?.unreadCount || 0);
+        if (error) {
+          console.error('Failed to load profile data:', error);
+          setListings([]);
+        } else {
+          setListings(data?.listings || []);
+        }
+        setPurchaseCount(purchasesRes.data?.listings?.length || 0);
+        setMyShop(shopRes.data?.shop || null);
+        setStatsLoaded(true);
+      }
+    );
   }, [isShopAccount]);
 
   const { refreshing, onRefresh } = usePullRefresh(() => Promise.all([loadProfile(), reloadAccountStatus()]));
@@ -538,7 +544,7 @@ function MemberProfile({ navigation }) {
     .filter(Boolean)
     .join('  ·  ');
   const joined = user?.joinedAt
-    ? new Date(user.joinedAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
+    ? new Date(user.joinedAt).toLocaleDateString(dateLocale(), { month: 'short', year: 'numeric' })
     : '';
   const look = isShopAccount ? STORE_LOOK : { ...INDIVIDUAL_LOOK, gradient: ['#064E3B', colors.gradientStart, colors.gradientEnd] };
   const sectionTint = isShopAccount ? STORE_LOOK.tint : colors.primary;

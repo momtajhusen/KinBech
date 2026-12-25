@@ -10,6 +10,8 @@ import { resetToLogin } from '../navigation/navigationRef';
 import { setDisplayCurrency } from '../utils/currency';
 import { setCacheAudience } from '../utils/homeListingsCache';
 import { clearOfflineCache } from '../services/offlineCache';
+import { clearSavedAreasCache } from '../services/savedAreas';
+import { clearMemoryCache } from '../services/swrCache';
 
 const USER_KEY = 'kinbech_user';
 const ONBOARD_KEY = 'kinbech_onboarded';
@@ -111,6 +113,8 @@ export function AuthProvider({ children }) {
         closeParkedSessions().catch(() => {});
         AsyncStorage.removeItem(USER_KEY).catch(() => {});
         clearOfflineCache().catch(() => {});
+        clearSavedAreasCache();
+        clearMemoryCache();
         resetToLogin();
       }),
     []
@@ -150,6 +154,8 @@ export function AuthProvider({ children }) {
         if (next.cancelled) return next;
         await adoptSession(next.token, next.refreshToken);
         clearOfflineCache().catch(() => {});
+        clearSavedAreasCache();
+        clearMemoryCache();
         forgetDeviceTokenSync();
         setToken(next.token);
         setUser(next.user);
@@ -173,6 +179,8 @@ export function AuthProvider({ children }) {
         await clearToken();
         await AsyncStorage.removeItem(USER_KEY);
         clearOfflineCache().catch(() => {});
+        clearSavedAreasCache();
+        clearMemoryCache();
       },
       async completeOnboarding() {
         setOnboarded(true);

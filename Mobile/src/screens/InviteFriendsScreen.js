@@ -6,10 +6,12 @@ import { Linking, Pressable, Share, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import ScreenLoader from '../components/ScreenLoader';
+import { ScreenSkeleton } from '../components/SkeletonLoader';
 import { FormScroll } from '../components/FormScroll';
 import { AlertModal, showErrorAlert, showSuccessAlert } from '../components/AlertModal';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
+import { withCached } from '../services/swrCache';
 import { getPendingReferral, referralLinkFor } from '../services/referralLink';
 import { ROUTES } from '../navigation/helpers';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
@@ -55,10 +57,27 @@ export default function InviteFriendsScreen({ navigation }) {
   const [alertConfig, setAlertConfig] = useState(null);
   const copiedTimer = useRef(null);
 
+  const apply = useCallback((data) => {
+    setReferralCode(data.referralCode || '');
+    setFeaturedCredits(data.featuredCredits || 0);
+    setInvitedCount(data.invitedCount || 0);
+    setShareMessage(data.shareMessage || '');
+    setReferralLink(data.referralLink || referralLinkFor(data.referralCode));
+    setHistory(Array.isArray(data.history) ? data.history : []);
+    setTotals({ completedCount: data.completedCount || 0, creditsEarned: data.creditsEarned || 0 });
+    if (data.rules) setRules((prev) => ({ ...prev, ...data.rules }));
+  }, []);
+
   const load = useCallback(async () => {
+    let shown = false;
     setLoading(true);
-    const { data, error } = await api.getReferral();
+    const { data, error } = await withCached(({ data: cached }) => {
+      shown = true;
+      apply(cached);
+      setLoading(false);
+    }, () => api.getReferral());
     setLoading(false);
+    if (error && shown) return;
     if (error) {
       setAlertConfig(
         showErrorAlert({
@@ -69,15 +88,8 @@ export default function InviteFriendsScreen({ navigation }) {
       );
       return;
     }
-    setReferralCode(data.referralCode || '');
-    setFeaturedCredits(data.featuredCredits || 0);
-    setInvitedCount(data.invitedCount || 0);
-    setShareMessage(data.shareMessage || '');
-    setReferralLink(data.referralLink || referralLinkFor(data.referralCode));
-    setHistory(Array.isArray(data.history) ? data.history : []);
-    setTotals({ completedCount: data.completedCount || 0, creditsEarned: data.creditsEarned || 0 });
-    if (data.rules) setRules((prev) => ({ ...prev, ...data.rules }));
-  }, []);
+    apply(data);
+  }, [apply]);
 
   useEffect(() => {
     load();
@@ -436,7 +448,7 @@ export default function InviteFriendsScreen({ navigation }) {
       </FormScroll>
 
       <AlertModal visible={!!alertConfig} onClose={() => setAlertConfig(null)} {...(alertConfig || {})} />
-      {loading && !shareMessage ? <ScreenLoader overlay label={t('invite.loading')} /> : null}
+      {loading && !shareMessage ? <ScreenSkeleton /> : null}
     </View>
   );
 }

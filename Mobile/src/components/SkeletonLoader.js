@@ -1,5 +1,7 @@
-import { Animated, View, Dimensions, useWindowDimensions } from 'react-native';
+import { Animated, View, Dimensions, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import { useRef, useEffect } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Icon from './Icon';
 import { useTheme } from '../theme';
 import { compactCardLayout, peekCardWidth, CARD_GAP, CARD_ROW_PADDING } from './ProductCard';
 
@@ -205,6 +207,64 @@ export function CompactSellerCardSkeleton({ width = SCREEN_WIDTH / 3.5 }) {
         <Skeleton width={40} height={10} borderRadius={4} />
         <Skeleton width={35} height={10} borderRadius={4} />
       </View>
+    </View>
+  );
+}
+/** Item detail shape (photo, title, price, seller) while the listing is on its way. */
+export function DetailSkeleton({ topInset = 0, onBack }) {
+  const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const hero = width - 32;
+  return (
+    <View style={{ flex: 1, paddingTop: topInset + 8, paddingHorizontal: 16, gap: 12 }}>
+      <Pressable onPress={onBack} hitSlop={10} style={{ width: 40, height: 40, justifyContent: 'center' }}>
+        <Icon name="chevron-back" size={24} color={colors.text} />
+      </Pressable>
+      <Skeleton width={hero} height={hero * 0.85} borderRadius={20} />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {[0, 1, 2, 3].map((i) => <Skeleton key={i} width={56} height={56} borderRadius={12} />)}
+      </View>
+      <Skeleton width={hero * 0.8} height={20} borderRadius={6} />
+      <Skeleton width={hero * 0.4} height={24} borderRadius={6} />
+      <Skeleton width={hero * 0.6} height={13} borderRadius={4} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 }}>
+        <Skeleton width={48} height={48} borderRadius={24} />
+        <View style={{ gap: 6 }}>
+          <Skeleton width={140} height={14} borderRadius={4} />
+          <Skeleton width={90} height={11} borderRadius={4} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Card-and-row placeholder laid over a screen's body (below its header) during the first load,
+ * so the screen opens straight into its layout instead of a full-screen spinner.
+ */
+export function ScreenSkeleton({ headerHeight = 64, rows = 5, hero = true }) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const inner = width - 32;
+  return (
+    <View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, { top: insets.top + headerHeight, backgroundColor: colors.background, padding: 16, gap: 12 }]}
+    >
+      {hero ? <Skeleton width={inner} height={120} borderRadius={18} /> : null}
+      {Array.from({ length: rows }, (_, i) => (
+        <View
+          key={i}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 14, backgroundColor: colors.surface }}
+        >
+          <Skeleton width={40} height={40} borderRadius={12} />
+          <View style={{ flex: 1, gap: 6 }}>
+            <Skeleton width={inner * 0.5} height={13} borderRadius={4} />
+            <Skeleton width={inner * 0.32} height={11} borderRadius={4} />
+          </View>
+        </View>
+      ))}
     </View>
   );
 }

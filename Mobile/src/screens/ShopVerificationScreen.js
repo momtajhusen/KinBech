@@ -3,6 +3,7 @@ import Icon from '../components/Icon';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import ScreenLoader from '../components/ScreenLoader';
+import { ScreenSkeleton } from '../components/SkeletonLoader';
 import {
   Image,
   Pressable,
@@ -21,6 +22,7 @@ import { api } from '../services/api';
 import { uploadMediaUri } from '../utils/mediaUpload';
 import { resolveMediaUrl } from '../utils/listing';
 import { useTheme, useThemedStyles, ThemeStatusBar, formInputStyle, formLabelStyle } from '../theme';
+import { dateLocale } from '../i18n';
 
 const DOC_LABELS = [
   { key: 'PAN certificate', icon: 'card-outline' },
@@ -328,7 +330,7 @@ export default function ShopVerificationScreen({ navigation }) {
                       <Text style={styles.docLabel}>{doc.label ? (DOC_LABEL_KEYS[doc.label] ? t(DOC_LABEL_KEYS[doc.label]) : doc.label) : t('shopVerification.document')}</Text>
                       <Text style={styles.docMeta} numberOfLines={1}>
                         {doc.uploadedAt
-                          ? t('shopVerification.uploadedOn', { date: new Date(doc.uploadedAt).toLocaleDateString() })
+                          ? t('shopVerification.uploadedOn', { date: new Date(doc.uploadedAt).toLocaleDateString(dateLocale()) })
                           : t('shopVerification.privateNote')}
                       </Text>
                     </View>
@@ -357,7 +359,7 @@ export default function ShopVerificationScreen({ navigation }) {
         onClose={() => setAlertConfig(null)}
         {...(alertConfig || {})}
       />
-      {loading && !shop ? <ScreenLoader overlay label={t('shopVerification.loading')} /> : null}
+      {loading && !shop ? <ScreenSkeleton /> : null}
     </View>
   );
 }

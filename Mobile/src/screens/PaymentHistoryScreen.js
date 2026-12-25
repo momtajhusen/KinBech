@@ -7,8 +7,10 @@ import i18n from 'i18next';
 import { useTranslation } from 'react-i18next';
 import Icon from '../components/Icon';
 import ScreenLoader from '../components/ScreenLoader';
+import { ScreenSkeleton } from '../components/SkeletonLoader';
 import { BillRow, ReceiptSheet, billDate, npr } from '../components/PlanBill';
 import { api } from '../services/api';
+import { withCached } from '../services/swrCache';
 import { ROUTES } from '../navigation/helpers';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 import { usePullRefresh, refreshControl } from '../hooks/usePullRefresh';
@@ -27,7 +29,15 @@ export default function PaymentHistoryScreen({ navigation }) {
   const [open, setOpen] = useState(null);
 
   const load = useCallback(async () => {
-    const { data: res, error: err } = await api.getPaymentHistory(1);
+    let shown = false;
+    const { data: res, error: err } = await withCached(({ data: cached }) => {
+      shown = true;
+      setData(cached);
+      setPayments(cached.payments || []);
+      setPage(1);
+      setLoading(false);
+    }, () => api.getPaymentHistory(1));
+    if (!res && shown) return;
     if (res) {
       setData(res);
       setPayments(res.payments || []);
@@ -138,7 +148,7 @@ export default function PaymentHistoryScreen({ navigation }) {
       </ScrollView>
 
       <ReceiptSheet bill={open} onClose={() => setOpen(null)} />
-      {loading ? <ScreenLoader overlay label={t('paymentHistory.loading')} /> : null}
+      {loading ? <ScreenSkeleton hero={false} /> : null}
     </View>
   );
 }

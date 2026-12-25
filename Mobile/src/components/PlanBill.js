@@ -7,13 +7,14 @@ import i18n from 'i18next';
 import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
 import { useTheme, useThemedStyles } from '../theme';
+import { dateLocale } from '../i18n';
 
 export const npr = (value) => `Rs ${Number(value || 0).toLocaleString('en-IN')}`;
 
 export const billDate = (value, withTime = false) => {
   if (!value) return '';
   try {
-    return new Date(value).toLocaleString('en-NP', {
+    return new Date(value).toLocaleString(dateLocale(), {
       day: 'numeric',
       month: 'short',
       year: 'numeric',

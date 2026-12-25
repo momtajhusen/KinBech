@@ -1,5 +1,5 @@
 const jwt = require('jsonwebtoken');
-const { isAdminRole, scopesForRole } = require('./adminScopes');
+const { isAdminRole, scopesForRole, adminTwoFactorRequired } = require('./adminScopes');
 
 /**
  * Role is never read from the token; middleware always loads it from the DB.
@@ -133,7 +133,7 @@ function publicUser(user, options = {}) {
                 mustChangePassword: Boolean(user.mustChangePassword),
                 twoFactorEnabled: Boolean(user.twoFactorEnabled),
                 twoFactorSetupRequired:
-                  process.env.ADMIN_2FA_REQUIRED === 'true' && !user.twoFactorEnabled,
+                  adminTwoFactorRequired() && !user.twoFactorEnabled,
               }
             : {}),
         }

@@ -1,4 +1,6 @@
 import i18n from 'i18next';
+import { api } from '../services/api';
+import { prefetch } from '../services/swrCache';
 
 export const ROUTES = {
   SPLASH: 'Splash',
@@ -81,6 +83,7 @@ export function navigateToTab(navigation, screen, params) {
 export function openItemDetail(navigationOrId, params) {
   if (navigationOrId && typeof navigationOrId.navigate === 'function') {
     const listingId = params?.listingId || params?.id || params?.item?.id || params?.item?._id;
+    if (listingId) prefetch(() => api.getListing(listingId));
     navigationOrId.navigate(ROUTES.ITEM_DETAIL, {
       listingId,
       item: params?.item,
@@ -91,6 +94,7 @@ export function openItemDetail(navigationOrId, params) {
   }
   const listingId = navigationOrId;
   return (navigation) => {
+    if (listingId) prefetch(() => api.getListing(listingId));
     navigation.navigate(ROUTES.ITEM_DETAIL, { listingId });
   };
 }

@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import Icon from '../components/Icon';
 import ScreenLoader from '../components/ScreenLoader';
+import { ScreenSkeleton } from '../components/SkeletonLoader';
 import { AlertModal, showErrorAlert } from '../components/AlertModal';
 import { api } from '../services/api';
 import { ROUTES } from '../navigation/helpers';
@@ -347,7 +348,7 @@ export default function FlashDealScreen({ navigation, route }) {
         ) : null}
       </ScrollView>
       <AlertModal visible={!!alertConfig} onClose={() => setAlertConfig(null)} {...(alertConfig || {})} />
-      {loading ? <ScreenLoader overlay label={t('flashDeal.loading')} /> : null}
+      {loading ? <ScreenSkeleton /> : null}
       {busy ? <ScreenLoader overlay label={t('flashDeal.working')} /> : null}
     </View>
   );

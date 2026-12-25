@@ -1,5 +1,5 @@
 const { Router } = require('express');
-const { signup, login, verifyOtp, googleLogin, me, getLinkedAccount, updateMe, getSellerMode, saveDeviceToken, completeSignup, updatePreferences, getBlockedUsers, getReferral, applyMyReferral, getReferralInvite, adminLogin, getAllAdmins, createAdmin, updateAdmin, deleteAdmin, getPlatformSettingsAdmin, updatePlatformSettingsAdmin, getPlatformAlerts, getDashboardStats, updatePlatformAlert, getAllUsers, updateUserStatus, getLiveActivity, pinStore, unpinStore, recordPinnedView, getPinnedStores, changeAdminPassword, logoutAllDevices, getAuditLogs } = require('../controllers/authController');
+const { googleLogin, me, getLinkedAccount, updateMe, getSellerMode, saveDeviceToken, completeSignup, updatePreferences, getBlockedUsers, getReferral, applyMyReferral, getReferralInvite, adminLogin, getAllAdmins, createAdmin, updateAdmin, deleteAdmin, getPlatformSettingsAdmin, updatePlatformSettingsAdmin, getPlatformAlerts, getDashboardStats, updatePlatformAlert, getAllUsers, updateUserStatus, getLiveActivity, pinStore, unpinStore, recordPinnedView, getPinnedStores, changeAdminPassword, logoutAllDevices, getAuditLogs } = require('../controllers/authController');
 const {
   getAddresses,
   createAddress,
@@ -14,6 +14,8 @@ const {
   getMySupportTickets,
   requestAccountDeletion,
   exportMyData,
+  getDealAreas,
+  saveDealAreas,
 } = require('../controllers/accountController');
 const {
   adminLoginTwoFactor,
@@ -46,7 +48,6 @@ const { reportPresence, getLiveUsers } = require('../controllers/presenceControl
 const { requireAuth, requireAdmin, requireScope, optionalAuth } = require('../middleware/auth');
 const {
   otpSendIpLimiter,
-  otpSendPhoneLimiter,
   otpVerifyLimiter,
   adminLoginLimiter,
   twoFactorLimiter,
@@ -59,13 +60,10 @@ const { captchaOnRisk, captchaConfig, verifyTicket } = require('../utils/captcha
 const router = Router();
 
 // Public routes
-router.post('/signup', otpSendIpLimiter, otpSendPhoneLimiter, captchaOnRisk('otp'), signup);
-router.post('/login', otpSendIpLimiter, otpSendPhoneLimiter, captchaOnRisk('otp'), login);
 router.post('/admin/login', adminLoginLimiter, captchaOnRisk('admin-login', { countAttempts: false }), adminLogin);
 router.get('/captcha/config', captchaConfig);
 router.post('/captcha/verify', twoFactorLimiter, verifyTicket);
 router.post('/admin/login/2fa', twoFactorLimiter, adminLoginTwoFactor);
-router.post('/otp', otpVerifyLimiter, verifyOtp);
 router.post('/google', otpVerifyLimiter, googleLogin);
 router.post('/refresh', refreshLimiter, refreshTokens);
 
@@ -91,6 +89,8 @@ router.get('/referral', requireAuth, getReferral);
 router.post('/referral/apply', requireAuth, applyMyReferral);
 router.get('/referral/invite/:code', otpSendIpLimiter, getReferralInvite);
 router.get('/blocked', requireAuth, getBlockedUsers);
+router.get('/deal-areas', requireAuth, getDealAreas);
+router.put('/deal-areas', requireAuth, saveDealAreas);
 router.get('/addresses', requireAuth, getAddresses);
 router.post('/addresses', requireAuth, createAddress);
 router.patch('/addresses/:id', requireAuth, updateAddress);

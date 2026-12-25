@@ -7,12 +7,15 @@ import i18n from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useFocusEffect } from '@react-navigation/native';
 import ScreenLoader from '../components/ScreenLoader';
+import { ScreenSkeleton } from '../components/SkeletonLoader';
 import { api } from '../services/api';
+import { withCached } from '../services/swrCache';
 import { ROUTES, TABS, navigateToTab, openItemDetail } from '../navigation/helpers';
 import { formatPrice, resolveMediaUrl } from '../utils/listing';
 import { currencySymbol } from '../utils/currency';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 import { usePullRefresh, refreshControl } from '../hooks/usePullRefresh';
+import { dateLocale } from '../i18n';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -40,7 +43,7 @@ const PROVIDERS = {
 function formatDate(value) {
   if (!value) return '';
   try {
-    return new Date(value).toLocaleDateString('en-NP', { day: 'numeric', month: 'short' });
+    return new Date(value).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' });
   } catch (_) {
     return '';
   }
@@ -52,7 +55,7 @@ function monthKey(date) {
 
 function monthLabel(date, short = false) {
   try {
-    return date.toLocaleDateString('en-NP', short ? { month: 'short' } : { month: 'long', year: 'numeric' });
+    return date.toLocaleDateString(dateLocale(), short ? { month: 'short' } : { month: 'long', year: 'numeric' });
   } catch (_) {
     return '';
   }
@@ -79,12 +82,16 @@ export default function WalletScreen({ navigation }) {
   const [showAll, setShowAll] = useState(false);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    const { data } = await api.getWallet();
-    setLoading(false);
-    setWallet(data?.wallet || null);
-    setTransactions(Array.isArray(data?.transactions) ? data.transactions : []);
-    setPaymentMethods(Array.isArray(data?.paymentMethods) ? data.paymentMethods : []);
+    let shown = false;
+    const apply = ({ data }) => {
+      shown = true;
+      setLoading(false);
+      setWallet(data?.wallet || null);
+      setTransactions(Array.isArray(data?.transactions) ? data.transactions : []);
+      setPaymentMethods(Array.isArray(data?.paymentMethods) ? data.paymentMethods : []);
+    };
+    const res = await withCached(apply, () => api.getWallet());
+    if (res.data || !shown) apply(res);
   }, []);
 
   const { refreshing, onRefresh } = usePullRefresh(load);
@@ -536,7 +543,7 @@ export default function WalletScreen({ navigation }) {
           </>
         )}
       </ScrollView>
-      {loading && !wallet ? <ScreenLoader overlay label={t('wallet.loading')} /> : null}
+      {loading && !wallet ? <ScreenSkeleton /> : null}
     </View>
   );
 }

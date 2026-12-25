@@ -102,7 +102,22 @@ const EMPTY_PLAN = {
   highlight: false,
   active: true,
   sortOrder: 0,
+  translations: {},
 };
+
+const PLAN_LANGUAGES = [
+  { code: 'ne', label: 'Nepali' },
+  { code: 'hi', label: 'Hindi' },
+];
+
+function planTranslationsForm(translations) {
+  return Object.fromEntries(
+    PLAN_LANGUAGES.map(({ code }) => {
+      const row = translations?.[code] || {};
+      return [code, { name: row.name || '', tagline: row.tagline || '', description: row.description || '', badge: row.badge || '', features: (row.features || []).join('\n') }];
+    })
+  );
+}
 
 const npr = (value) => `Rs ${Number(value || 0).toLocaleString('en-IN')}`;
 const errorText = (error, fallback) => error?.response?.data?.message || fallback;
@@ -242,11 +257,20 @@ function autoSummary(plan) {
 
 function PlanModal({ plan, onClose, onSaved }) {
   const [form, setForm] = useState(() =>
-    plan ? { ...EMPTY_PLAN, ...plan, features: (plan.features || []).join('\n') } : EMPTY_PLAN
+    plan
+      ? { ...EMPTY_PLAN, ...plan, features: (plan.features || []).join('\n'), translations: planTranslationsForm(plan.translations) }
+      : { ...EMPTY_PLAN, translations: planTranslationsForm() }
   );
+  const [textLang, setTextLang] = useState('ne');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const set = (patch) => setForm((current) => ({ ...current, ...patch }));
+  const setText = (patch) =>
+    setForm((current) => ({
+      ...current,
+      translations: { ...current.translations, [textLang]: { ...current.translations[textLang], ...patch } },
+    }));
+  const text = form.translations[textLang];
 
   const submit = async () => {
     if (form.individualDailyListings == null && form.shopDailyListings == null) {
@@ -362,6 +386,25 @@ function PlanModal({ plan, onClose, onSaved }) {
           <p className="form-hint">Orange ribbon on the card. Empty shows “Most popular”.</p>
         </div>
       ) : null}
+      <div className="form-group">
+        <label>App text in Nepali and Hindi (optional)</label>
+        <div className="post-limit-presets">
+          {PLAN_LANGUAGES.map(({ code, label }) => (
+            <button key={code} type="button" className={textLang === code ? 'active' : ''} onClick={() => setTextLang(code)}>
+              {label}
+              {form.translations[code].name ? ' ✓' : ''}
+            </button>
+          ))}
+        </div>
+        <p className="form-hint">Sellers using the app in that language see this text. Any field left empty shows the English text above.</p>
+        <div className="subs-form-grid">
+          <input className="form-input" maxLength={40} value={text.name} onChange={(e) => setText({ name: e.target.value })} placeholder={`Plan name: ${form.name || 'Pro Seller'}`} aria-label="Translated plan name" />
+          <input className="form-input" maxLength={24} value={text.badge} onChange={(e) => setText({ badge: e.target.value })} placeholder={`Badge: ${form.badge || 'Most popular'}`} aria-label="Translated badge text" />
+        </div>
+        <input className="form-input" maxLength={90} value={text.tagline} onChange={(e) => setText({ tagline: e.target.value })} placeholder={`Short line: ${form.tagline || '—'}`} aria-label="Translated short line" style={{ marginTop: 8 }} />
+        <input className="form-input" maxLength={140} value={text.description} onChange={(e) => setText({ description: e.target.value })} placeholder={`One line on the card: ${form.description || autoSummary(form)}`} aria-label="Translated card line" style={{ marginTop: 8 }} />
+        <textarea className="form-textarea" rows={3} value={text.features} onChange={(e) => setText({ features: e.target.value })} placeholder={form.features || 'What sellers get, one per line'} aria-label="Translated features" style={{ marginTop: 8 }} />
+      </div>
       <div className="form-group">
         <label htmlFor="plan-order">Order</label>
         <input id="plan-order" className="form-input subs-days" type="number" value={form.sortOrder} onChange={(e) => set({ sortOrder: e.target.value })} />

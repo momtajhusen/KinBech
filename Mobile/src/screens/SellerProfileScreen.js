@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { openItemDetail, ROUTES } from '../navigation/helpers';
 import { api } from '../services/api';
+import { withCached } from '../services/swrCache';
 import EmptyState from '../components/EmptyState';
 import ProductCard, { compactCardLayout } from '../components/ProductCard';
 import LazyList, { LazyScrollProvider, useLazyScroll } from '../components/LazyList';
@@ -128,8 +129,15 @@ export default function SellerProfileScreen({ navigation, route }) {
       const guessId = String(initialSeller?.userId || sellerId);
       const wantsListings = initialSeller?.sellerType !== 'shop' && !initialSeller?.shopId;
       const [sellerRes, guessRes] = await Promise.all([
-        api.getSeller(sellerId),
-        wantsListings ? fetchSellerListings(guessId, 1) : Promise.resolve(null),
+        withCached(({ data }) => {
+          if (data?.seller) setSeller(data.seller);
+          setLoading(false);
+        }, () => api.getSeller(sellerId)),
+        wantsListings
+          ? withCached(({ data }) => {
+              if (Array.isArray(data?.listings) && !pagingRef.current) setListings(data.listings);
+            }, () => fetchSellerListings(guessId, 1))
+          : Promise.resolve(null),
       ]);
       const sellerData = sellerRes.data?.seller;
       if (sellerData) setSeller(sellerData);

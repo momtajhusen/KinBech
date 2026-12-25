@@ -8,11 +8,13 @@ import i18n from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { navigateToTab, ROUTES } from '../navigation/helpers';
 import { api } from '../services/api';
-import { resolveMediaUrl } from '../utils/listing';
+import { withCached } from '../services/swrCache';
+import { resolveMediaUrl, thumbUrl } from '../utils/listing';
 import EmptyState from '../components/EmptyState';
 import LazyList, { LazyScrollProvider, useLazyScroll } from '../components/LazyList';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 import { usePullRefresh, refreshControl } from '../hooks/usePullRefresh';
+import { dateLocale } from '../i18n';
 
 // Each category's label, emptyTitle and empty text live under notificationsScreen.category.<id>.
 const CATEGORIES = [
@@ -54,11 +56,11 @@ function formatNoticeTime(dateValue) {
   if (diff < 60 * 60 * 1000) return i18n.t('productCard.ago.minutes', { count: Math.floor(diff / 60000) });
   const dayDiff = dayDiffOf(dateValue);
   if (dayDiff === 0) {
-    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }).replace(/^0/, '');
+    return date.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' }).replace(/^0/, '');
   }
   if (dayDiff === 1) return i18n.t('notificationsScreen.yesterday');
-  if (dayDiff < 7) return date.toLocaleDateString([], { weekday: 'short' });
-  return date.toLocaleDateString([], { day: 'numeric', month: 'short' });
+  if (dayDiff < 7) return date.toLocaleDateString(dateLocale(), { weekday: 'short' });
+  return date.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' });
 }
 
 /** Translation key of the day heading a notification sits under. */
@@ -160,12 +162,19 @@ export default function NotificationsScreen({ navigation }) {
     const requestId = requestRef.current + 1;
     requestRef.current = requestId;
     clearTimeout(retryRef.current);
-    const { data, error } = await api.getNotifications({
+    const { data, error } = await withCached(({ data: cached }) => {
+      if (!Array.isArray(cached?.notifications)) return;
+      setLoading(false);
+      setLoadFailed(false);
+      setNotifications(cached.notifications);
+      setCounts(cached.counts || {});
+      setUnreadCount(cached.unreadCount || 0);
+    }, () => api.getNotifications({
       category: category === 'all' ? undefined : category,
       unread: unreadOnly ? 1 : undefined,
       limit: 100,
       counts: 1,
-    });
+    }));
     if (requestId !== requestRef.current) return;
     if (error || !Array.isArray(data?.notifications)) {
       if (retry) {
@@ -380,7 +389,7 @@ export default function NotificationsScreen({ navigation }) {
     const tint = toneColor(colors, cat.tone);
     const lead = entry.lead;
     const unread = entry.unread > 0;
-    const listingPhoto = lead.params?.listingImage ? resolveMediaUrl(lead.params.listingImage) : '';
+    const listingPhoto = lead.params?.listingImage ? thumbUrl(lead.params.listingImage, 200) : '';
     const missedLead = entry.category === 'calls' && MISSED_RE.test(lead.title || '');
     const canCallBack = entry.category === 'calls' && entry.chatId;
     const pillTint = entry.missed ? colors.danger : tint;

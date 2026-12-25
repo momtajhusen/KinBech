@@ -2,12 +2,13 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import i18n from 'i18next';
+import { apiErrorText } from '../utils/apiErrorText';
 import { getApiBaseUrlCandidates } from '../config/apiUrl';
 import { reportMobileError } from '../utils/errorReporting';
 import { readRefreshToken, readToken, writeRefreshToken, writeToken } from './tokenStorage';
-import { withHumanCheck } from '../utils/humanCheck';
 import { isOnline, setConnectivityProbe, setOnline } from './connectivity';
 import { offlineCacheKey, readOfflineCache, writeOfflineCache } from './offlineCache';
+import { cacheKeyFor, dedupe, invalidateFor, notifyCachedHit, storeCached } from './swrCache';
 
 // OkHttp rejects non-ASCII header values.
 function headerSafe(value, max = 80) {
@@ -488,7 +489,8 @@ async function requestNetwork(path, options = {}) {
           // The server answered: its message is the result, another address would only hide it.
           return {
             data: result.data,
-            error: result.error || (result.status === 404 ? 'Not found' : 'Request failed'),
+            error: apiErrorText(result.error || (result.status === 404 ? 'Not found' : 'Request failed'), result.status),
+            serverMessage: result.error || '',
             status: result.status,
           };
         } catch (rawErr) {
@@ -518,14 +520,13 @@ async function requestNetwork(path, options = {}) {
             setOnline(false);
             return {
               data: lastData,
-              error:
-                'Cannot reach the server. Check that the phone and computer are on the same Wi‑Fi, then try again.',
+              error: i18n.t('apiErrors.cannotReach'),
               networkError: true,
             };
           }
 
           lastNonNetworkError = msg;
-          return { data: lastData, error: msg };
+          return { data: lastData, error: apiErrorText(msg) };
         }
       }
     }
@@ -533,7 +534,7 @@ async function requestNetwork(path, options = {}) {
 
   return {
     data: lastData,
-    error: lastNonNetworkError || 'Request failed after multiple attempts. Please try again shortly.',
+    error: lastNonNetworkError ? apiErrorText(lastNonNetworkError) : i18n.t('apiErrors.retryLater'),
     status: lastStatus,
   };
 }
@@ -564,7 +565,24 @@ function fromOfflineCache(hit) {
  * Feed, category and wishlist GETs fall back to their last good response when the API is
  * unreachable; while known offline they answer from that copy straight away.
  */
-async function request(path, options = {}) {
+function request(path, options = {}) {
+  const memKey = cacheKeyFor(path, options);
+  notifyCachedHit(memKey);
+  if (!memKey) {
+    return requestWithOffline(path, options).then((result) => {
+      if (!result.error && !result.aborted) invalidateFor(path);
+      return result;
+    });
+  }
+  const run = () =>
+    requestWithOffline(path, options).then((result) => {
+      if (!result.error && !result.aborted && !result.fromCache && result.data) storeCached(memKey, result.data);
+      return result;
+    });
+  return options.signal ? run() : dedupe(memKey, run);
+}
+
+async function requestWithOffline(path, options = {}) {
   const cacheKey = offlineCacheKey(path, options);
   if (!cacheKey) return requestNetwork(path, options);
   if (!isOnline()) {
@@ -582,16 +600,6 @@ async function request(path, options = {}) {
 }
 
 export const api = {
-  login: (payload) =>
-    withHumanCheck((extra) =>
-      request('/auth/login', { method: 'POST', body: JSON.stringify({ ...payload, ...extra }) })
-    ),
-  signup: (payload) =>
-    withHumanCheck((extra) =>
-      request('/auth/signup', { method: 'POST', body: JSON.stringify({ ...payload, ...extra }) })
-    ),
-  verifyOtp: (payload) =>
-    request('/auth/otp', { method: 'POST', body: JSON.stringify(payload) }),
   googleLogin: (payload) =>
     request('/auth/google', { method: 'POST', body: JSON.stringify(payload), timeoutMs: 15000 }),
   completeSignup: (payload) =>
@@ -887,6 +895,10 @@ export const api = {
   getPopularSellers: (params = {}) => request(`/sellers/popular${toQuery(params)}`),
   getNearbySellers: (params = {}) => request(`/sellers/nearby${toQuery(params)}`),
   getMapNearby: (params = {}) => request(`/map/nearby${toQuery(params)}`),
+  getPlaces: () => request('/map/places'),
+  getDealAreas: () => request('/auth/deal-areas'),
+  saveDealAreas: (areas) =>
+    request('/auth/deal-areas', { method: 'PUT', body: JSON.stringify({ areas }) }),
 
   // Pinned stores APIs
   getPinnedStores: (params = {}) => request(`/auth/pinned-stores${toQuery(params)}`),

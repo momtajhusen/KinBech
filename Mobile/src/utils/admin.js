@@ -1,4 +1,5 @@
 import i18n from 'i18next';
+import { dateLocale } from '../i18n';
 
 const ADMIN_ROLES = ['super_admin', 'admin', 'moderator', 'support'];
 
@@ -63,7 +64,7 @@ export function formatDateTime(value) {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleString('en-GB', {
+  return date.toLocaleString(dateLocale(), {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',
@@ -83,7 +84,7 @@ export function timeAgo(value) {
   if (hours < 24) return i18n.t('adminTime.hrAgo', { count: hours });
   const days = Math.floor(hours / 24);
   if (days < 30) return i18n.t('adminTime.dayAgo', { count: days });
-  return new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return new Date(value).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 /** Waiting time for queues: "45m", "6h", "3d". */

@@ -7,6 +7,8 @@ import {
   presentIncomingCall,
 } from './CallKeepManager';
 import { alertFromMessage, displayAlert } from './pushAlerts';
+// Renames Android channels once the saved language loads, also when only a background task is running.
+import './notificationChannels';
 import { readToken } from './tokenStorage';
 
 function loadNotifee() {

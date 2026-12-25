@@ -26,6 +26,7 @@ import { AlertModal, showErrorAlert, showWarningAlert } from '../components/Aler
 import { openItemDetail, ROUTES } from '../navigation/helpers';
 import { openDirections, shareSpot } from '../utils/meetupSpots';
 import { api } from '../services/api';
+import { cachedThenFresh } from '../services/swrCache';
 import { playNewMessageSound, setActiveChatId } from '../services/sounds';
 import { dismissChatAlerts } from '../services/pushAlerts';
 import { requireCallSetup } from '../services/callReadiness';
@@ -44,6 +45,7 @@ import {
 } from '../utils/chatSafety';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 import { usePullRefresh, refreshControl } from '../hooks/usePullRefresh';
+import { dateLocale } from '../i18n';
 
 const MESSAGE_PAGE = 40;
 const NO_BLOCK = { messages: false, calls: false };
@@ -140,7 +142,7 @@ function dealBannerContent(deal, t) {
 function formatTime(dateValue) {
   if (!dateValue) return '';
   return new Date(dateValue)
-    .toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    .toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })
     .replace(/^0/, '');
 }
 
@@ -158,10 +160,10 @@ function formatDayLabel(dateValue, t) {
   if (diffDays === 0) return t('chatScreen.today');
   if (diffDays === 1) return t('chatScreen.yesterday');
   if (diffDays > 1 && diffDays < 7) {
-    return date.toLocaleDateString([], { weekday: 'long' });
+    return date.toLocaleDateString(dateLocale(), { weekday: 'long' });
   }
   const sameYear = date.getFullYear() === new Date().getFullYear();
-  return date.toLocaleDateString([], {
+  return date.toLocaleDateString(dateLocale(), {
     day: 'numeric',
     month: 'short',
     year: sameYear ? undefined : 'numeric',
@@ -394,7 +396,7 @@ function presenceLabel(presence, t) {
   const diffDays = Math.round((start(new Date()) - start(date)) / 86400000);
   if (diffDays === 0) return time;
   if (diffDays === 1) return t('chatScreen.lastSeenYesterday', { time });
-  return date.toLocaleDateString([], { day: 'numeric', month: 'short' });
+  return date.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' });
 }
 
 function MessageBody({ text, isMe, styles, onLinkPress, time, read, edited }) {
@@ -536,12 +538,7 @@ export default function ChatScreen({ navigation, route }) {
     }
   }, [chatId]);
 
-  const loadMessages = useCallback(async () => {
-    const ids = historyKey.split(',').filter(Boolean);
-    if (!ids.length) return;
-    pollsInFlightRef.current += 1;
-    const results = await Promise.all(ids.map((id) => api.getMessages(id, { limit: MESSAGE_PAGE })));
-    pollsInFlightRef.current -= 1;
+  const applyMessagePages = useCallback((ids, results) => {
     setLoaded(true);
     let data = null;
     results.forEach((result, index) => {
@@ -578,7 +575,24 @@ export default function ChatScreen({ navigation, route }) {
     setOffer((prev) => (JSON.stringify(prev) === JSON.stringify(nextOffer) ? prev : nextOffer));
     const nextMeetup = data.meetup || null;
     setMeetup((prev) => (JSON.stringify(prev) === JSON.stringify(nextMeetup) ? prev : nextMeetup));
-  }, [historyKey, publishMessages]);
+  }, [publishMessages]);
+
+  const shownCachedRef = useRef(false);
+
+  const loadMessages = useCallback(async () => {
+    const ids = historyKey.split(',').filter(Boolean);
+    if (!ids.length) return;
+    const calls = ids.map((id) => () => api.getMessages(id, { limit: MESSAGE_PAGE }));
+    pollsInFlightRef.current += 1;
+    if (shownCachedRef.current) {
+      applyMessagePages(ids, await Promise.all(calls.map((call) => call())));
+    } else {
+      // First open only: paint the last copy from this session at once, then the fresh page.
+      shownCachedRef.current = true;
+      await cachedThenFresh(calls, (results) => applyMessagePages(ids, results));
+    }
+    pollsInFlightRef.current -= 1;
+  }, [historyKey, applyMessagePages]);
 
   const loadOlderMessages = useCallback(async () => {
     if (loadingOlderRef.current) return;
@@ -1292,6 +1306,9 @@ export default function ChatScreen({ navigation, route }) {
         inverted
         data={chatRows}
         keyExtractor={(row) => row.id}
+        initialNumToRender={16}
+        maxToRenderPerBatch={12}
+        windowSize={11}
         style={styles.messagesContainer}
         contentContainerStyle={styles.messages}
         showsVerticalScrollIndicator={false}

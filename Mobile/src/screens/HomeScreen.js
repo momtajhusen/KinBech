@@ -36,6 +36,8 @@ import { api, getAuthToken } from '../services/api';
 import { useRequireLogin } from '../components/LoginPrompt';
 import WelcomeModal from '../components/WelcomeModal';
 import PermissionPrompt from '../components/PermissionPrompt';
+import AreaPickerSheet from '../components/AreaPickerSheet';
+import { clearManualPlace, loadManualPlace, loadPlaces, nearestPlaceName, saveManualPlace } from '../services/places';
 import { useAuth } from '../context/AuthContext';
 import { attachDistanceToCard, formatDistanceLabel, formatPrice, resolveMediaUrl, toCardItem } from '../utils/listing';
 import { useDisplayCurrency } from '../utils/currency';
@@ -104,7 +106,8 @@ export default function HomeScreen({ navigation }) {
   const [stores, setStores] = useState(() => storesMemory);
   const [, setLoading] = useState(false);
   const [settled, setSettled] = useState(() => Boolean(initialCatalog?.listings?.length));
-  const [location, setLocation] = useState(initialCatalog?.location || 'Kathmandu');
+  const [location, setLocation] = useState(initialCatalog?.location || '');
+  const [areaPicker, setAreaPicker] = useState({ open: false, reason: null });
   const [userCoords, setUserCoords] = useState({ lat: null, lng: null });
   const [unreadCount, setUnreadCount] = useState(0);
   const [recentViews, setRecentViews] = useState(() => getRecentlyViewed());
@@ -112,7 +115,8 @@ export default function HomeScreen({ navigation }) {
   const [boostedRaw, setBoostedRaw] = useState(() => boostedMemory);
   const hasLoadedRef = useRef(Boolean(initialCatalog?.listings?.length));
   const catalogFpRef = useRef(catalogFingerprint(initialCatalog?.listings || []));
-  const locationLabelRef = useRef('Kathmandu');
+  const locationLabelRef = useRef(initialCatalog?.location || '');
+  const manualPlaceRef = useRef(false);
   const userCoordsRef = useRef({ lat: null, lng: null });
   const [pickedCategory, setPickedCategory] = useState(null);
   const [personalized, setPersonalized] = useState(() => Boolean(initialCatalog?.personalized));
@@ -123,15 +127,17 @@ export default function HomeScreen({ navigation }) {
   useEffect(() => {
     const hasCoords = userCoords.lat != null && userCoords.lng != null;
     const cached = getHomeListingsMemory();
-    if (!hasCoords && location === 'Kathmandu' && !cached?.location) return;
+    if (!hasCoords && !location && !cached?.location) return;
     setHomePlace({
       location,
       coords: hasCoords ? userCoords : undefined,
     });
   }, [location, userCoords]);
 
-  // Opening Home only checks; the system dialog comes from a tap (here or in PermissionPrompt).
+  // Opening Home only checks; the system dialog comes from a tap (the area picker or PermissionPrompt).
+  // A hand-picked area stays until the user chooses "Use my location" in the picker.
   const fetchCurrentLocation = useCallback(async ({ prompt = false } = {}) => {
+    if (manualPlaceRef.current) return null;
     try {
       const { status } = prompt
         ? await Location.requestForegroundPermissionsAsync()
@@ -160,6 +166,7 @@ export default function HomeScreen({ navigation }) {
         accuracy: Location.Accuracy.Balanced,
       })
         .then((currentLocation) => {
+          if (manualPlaceRef.current) return null;
           coords = {
             lat: currentLocation.coords.latitude,
             lng: currentLocation.coords.longitude,
@@ -173,9 +180,9 @@ export default function HomeScreen({ navigation }) {
           });
         })
         .then((reverseGeocode) => {
-          const addr = reverseGeocode?.[0];
-          if (addr) {
-            const label = formatCityDistrict(addr, 'Kathmandu');
+          if (!reverseGeocode || manualPlaceRef.current) return;
+          const label = formatCityDistrict(reverseGeocode[0], '') || nearestPlaceName(coords);
+          if (label) {
             locationLabelRef.current = label;
             setLocation(label);
           }
@@ -194,12 +201,25 @@ export default function HomeScreen({ navigation }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      loadPlaces().catch(() => {});
+      const manual = await loadManualPlace();
+      if (cancelled) return;
+      if (manual) {
+        manualPlaceRef.current = true;
+        locationLabelRef.current = manual.name;
+        userCoordsRef.current = { lat: manual.lat, lng: manual.lng };
+        setLocation(manual.name);
+        setUserCoords(userCoordsRef.current);
+      } else {
+        fetchCurrentLocation();
+      }
       const cached = await loadHomeListingsCache();
       if (cancelled || !cached?.listings?.length || hasLoadedRef.current) return;
       catalogFpRef.current = catalogFingerprint(cached.listings);
       setListings(cached.listings);
       setSettled(true);
       hasLoadedRef.current = true;
+      if (manualPlaceRef.current) return;
       if (cached.location) {
         locationLabelRef.current = cached.location;
         setLocation(cached.location);
@@ -209,8 +229,6 @@ export default function HomeScreen({ navigation }) {
         setUserCoords(cached.coords);
       }
     })();
-    // Start location fetch in background, don't block cache load
-    fetchCurrentLocation();
     return () => {
       cancelled = true;
     };
@@ -321,6 +339,48 @@ export default function HomeScreen({ navigation }) {
     boostedMemory = next;
     setBoostedRaw(next);
   }, []);
+
+  const applyPlace = useCallback((place) => {
+    const coords = { lat: Number(place.lat), lng: Number(place.lng) };
+    locationLabelRef.current = place.name;
+    userCoordsRef.current = coords;
+    setLocation(place.name);
+    setUserCoords(coords);
+    setHomePlace({ location: place.name, coords });
+    setAreaPicker({ open: false, reason: null });
+    loadListings({ force: true });
+    loadBoosted();
+  }, [loadListings, loadBoosted]);
+
+  const pickArea = useCallback(async (place) => {
+    manualPlaceRef.current = true;
+    applyPlace(await saveManualPlace(place));
+  }, [applyPlace]);
+
+  /** Resolves to null on success, or why GPS failed so the picker can say so and stay open. */
+  const locateMe = useCallback(async () => {
+    const { status } = await Location.requestForegroundPermissionsAsync();
+    if (status !== 'granted') return 'denied';
+    if (!(await Location.hasServicesEnabledAsync().catch(() => true))) return 'off';
+    let position = await Promise.race([
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null),
+      new Promise((resolve) => setTimeout(() => resolve(null), 12000)),
+    ]);
+    if (!position?.coords) position = await Location.getLastKnownPositionAsync().catch(() => null);
+    if (!position?.coords) return 'unavailable';
+    const coords = { lat: position.coords.latitude, lng: position.coords.longitude };
+    let label = '';
+    try {
+      const [addr] = await Location.reverseGeocodeAsync({ latitude: coords.lat, longitude: coords.lng });
+      label = formatCityDistrict(addr, '');
+    } catch {
+      // The nearest known place below still gives a sensible label.
+    }
+    manualPlaceRef.current = false;
+    await clearManualPlace();
+    applyPlace({ name: label || nearestPlaceName(coords) || i18n.t('areaPicker.nearYou'), ...coords });
+    return null;
+  }, [applyPlace]);
 
   const { refreshing, onRefresh } = usePullRefresh(() =>
     Promise.all([loadListings({ silent: true, force: true }), loadBoosted(), reloadAccountStatus()])
@@ -728,14 +788,14 @@ export default function HomeScreen({ navigation }) {
                 <Text style={styles.appName}>KinBech</Text>
                 <Pressable
                   style={styles.locationRow}
-                  onPress={() => {
-                    fetchCurrentLocation({ prompt: true });
-                  }}
+                  onPress={() => setAreaPicker({ open: true, reason: null })}
                   hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('areaPicker.title')}
                 >
                   <Icon name="location" size={12} color="rgba(255,255,255,0.9)" />
-                  <Text style={styles.locationText} numberOfLines={1}>
-                    {location}
+                  <Text style={[styles.locationText, !location && styles.locationPrompt]} numberOfLines={1}>
+                    {location || t('home.chooseArea')}
                   </Text>
                   <Icon name="chevron-down" size={12} color="rgba(255,255,255,0.8)" />
                 </Pressable>
@@ -1017,6 +1077,15 @@ export default function HomeScreen({ navigation }) {
       </ScrollView>
       <WelcomeModal onDone={() => setWelcomeDone(true)} />
       <PermissionPrompt enabled={welcomeDone} onLocationGranted={fetchCurrentLocation} />
+      <AreaPickerSheet
+        visible={areaPicker.open}
+        reason={areaPicker.reason}
+        current={location}
+        coords={userCoords.lat != null ? userCoords : null}
+        onPick={pickArea}
+        onUseLocation={locateMe}
+        onClose={() => setAreaPicker({ open: false, reason: null })}
+      />
     </View>
   );
 }
@@ -1147,6 +1216,11 @@ const createStyles = (colors) => ({
     fontSize: 12,
     fontWeight: '600',
     color: 'rgba(255,255,255,0.9)',
+  },
+  locationPrompt: {
+    fontWeight: '800',
+    color: '#FFFFFF',
+    textDecorationLine: 'underline',
   },
   headerActions: {
     flexDirection: 'row',

@@ -24,6 +24,7 @@ import { useAdminStyles as useThemedStyles, useAdminTheme as useTheme } from '..
 import { formatCount, timeAgo } from '../../utils/admin';
 import { KIND_TONE, liveDoing, liveDuration, screenInfo } from '../../utils/liveScreens';
 import { resolveMediaUrl } from '../../utils/listing';
+import { dateLocale } from '../../i18n';
 
 const POLL_MS = 5000;
 const LIVE_PAGE = 30;
@@ -34,7 +35,7 @@ const PLATFORM_ICON = { android: 'logo-android', ios: 'logo-apple', web: 'globe'
 
 function clock(value) {
   if (!value) return '';
-  return new Date(value).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return new Date(value).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
 export default function AdminLiveScreen({ navigation }) {

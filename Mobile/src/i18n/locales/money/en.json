@@ -603,14 +603,19 @@
       "sub": "Check the transaction ID and send it again, or message support."
     },
     "empty": {
-      "title": "Plans are coming soon",
-      "sub": "Your free posts reset 24 hours after each post."
+      "title": "No plans for your account right now",
+      "sub": "You can keep posting for free. Free posts come back 24 hours after each post."
     },
     "pendingHint": "You can choose another plan once the current request is reviewed.",
     "recentBills": "Recent bills",
     "seeAll": "See all",
     "loadingPlans": "Loading plans",
-    "talkingToEsewa": "Talking to eSewa"
+    "talkingToEsewa": "Talking to eSewa",
+    "loadFailed": {
+      "title": "Couldn't load plans",
+      "sub": "Check your internet connection and try again.",
+      "retry": "Try again"
+    }
   },
   "testerMode": {
     "changes": {

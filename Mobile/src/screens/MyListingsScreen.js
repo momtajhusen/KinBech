@@ -20,6 +20,7 @@ import i18n from 'i18next';
 import { openItemDetail, navigateToTab, ROUTES, TABS } from '../navigation/helpers';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
+import { cachedThenFresh } from '../services/swrCache';
 import EmptyState from '../components/EmptyState';
 import { ProductCardSkeleton, Skeleton } from '../components/SkeletonLoader';
 import { featuredTimeLeft, formatPrice, resolveMediaUrl, thumbUrl, timeAgo } from '../utils/listing';
@@ -227,28 +228,32 @@ export default function MyListingsScreen({ navigation, route }) {
 
   const loadListings = useCallback(async () => {
     setLoading(true);
-    const [{ data, error }, shopRes, referralRes] = await Promise.all([
-      api.getMyListings(),
-      isShopAccount ? api.getMyShop() : Promise.resolve({ data: null }),
-      api.getReferral(),
-    ]);
-    setLoading(false);
-    if (referralRes.data) setCredits(Number(referralRes.data.featuredCredits) || 0);
-    if (error) {
-      console.error('Failed to load my listings:', error);
-      setListings([]);
-    } else {
-      setListings(
-        (data?.listings || []).map((listing) => ({
-          ...listing,
-          id: listing.id || listing._id,
-          imageUrl: resolveMediaUrl(listing.photos?.[0] || ''),
-          views: Number(listing.views ?? 0),
-          chats: Number(listing.chats ?? 0),
-        }))
-      );
-    }
-    setMyShop(shopRes.data?.shop || null);
+    await cachedThenFresh(
+      [
+        () => api.getMyListings(),
+        isShopAccount ? () => api.getMyShop() : null,
+        () => api.getReferral(),
+      ],
+      ([{ data, error }, shopRes, referralRes]) => {
+        setLoading(false);
+        if (referralRes.data) setCredits(Number(referralRes.data.featuredCredits) || 0);
+        if (error) {
+          console.error('Failed to load my listings:', error);
+          setListings([]);
+        } else {
+          setListings(
+            (data?.listings || []).map((listing) => ({
+              ...listing,
+              id: listing.id || listing._id,
+              imageUrl: resolveMediaUrl(listing.photos?.[0] || ''),
+              views: Number(listing.views ?? 0),
+              chats: Number(listing.chats ?? 0),
+            }))
+          );
+        }
+        setMyShop(shopRes.data?.shop || null);
+      }
+    );
   }, [isShopAccount]);
 
   const { status: accountStatus, reload: reloadAccountStatus } = useAccountStatus();

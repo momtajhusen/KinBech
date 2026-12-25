@@ -514,5 +514,10 @@
       "harassment": "दुर्व्यवहार",
       "other": "अन्य"
     }
+  },
+  "notificationChannels": {
+    "ongoing": "चलिरहेका कलहरू",
+    "ongoingDescription": "KinBech भ्वाइस कल चलिरहँदा देखिन्छ",
+    "incomingDescription": "कसैले KinBech मा कल गर्दा घण्टी बज्छ"
   }
 }

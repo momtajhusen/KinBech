@@ -514,5 +514,10 @@
       "harassment": "बदसलूकी",
       "other": "अन्य"
     }
+  },
+  "notificationChannels": {
+    "ongoing": "चल रही कॉल",
+    "ongoingDescription": "KinBech वॉइस कॉल चलते समय दिखता है",
+    "incomingDescription": "जब कोई KinBech पर कॉल करे तो घंटी बजती है"
   }
 }
