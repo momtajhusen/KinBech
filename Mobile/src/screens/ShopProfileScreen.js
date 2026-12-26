@@ -474,7 +474,8 @@ export default function ShopProfileScreen({ route, navigation }) {
     ? [
         { key: 'add', icon: 'add-circle', label: t('shopProfile.actionAdd'), onPress: () => navigation.navigate(ROUTES.SHOP_POST_LISTING), primary: true },
         { key: 'edit', icon: 'create-outline', label: t('shopProfile.actionEdit'), onPress: () => navigation.navigate(ROUTES.EDIT_SHOP) },
-        { key: 'stats', icon: 'analytics-outline', label: t('shopProfile.actionStats'), onPress: () => navigation.navigate(ROUTES.SHOP_DASHBOARD) },
+        { key: 'stats', icon: 'analytics-outline', label: t('shopProfile.actionStats'), onPress: () => navigation.navigate(ROUTES.SELLER_DASHBOARD) },
+        { key: 'report', icon: 'document-text-outline', label: t('shopProfile.actionReport'), onPress: () => navigation.navigate(ROUTES.SALES_REPORT) },
         { key: 'qr', icon: 'qr-code-outline', label: t('shopProfile.actionQr'), onPress: () => navigation.navigate(ROUTES.SHOP_STOREFRONT_QR) },
       ]
     : [

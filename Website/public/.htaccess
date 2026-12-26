@@ -6,6 +6,8 @@
   # Keep this bot list in sync with PREVIEW_BOT_RE in Backend/src/routes/share.js.
   RewriteCond %{HTTP_USER_AGENT} (whatsapp|facebookexternalhit|facebot|meta-externalagent|twitterbot|telegrambot|slackbot|discordbot|linkedinbot|skypeuripreview|viber|pinterest|redditbot|embedly) [NC]
   RewriteRule ^listing/([a-fA-F0-9]{24})/?$ og-listing.php?id=$1 [L,QSA]
+  RewriteCond %{HTTP_USER_AGENT} (whatsapp|facebookexternalhit|facebot|meta-externalagent|twitterbot|telegrambot|slackbot|discordbot|linkedinbot|skypeuripreview|viber|pinterest|redditbot|embedly) [NC]
+  RewriteRule ^s/([a-z0-9]{4,12})/?$ og-short.php?code=$1 [L,QSA]
 
   # Don't rewrite real files or directories
   RewriteCond %{REQUEST_FILENAME} !-f

@@ -1,0 +1,22 @@
+---
+description: Keep KINBECH_APP_DOCUMENTATION.md current whenever a feature is added or updated
+alwaysApply: true
+---
+
+# KinBech documentation stays current
+
+Whenever a new feature is added, or an existing feature is updated, in the mobile app, website, backend, or admin, update `KINBECH_APP_DOCUMENTATION.md` in the project root in the same work.
+
+This applies to all feature work in this project.
+
+## What to update
+
+- Add a new feature to the relevant role or screen section: Buyer, Individual Seller, Store Seller, AI, Website, Super Admin, Backend, or Journal.
+- Add the same feature to the Master Checklist.
+- If the feature already exists in the file, update that entry so it matches the current behavior.
+- Keep the document's status convention: **IMPLEMENTED** for live features, **NOT IMPLEMENTED** only for placeholders such as Journal.
+- Do not leave the documentation behind the code. When the file is shared, it must accurately show everything already implemented.
+
+## Example
+
+A store seller sales-report export is added on Mobile and Backend. In the same work, add **IMPLEMENTED** lines under Store Seller and Backend, and add the report to the Store Seller scan table in Master Checklist.

@@ -87,6 +87,14 @@ function mergeStores(...lists) {
     seen.add(key);
     merged.push(store);
   });
+  const withDistance = merged.filter((store) => Number.isFinite(Number(store?.distance)));
+  if (withDistance.length) {
+    merged.sort((a, b) => {
+      const da = Number.isFinite(Number(a?.distance)) ? Number(a.distance) : 9999;
+      const db = Number.isFinite(Number(b?.distance)) ? Number(b.distance) : 9999;
+      return da - db;
+    });
+  }
   return merged.slice(0, 10);
 }
 
@@ -847,6 +855,7 @@ export default function HomeScreen({ navigation }) {
           <SearchBar
             placeholder={t('home.searchPlaceholder')}
             onPress={() => navigation.navigate(ROUTES.SEARCH_RESULTS)}
+            qrScan
           />
         </View>
       </View>

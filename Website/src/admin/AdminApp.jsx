@@ -32,6 +32,7 @@ import Subscriptions from './pages/Subscriptions';
 import CheckInRewards from './pages/CheckInRewards';
 import Leaderboard from './pages/Leaderboard';
 import MeetupSpots from './pages/MeetupSpots';
+import FieldAgents from './pages/FieldAgents';
 import ChangePassword from './pages/ChangePassword';
 import Activity from './pages/Activity';
 import Security from './pages/Security';
@@ -94,6 +95,7 @@ const PAGES = [
   ['check-in-rewards', CheckInRewards],
   ['leaderboard', Leaderboard],
   ['meetup-spots', MeetupSpots],
+  ['field-agents', FieldAgents],
   ['settings', Settings],
   ['activity', Activity],
 ];

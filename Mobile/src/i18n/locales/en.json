@@ -103,7 +103,9 @@
     "chatFailedTitle": "Chat failed",
     "tapToViewVideo": "Tap to view video",
     "videoPreview": "Video preview",
-    "noPreview": "No preview"
+    "noPreview": "No preview",
+    "share": "Share listing",
+    "shareFailed": "Could not create a share link"
   },
   "settings": {
     "title": "Settings",

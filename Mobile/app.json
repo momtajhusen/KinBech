@@ -12,7 +12,7 @@
       "bundleIdentifier": "com.codersalpha.kinbech",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "KinBech uses your location while the app is open to show nearby listings and auto-fill your city or district when you choose.",
-        "NSCameraUsageDescription": "KinBech uses the camera when you take listing photos or record a short product video.",
+        "NSCameraUsageDescription": "KinBech uses the camera for listing photos, short product videos, shop check-in, and scanning a store QR.",
         "NSMicrophoneUsageDescription": "KinBech uses the microphone for voice search, voice calls, and short listing videos.",
         "NSSpeechRecognitionUsageDescription": "KinBech turns your speech into a search so you can find items by speaking.",
         "NSPhotoLibraryUsageDescription": "KinBech needs access to your photo library so you can upload profile and listing images.",
@@ -86,10 +86,10 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "KinBech uses the camera when you take listing photos or record a short product video.",
+          "cameraPermission": "KinBech uses the camera for listing photos, short product videos, shop check-in, and scanning a store QR.",
           "microphonePermission": "KinBech uses the microphone for voice search, voice calls, and short listing videos.",
           "recordAudioAndroid": true,
-          "barcodeScannerEnabled": false
+          "barcodeScannerEnabled": true
         }
       ],
       [

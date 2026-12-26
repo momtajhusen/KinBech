@@ -65,7 +65,12 @@ export const ROUTES = {
   SAFE_MEETUP_SPOTS: 'SafeMeetupSpots',
   BADGES: 'Badges',
   SHOP_DASHBOARD: 'ShopDashboard',
+  SELLER_DASHBOARD: 'SellerDashboard',
+  SALES_REPORT: 'SalesReport',
+  SHOP_BULK_IMPORT: 'ShopBulkImport',
   SHOP_STOREFRONT_QR: 'ShopStorefrontQr',
+  SCAN_STORE_QR: 'ScanStoreQr',
+  SHOP_DRAFTS: 'ShopDrafts',
 };
 
 export const TABS = {

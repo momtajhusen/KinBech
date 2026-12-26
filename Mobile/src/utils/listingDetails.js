@@ -76,3 +76,52 @@ export function writeDetails(description, details, values) {
   if (heading >= 0 && !ITEM.test(out[heading + 1] || '')) out.splice(heading, 1);
   return out.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '');
 }
+
+/** Spec lines the draft form can show and edit on their own. */
+export function specsFromDetails(details) {
+  return (details?.fields || [])
+    .map((field) => {
+      const text = detailText(field, field.value);
+      return text ? `- ${field.label}: ${text}` : '';
+    })
+    .filter(Boolean)
+    .join('\n');
+}
+
+export function specsFromDescription(description) {
+  const lines = String(description || '').split('\n');
+  const start = lines.findIndex((line) => HEADING.test(line));
+  if (start < 0) return '';
+  const block = [];
+  for (let index = start + 1; index < lines.length; index += 1) {
+    if (!lines[index].trim()) {
+      if (block.length) break;
+      continue;
+    }
+    if (!ITEM.test(lines[index])) break;
+    block.push(lines[index].trim());
+  }
+  return block.join('\n');
+}
+
+/** Keeps the prose, and writes the current spec lines under "Details:". */
+export function descriptionWithSpecs(description, specs) {
+  const lines = String(description || '').split('\n');
+  const out = [];
+  let skipping = false;
+  lines.forEach((line) => {
+    if (HEADING.test(line)) {
+      skipping = true;
+      return;
+    }
+    if (skipping) {
+      if (!line.trim() || ITEM.test(line)) return;
+      skipping = false;
+    }
+    out.push(line);
+  });
+  const prose = out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  const block = String(specs || '').trim();
+  if (!block) return prose;
+  return `${prose ? `${prose}\n\n` : ''}Details:\n${block}`;
+}

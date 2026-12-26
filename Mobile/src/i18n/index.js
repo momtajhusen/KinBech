@@ -29,6 +29,9 @@ import admin1Hi from './locales/admin1/hi.json';
 import admin2En from './locales/admin2/en.json';
 import admin2Ne from './locales/admin2/ne.json';
 import admin2Hi from './locales/admin2/hi.json';
+import agentEn from './locales/agent/en.json';
+import agentNe from './locales/agent/ne.json';
+import agentHi from './locales/agent/hi.json';
 
 /**
  * All locales ship inside the bundle, so switching never waits on the network.
@@ -105,13 +108,13 @@ function deviceLanguage() {
 i18n.use(initReactI18next).init({
   resources: {
     en: {
-      translation: bundle(en, discoveryEn, sellingEn, chatEn, accountEn, shopEn, moneyEn, admin1En, admin2En),
+      translation: bundle(en, discoveryEn, sellingEn, chatEn, accountEn, shopEn, moneyEn, admin1En, admin2En, agentEn),
     },
     ne: {
-      translation: bundle(ne, discoveryNe, sellingNe, chatNe, accountNe, shopNe, moneyNe, admin1Ne, admin2Ne),
+      translation: bundle(ne, discoveryNe, sellingNe, chatNe, accountNe, shopNe, moneyNe, admin1Ne, admin2Ne, agentNe),
     },
     hi: {
-      translation: bundle(hi, discoveryHi, sellingHi, chatHi, accountHi, shopHi, moneyHi, admin1Hi, admin2Hi),
+      translation: bundle(hi, discoveryHi, sellingHi, chatHi, accountHi, shopHi, moneyHi, admin1Hi, admin2Hi, agentHi),
     },
   },
   lng: deviceLanguage(),

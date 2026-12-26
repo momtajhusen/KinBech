@@ -26,6 +26,8 @@ const platformSettingsSchema = new mongoose.Schema(
     checkIn: { type: mongoose.Schema.Types.Mixed, default: {} },
     /** Monthly leaderboard + rewards; missing keys fall back to LEADERBOARD_DEFAULTS in utils/leaderboard. */
     leaderboard: { type: mongoose.Schema.Types.Mixed, default: {} },
+    /** Field-agent onboarding: { enabled, minItems, gpsFlagMeters }. Missing keys fall back in utils/fieldAgents. */
+    fieldAgents: { type: mongoose.Schema.Types.Mixed, default: {} },
   },
   { timestamps: true, collection: 'platform_settings' }
 );

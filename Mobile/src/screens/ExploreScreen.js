@@ -627,6 +627,7 @@ export default function ExploreScreen({ navigation, route }) {
   const [featuredSellers, setFeaturedSellers] = useState(seededExplore?.featured || []);
   const [popularSellers, setPopularSellers] = useState(seededExplore?.popular || []);
   const [nearbySellers, setNearbySellers] = useState(seededExplore?.nearby || []);
+  const [allSellersList, setAllSellersList] = useState(seededExplore?.sellers || []);
   const [products, setProducts] = useState(seededProducts);
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [selectedFilters, setSelectedFilters] = useState(DEFAULT_EXPLORE_FILTERS);
@@ -684,11 +685,15 @@ export default function ExploreScreen({ navigation, route }) {
       });
     });
   }, [rememberProductOrder]);
-  const sellersFpRef = useRef(catalogFingerprint([
-    ...(seededExplore?.featured || []),
-    ...(seededExplore?.popular || []),
-    ...(seededExplore?.nearby || []),
-  ]));
+  const sellersFpRef = useRef(catalogFingerprint(
+    seededExplore?.sellers?.length
+      ? seededExplore.sellers
+      : [
+          ...(seededExplore?.featured || []),
+          ...(seededExplore?.popular || []),
+          ...(seededExplore?.nearby || []),
+        ]
+  ));
   const sidebarItemAnims = useRef(new Map()).current;
   const skipEnter = useRef(false);
   const lazyScroll = useLazyScroll();
@@ -728,13 +733,19 @@ export default function ExploreScreen({ navigation, route }) {
           .catch(() => {});
         return coords;
       }
+      const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      if (current?.coords) {
+        const coords = { lat: current.coords.latitude, lng: current.coords.longitude };
+        setUserCoords(coords);
+        return coords;
+      }
       return null;
     } catch (_) {
       return null;
     }
   }, []);
 
-  const applyExplorePayload = useCallback((featuredRes, popularRes, nearbyRes, productsRes, coords) => {
+  const applyExplorePayload = useCallback((featuredRes, popularRes, nearbyRes, productsRes, coords, allRes) => {
     const nextProducts = !productsRes.error && productsRes.data?.listings
       ? productsRes.data.listings
         .map(toCardItem)
@@ -751,17 +762,21 @@ export default function ExploreScreen({ navigation, route }) {
       );
     }
 
-    const nextSellers = [
-      ...(featuredRes.data?.sellers || []),
-      ...(popularRes.data?.sellers || []),
-      ...(nearbyRes.data?.sellers || []),
-    ];
+    const nextAllSellers = allRes?.data?.sellers || [];
+    const nextSellers = nextAllSellers.length
+      ? nextAllSellers
+      : [
+          ...(featuredRes.data?.sellers || []),
+          ...(popularRes.data?.sellers || []),
+          ...(nearbyRes.data?.sellers || []),
+        ];
     const nextSellerFp = catalogFingerprint(nextSellers);
     if (nextSellerFp !== sellersFpRef.current || !hasLoadedRef.current) {
       sellersFpRef.current = nextSellerFp;
       setFeaturedSellers(featuredRes.data?.sellers || []);
       setPopularSellers(popularRes.data?.sellers || []);
       setNearbySellers(nearbyRes.data?.sellers || []);
+      if (nextAllSellers.length) setAllSellersList(nextAllSellers);
     }
 
     setExploreMemory({
@@ -769,6 +784,7 @@ export default function ExploreScreen({ navigation, route }) {
       featured: featuredRes.data?.sellers || [],
       popular: popularRes.data?.sellers || [],
       nearby: nearbyRes.data?.sellers || [],
+      sellers: nextAllSellers,
     });
   }, []);
 
@@ -797,14 +813,15 @@ export default function ExploreScreen({ navigation, route }) {
         locParams.lng = coords.lng;
       }
 
-      const [featuredRes, popularRes, nearbyRes, productsRes] = await Promise.all([
+      const [featuredRes, popularRes, nearbyRes, productsRes, allRes] = await Promise.all([
         api.getFeaturedSellers(locParams),
         api.getPopularSellers(locParams),
         api.getNearbySellers(locParams),
         api.getListings({ ...locParams, page: 1, limit: EXPLORE_PAGE }),
+        api.getSellers(locParams),
       ]);
 
-      applyExplorePayload(featuredRes, popularRes, nearbyRes, productsRes, coords);
+      applyExplorePayload(featuredRes, popularRes, nearbyRes, productsRes, coords, allRes);
 
       // Refresh pinned stores from backend
       const pinned = await pinnedStoresUtils.getPinnedStores({ lat: coords?.lat, lng: coords?.lng });
@@ -817,6 +834,7 @@ export default function ExploreScreen({ navigation, route }) {
         setFeaturedSellers([]);
         setPopularSellers([]);
         setNearbySellers([]);
+        setAllSellersList([]);
       }
     } finally {
       setItemsLoading(false);
@@ -837,15 +855,16 @@ export default function ExploreScreen({ navigation, route }) {
         hasLoadedRef.current = true;
         setItemsLoading(false);
       }
-      if (explore?.featured?.length || explore?.popular?.length || explore?.nearby?.length) {
-        sellersFpRef.current = catalogFingerprint([
-          ...(explore.featured || []),
-          ...(explore.popular || []),
-          ...(explore.nearby || []),
-        ]);
+      if (explore?.featured?.length || explore?.popular?.length || explore?.nearby?.length || explore?.sellers?.length) {
+        sellersFpRef.current = catalogFingerprint(
+          explore.sellers?.length
+            ? explore.sellers
+            : [...(explore.featured || []), ...(explore.popular || []), ...(explore.nearby || [])]
+        );
         setFeaturedSellers(explore.featured || []);
         setPopularSellers(explore.popular || []);
         setNearbySellers(explore.nearby || []);
+        if (explore.sellers?.length) setAllSellersList(explore.sellers);
         hasLoadedRef.current = true;
         setItemsLoading(false);
       }
@@ -1036,7 +1055,7 @@ export default function ExploreScreen({ navigation, route }) {
   }, [navigation]);
 
   const handlePinToggle = useCallback((sellerId) => requireLogin('pin', async () => {
-    const seller = [...featuredSellers, ...popularSellers, ...nearbySellers]
+    const seller = [...allSellersList, ...featuredSellers, ...popularSellers, ...nearbySellers]
       .find(s => s._id === sellerId);
 
     if (!seller) return;
@@ -1052,7 +1071,7 @@ export default function ExploreScreen({ navigation, route }) {
     // Refresh pinned stores from backend
     const pinned = await pinnedStoresUtils.getPinnedStores({ lat: userCoords.lat, lng: userCoords.lng });
     setPinnedStores(pinned);
-  }), [featuredSellers, popularSellers, nearbySellers, pinnedStores, userCoords, requireLogin]);
+  }), [allSellersList, featuredSellers, popularSellers, nearbySellers, pinnedStores, userCoords, requireLogin]);
 
   const handleProductPress = useCallback((product, index) => {
     // Navigate to product detail
@@ -1070,13 +1089,16 @@ export default function ExploreScreen({ navigation, route }) {
 
   const uniqueSellers = useMemo(() => {
     const seen = new Set();
-    return [...featuredSellers, ...popularSellers, ...nearbySellers].filter((seller) => {
+    const source = allSellersList.length
+      ? allSellersList
+      : [...featuredSellers, ...popularSellers, ...nearbySellers];
+    return source.filter((seller) => {
       const id = String(seller._id || seller.id);
       if (seen.has(id)) return false;
       seen.add(id);
       return true;
     });
-  }, [featuredSellers, popularSellers, nearbySellers]);
+  }, [allSellersList, featuredSellers, popularSellers, nearbySellers]);
 
   const sourceProducts = searchActive ? searchProducts : products;
   const sourceSellers = useMemo(() => {
@@ -1106,7 +1128,14 @@ export default function ExploreScreen({ navigation, route }) {
     startTabTransition(() => {
       setActiveTab(key);
       setActiveCategory('All');
-      setSortBy((prev) => (key === 'sellers' && PRICE_SORTS.includes(prev) ? DEFAULT_SORT : prev));
+      setSortBy((prev) => {
+        if (key !== 'sellers') return prev;
+        if (PRICE_SORTS.includes(prev)) {
+          return userCoordsRef.current?.lat != null ? 'nearby' : DEFAULT_SORT;
+        }
+        if (prev === DEFAULT_SORT && userCoordsRef.current?.lat != null) return 'nearby';
+        return prev;
+      });
     });
   }, []);
 
@@ -1212,9 +1241,18 @@ export default function ExploreScreen({ navigation, route }) {
         return;
       }
       // A shop whose store type is this category belongs here even before it lists anything.
+      const hasCoords = userCoords.lat != null && userCoords.lng != null;
       const list = data.sellers
         .filter((s) => Number(s.listingCount) > 0 || s.category === category)
-        .sort((a, b) => (Number(b.listingCount) || 0) - (Number(a.listingCount) || 0));
+        .map((s) => attachDistanceToSeller(s, userCoords))
+        .sort((a, b) => {
+          if (hasCoords) {
+            const da = a.distance == null ? 9999 : a.distance;
+            const db = b.distance == null ? 9999 : b.distance;
+            if (da !== db) return da - db;
+          }
+          return (Number(b.listingCount) || 0) - (Number(a.listingCount) || 0);
+        });
       setCategorySellers((prev) => ({ ...prev, [category]: list }));
     });
     return () => {
@@ -1297,7 +1335,9 @@ export default function ExploreScreen({ navigation, route }) {
         })
         .map((seller) => attachDistanceToSeller(seller, userCoords))
         .filter(keep);
-      if (sortBy === 'nearby' || selectedFilters.nearby) {
+      const hasCoords = userCoords?.lat != null && userCoords?.lng != null;
+      const nearbyFirst = sortBy === 'nearby' || selectedFilters.nearby || (!searchActive && sortBy === DEFAULT_SORT && hasCoords);
+      if (nearbyFirst) {
         withDistance.sort((a, b) => (a.distance ?? 9999) - (b.distance ?? 9999));
       } else if (sortBy === 'topRated' || selectedFilters.topRated) {
         withDistance.sort((a, b) => (b.rating || 0) - (a.rating || 0));
@@ -1325,6 +1365,7 @@ export default function ExploreScreen({ navigation, route }) {
     selectedFilters,
     sortBy,
     userCoords,
+    searchActive,
   ]);
 
   const countFilterMatches = useCallback(
@@ -1419,6 +1460,12 @@ export default function ExploreScreen({ navigation, route }) {
     if (requestedTab === 'products' || requestedTab === 'sellers') setActiveTab(requestedTab);
     setActiveCategory(initialCategory || 'All');
   }, [requestStamp, requestedTab, initialCategory]);
+
+  useEffect(() => {
+    if (activeTab !== 'sellers') return;
+    if (userCoords.lat == null || userCoords.lng == null) return;
+    setSortBy((prev) => (prev === DEFAULT_SORT ? 'nearby' : prev));
+  }, [activeTab, userCoords.lat, userCoords.lng]);
 
   const mainWidth = windowWidth - SIDEBAR_WIDTH;
   const productCardWidth = Math.floor((mainWidth - GRID_PADDING * 2 - GRID_GUTTER) / 2);
@@ -1524,7 +1571,7 @@ export default function ExploreScreen({ navigation, route }) {
       icon: 'storefront',
       tint: colors.secondary || colors.primary,
       title: t('exploreScreen.allStores'),
-      subtitle: t('exploreScreen.allStoresSub'),
+      subtitle: userCoords.lat != null ? t('exploreScreen.allStoresSubNear') : t('exploreScreen.allStoresSub'),
       list: sellerSections.all,
     },
   ].filter((block) => block && block.list && block.list.length > 0);
@@ -1567,6 +1614,7 @@ export default function ExploreScreen({ navigation, route }) {
             onBlur={() => setSearchFocused(false)}
             focused={searchFocused}
             loading={searchBusy}
+            qrScan
           />
         </View>
 

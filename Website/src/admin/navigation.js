@@ -73,6 +73,7 @@ export const NAV_GROUPS = [
         tabs: [
           { page: 'shop-verification', label: 'Verification', icon: 'verified' },
           { page: 'shops', label: 'All shops', icon: 'store' },
+          { page: 'field-agents', label: 'Field agents', icon: 'badge' },
         ],
       },
     ],

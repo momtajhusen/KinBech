@@ -8,7 +8,7 @@ import {
 import { navigationRef, flushPendingCallNavigation } from './navigationRef';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import i18n from 'i18next';
 import { AppState, BackHandler, Platform, ToastAndroid } from 'react-native';
@@ -64,6 +64,9 @@ import AdminTabBar from '../components/admin/AdminTabBar';
 import AdminDashboardScreen from '../screens/admin/AdminDashboardScreen';
 import { setPresenceEnabled, trackScreen } from '../services/presence';
 import { ADMIN_ROUTES, isAdminUser } from '../utils/admin';
+import AgentTabBar from '../components/agent/AgentTabBar';
+import AgentHomeScreen from '../screens/agent/AgentHomeScreen';
+import { getAgentMode, isFieldAgentUser, loadAgentMode, subscribeAgentMode } from '../utils/agentMode';
 
 // Screens outside the first tabs load on first open, so app start parses less code.
 const loadPostListingScreen = () => require('../screens/PostListingScreen').default;
@@ -98,6 +101,7 @@ const loadSellerTypeSelectionScreen = () => require('../screens/SellerTypeSelect
 const loadSettingsScreen = () => require('../screens/SettingsScreen').default;
 const loadStoreCategorySelectionScreen = () => require('../screens/StoreCategorySelectionScreen').default;
 const loadShopPostListingScreen = () => require('../screens/ShopPostListingScreen').default;
+const loadShopDraftsScreen = () => require('../screens/ShopDraftsScreen').default;
 const loadShopProfileScreen = () => require('../screens/ShopProfileScreen').default;
 const loadShowroomScreen = () => require('../screens/ShowroomScreen').default;
 const loadGroupBuyScreen = () => require('../screens/GroupBuyScreen').default;
@@ -108,6 +112,9 @@ const loadLeaderboardScreen = () => require('../screens/LeaderboardScreen').defa
 const loadSafeMeetupSpotsScreen = () => require('../screens/SafeMeetupSpotsScreen').default;
 const loadBadgesScreen = () => require('../screens/BadgesScreen').default;
 const loadShopDashboardScreen = () => require('../screens/ShopDashboardScreen').default;
+const loadSellerDashboardScreen = () => require('../screens/SellerDashboardScreen').default;
+const loadSalesReportScreen = () => require('../screens/SalesReportScreen').default;
+const loadShopBulkImportScreen = () => require('../screens/ShopBulkImportScreen').default;
 const loadTermsScreen = () => require('../screens/TermsScreen').default;
 const loadLegalHubScreen = () => require('../screens/LegalHubScreen').default;
 const loadLegalDocumentScreen = () => require('../components/LegalDocumentScreen').default;
@@ -122,6 +129,7 @@ const loadTesterModeScreen = () => require('../screens/TesterModeScreen').defaul
 const loadContactUsScreen = () => require('../screens/ContactUsScreen').default;
 const loadListingSuccessScreen = () => require('../screens/ListingSuccessScreen').default;
 const loadShopStorefrontQrScreen = () => require('../screens/ShopStorefrontQrScreen').default;
+const loadScanStoreQrScreen = () => require('../screens/ScanStoreQrScreen').default;
 const loadAdminReportsScreen = () => require('../screens/admin/AdminReportsScreen').default;
 const loadAdminListingsScreen = () => require('../screens/admin/AdminListingsScreen').default;
 const loadAdminUsersScreen = () => require('../screens/admin/AdminUsersScreen').default;
@@ -134,6 +142,13 @@ const loadAdminUserDetailScreen = () => require('../screens/admin/AdminUserDetai
 const loadAdminTestersScreen = () => require('../screens/admin/AdminTestersScreen').default;
 const loadAdminScamScreen = () => require('../screens/admin/AdminScamScreen').default;
 const loadAdminLiveScreen = () => require('../screens/admin/AdminLiveScreen').default;
+const loadAdminFieldAgentsScreen = () => require('../screens/admin/AdminFieldAgentsScreen').default;
+const loadAdminFieldAgentDetailScreen = () => require('../screens/admin/AdminFieldAgentDetailScreen').default;
+const loadAgentTargetsScreen = () => require('../screens/agent/AgentTargetsScreen').default;
+const loadAgentShopsScreen = () => require('../screens/agent/AgentShopsScreen').default;
+const loadAgentReportScreen = () => require('../screens/agent/AgentReportScreen').default;
+const loadAgentVisitScreen = () => require('../screens/agent/AgentVisitScreen').default;
+const loadAgentShopDetailScreen = () => require('../screens/agent/AgentShopDetailScreen').default;
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -585,15 +600,34 @@ function AdminTabs() {
 }
 
 /** Platform admins only see the admin panel; everyone else never lands on it. */
-function syncAdminRoot(user, isLoggedIn) {
+const AGENT_ROUTES = new Set(['AgentTabs', 'AgentVisit', 'AgentShopDetail']);
+
+function AgentTabs() {
+  const { t } = useTranslation();
+  return (
+    <Tab.Navigator tabBar={(props) => <AgentTabBar {...props} />} screenOptions={{ headerShown: false }}>
+      <Tab.Screen name="AgentHome" component={AgentHomeScreen} options={{ title: t('agent.home') }} />
+      <Tab.Screen name="AgentTargets" getComponent={loadAgentTargetsScreen} options={{ title: t('agent.targets') }} />
+      <Tab.Screen name="AgentShops" getComponent={loadAgentShopsScreen} options={{ title: t('agent.shops') }} />
+      <Tab.Screen name="AgentReport" getComponent={loadAgentReportScreen} options={{ title: t('agent.report') }} />
+    </Tab.Navigator>
+  );
+}
+
+function syncAdminRoot(user, isLoggedIn, agentMode) {
   if (!navigationRef.isReady()) return;
   const state = navigationRef.getRootState();
   const name = state?.routes?.[state.index]?.name;
   if (!name || name === 'Splash' || (isLoggedIn && !user)) return;
   const admin = isLoggedIn && isAdminUser(user);
+  const agent = isLoggedIn && isFieldAgentUser(user) && agentMode;
   if (admin && !ADMIN_ROUTES.has(name)) {
     navigationRef.reset({ index: 0, routes: [{ name: 'AdminTabs' }] });
   } else if (!admin && ADMIN_ROUTES.has(name)) {
+    navigationRef.reset({ index: 0, routes: [{ name: 'MainTabs' }] });
+  } else if (!admin && agent && !AGENT_ROUTES.has(name) && name !== 'Call') {
+    navigationRef.reset({ index: 0, routes: [{ name: 'AgentTabs' }] });
+  } else if (!admin && !agent && AGENT_ROUTES.has(name)) {
     navigationRef.reset({ index: 0, routes: [{ name: 'MainTabs' }] });
   }
 }
@@ -602,12 +636,18 @@ export default function AppNavigator() {
   const { colors, isDark } = useTheme();
   const { user, isLoggedIn } = useAuth();
   const adminMode = isLoggedIn && isAdminUser(user);
-  const authRef = useRef({ user, isLoggedIn });
-  authRef.current = { user, isLoggedIn };
+  const agentModeOn = useSyncExternalStore(subscribeAgentMode, getAgentMode, getAgentMode);
+  const agentMode = isLoggedIn && isFieldAgentUser(user) && agentModeOn;
+  const authRef = useRef({ user, isLoggedIn, agentMode });
+  authRef.current = { user, isLoggedIn, agentMode };
 
   useEffect(() => {
-    syncAdminRoot(user, isLoggedIn);
-  }, [user, isLoggedIn]);
+    loadAgentMode();
+  }, []);
+
+  useEffect(() => {
+    syncAdminRoot(user, isLoggedIn, agentMode);
+  }, [user, isLoggedIn, agentMode]);
 
   useEffect(() => {
     setPresenceEnabled(!adminMode);
@@ -640,7 +680,7 @@ export default function AppNavigator() {
         trackScreen(navigationRef.getCurrentRoute());
       }}
       onStateChange={() => {
-        syncAdminRoot(authRef.current.user, authRef.current.isLoggedIn);
+        syncAdminRoot(authRef.current.user, authRef.current.isLoggedIn, authRef.current.agentMode);
         trackScreen(navigationRef.getCurrentRoute());
       }}
     >
@@ -683,6 +723,11 @@ export default function AppNavigator() {
         <Stack.Screen name="AdminTesters" getComponent={loadAdminTestersScreen} />
         <Stack.Screen name="AdminScam" getComponent={loadAdminScamScreen} />
         <Stack.Screen name="AdminLive" getComponent={loadAdminLiveScreen} />
+        <Stack.Screen name="AdminFieldAgents" getComponent={loadAdminFieldAgentsScreen} />
+        <Stack.Screen name="AdminFieldAgentDetail" getComponent={loadAdminFieldAgentDetailScreen} />
+        <Stack.Screen name="AgentTabs" component={AgentTabs} />
+        <Stack.Screen name="AgentVisit" getComponent={loadAgentVisitScreen} />
+        <Stack.Screen name="AgentShopDetail" getComponent={loadAgentShopDetailScreen} />
 
         <Stack.Screen name="AllCategories" getComponent={loadAllCategoriesScreen} />
         <Stack.Screen name="DealAreaMap" getComponent={loadDealAreaMapScreen} />
@@ -693,6 +738,7 @@ export default function AppNavigator() {
         <Stack.Screen name="StoreCategorySelection" getComponent={loadStoreCategorySelectionScreen} />
         <Stack.Screen name="IndividualPostListing" getComponent={loadIndividualPostListingScreen} />
         <Stack.Screen name="ShopPostListing" getComponent={loadShopPostListingScreen} />
+        <Stack.Screen name="ShopDrafts" getComponent={loadShopDraftsScreen} />
         <Stack.Screen name="CreateShop" getComponent={loadCreateShopScreen} />
         <Stack.Screen name="ShopVerification" getComponent={loadShopVerificationScreen} />
         <Stack.Screen name="InviteFriends" getComponent={loadInviteFriendsScreen} />
@@ -722,7 +768,11 @@ export default function AppNavigator() {
         <Stack.Screen name="SafeMeetupSpots" getComponent={loadSafeMeetupSpotsScreen} />
         <Stack.Screen name="Badges" getComponent={loadBadgesScreen} />
         <Stack.Screen name="ShopDashboard" getComponent={loadShopDashboardScreen} />
+        <Stack.Screen name="SellerDashboard" getComponent={loadSellerDashboardScreen} />
+        <Stack.Screen name="SalesReport" getComponent={loadSalesReportScreen} />
+        <Stack.Screen name="ShopBulkImport" getComponent={loadShopBulkImportScreen} />
         <Stack.Screen name="ShopStorefrontQr" getComponent={loadShopStorefrontQrScreen} />
+        <Stack.Screen name="ScanStoreQr" getComponent={loadScanStoreQrScreen} />
         <Stack.Screen name="EditProfile" getComponent={loadEditProfileScreen} />
         <Stack.Screen name="EditShop" getComponent={loadEditShopScreen} />
         <Stack.Screen name="Privacy" getComponent={loadPrivacyScreen} />

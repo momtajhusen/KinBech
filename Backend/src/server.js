@@ -23,6 +23,7 @@ const { startDailyDigestJob } = require('./utils/dailyDigest');
 const { startInterestAlertJob } = require('./utils/interestAlerts');
 const { startCategoryFixJob } = require('./utils/categoryFix');
 const { ensureMeetupSpots } = require('./utils/meetupSpots');
+const { startFieldAgentJobs } = require('./utils/fieldAgents');
 
 const PORT = process.env.PORT || 5001;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -50,6 +51,7 @@ async function start() {
     startDailyDigestJob();
     startInterestAlertJob();
     startCategoryFixJob();
+    startFieldAgentJobs();
     backfillReviewSellers().catch((error) => {
       console.warn('Review seller backfill skipped:', error.message);
     });

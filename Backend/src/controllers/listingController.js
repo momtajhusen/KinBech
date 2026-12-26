@@ -9,7 +9,7 @@ const FlaggedMedia = require('../models/FlaggedMedia');
 const { sendUserPush } = require('../utils/callPush');
 const { listingPayload, parsePrice, haversineDistanceKm, listingPoint, listingTrustBoost, statusChange } = require('../utils/listing');
 const { parseVariantsFromBody } = require('../utils/listingVariants');
-const { recordShopMetric, recordShopSale } = require('../utils/shopAnalytics');
+const { recordShopMetric, recordShopListingView, recordShopSale } = require('../utils/shopAnalytics');
 const listingQueryCache = require('../utils/listingQueryCache');
 const {
   evaluateListingModeration,
@@ -23,6 +23,10 @@ async function prohibitedListingBody(listingLike) {
   return check.ok ? null : publicProhibitedBody(check);
 }
 const { estimateForListing, priceReviewReason } = require('../utils/priceCheck');
+const { locationPriceRange } = require('../utils/locationPrice');
+const { parseBulkFile } = require('../utils/bulkImport');
+const { ensureShareCode, shareUrls } = require('../utils/shareLink');
+const { notifyLowStock } = require('../utils/listingTrust');
 const { assertListingNotSpam } = require('../utils/listingSpamGuard');
 const { featureListingWithCredit, completeReferralSoon } = require('../utils/referral');
 const { coordsForPlaceName } = require('../utils/nepalLocations');
@@ -388,6 +392,7 @@ async function updateListingStock(req, res, next) {
     } else {
       await Listing.updateOne({ _id: listing._id }, { $set: { stock: nextStock, stockConfirmedAt: new Date() } });
     }
+    notifyLowStock({ ...listing.toObject(), stock: nextStock }, current).catch(() => {});
     listingQueryCache.invalidateAll();
     const fresh = await Listing.findById(listing._id).populate('seller', SELLER_POPULATE).populate('shopId', SHOP_POPULATE);
     res.json({ listing: listingPayload(fresh) });
@@ -1026,6 +1031,7 @@ async function getListing(req, res, next) {
         const isOwner = req.user && String(doc.seller?._id || doc.seller) === String(req.user._id);
         if (!isOwner) {
           recordShopMetric(shopId, 'listingViews').catch(() => {});
+          recordShopListingView(shopId, doc._id).catch(() => {});
         }
       }
     } catch (e) {
@@ -1057,6 +1063,7 @@ async function incrementView(req, res, next) {
       const isOwner = req.user && String(listing.seller) === String(req.user._id);
       if (!isOwner) {
         recordShopMetric(listing.shopId, 'listingViews').catch(() => {});
+        recordShopListingView(listing.shopId, listing._id).catch(() => {});
       }
     }
     res.json({ ok: true });
@@ -1247,7 +1254,9 @@ async function createListing(req, res, next) {
         ? variantResult.stock
         : Math.max(0, Number(stock) || 1);
       listingData.listingKind = parseListingKind(req.body.listingKind) || 'stock';
-      if (req.body.lowStockLimit !== undefined) listingData.lowStockLimit = Math.max(0, Math.floor(Number(req.body.lowStockLimit) || 0));
+      listingData.lowStockLimit = req.body.lowStockLimit !== undefined
+        ? Math.max(0, Math.floor(Number(req.body.lowStockLimit) || 0))
+        : 5;
       listingData.stockConfirmedAt = new Date();
     } else {
       listingData.listingKind = 'single';
@@ -1292,6 +1301,12 @@ async function createListing(req, res, next) {
     listingData.heldAt = moderation.status === 'pending' ? new Date() : null;
 
     const listing = await Listing.create(listingData);
+    if (listing.sellerType === 'shop') {
+      ensureShareCode(listing).catch(() => {});
+      if (stock !== undefined && stock !== null && String(stock).trim() !== '') {
+        notifyLowStock(listing, 5).catch(() => {});
+      }
+    }
     emitActivity(listingActivityEvent(listing));
     if (listing.status === 'pending') notifyListingHeld(listing, req.user);
     if (listing.status === 'active') {
@@ -1336,6 +1351,7 @@ async function updateListing(req, res, next) {
 
     const previousStatus = listing.status;
     const previousPrice = Number(listing.price);
+    const previousStock = Number(listing.stock) || 0;
     const wasSold = listing.status === 'sold';
     const wasRejected = listing.status === 'removed';
     const wasPending = listing.status === 'pending';
@@ -1541,6 +1557,7 @@ async function updateListing(req, res, next) {
     }
 
     await listing.save();
+    if (listing.sellerType === 'shop') notifyLowStock(listing, previousStock).catch(() => {});
     if (wasScheduled && listing.status === 'active') await onScheduledPublish(listing);
     if (listing.status === 'pending' && previousStatus !== 'pending') notifyListingHeld(listing, req.user);
     if (listing.status === 'active' && Number(listing.price) < previousPrice) {
@@ -1746,8 +1763,16 @@ async function updateListingStatusAdmin(req, res, next) {
       listing.statusChange = statusChange(nextStatus, 'admin', reasons[nextStatus]);
     }
     listing.status = nextStatus;
-    const approvedForLater = wasPending && nextStatus === 'active'
-      && listing.scheduledAt && new Date(listing.scheduledAt) > new Date();
+    const scheduledAtMs = listing.scheduledAt ? new Date(listing.scheduledAt).getTime() : 0;
+    const shopSchedule = listing.sellerType === 'shop' && scheduledAtMs > 0;
+    // Store listings keep the seller's time through review. A late approval must not publish early,
+    // and if that time already passed the listing goes live as soon as it is approved.
+    const approvedForLater = wasPending && nextStatus === 'active' && (
+      shopSchedule
+        ? scheduledAtMs > Date.now()
+        : Boolean(listing.scheduledAt) && new Date(listing.scheduledAt) > new Date()
+    );
+    const shopScheduleDue = wasPending && nextStatus === 'active' && shopSchedule && scheduledAtMs <= Date.now();
     if (approvedForLater) {
       listing.status = 'scheduled';
       listing.statusChange = statusChange('scheduled', 'seller', 'scheduled');
@@ -1785,8 +1810,12 @@ async function updateListingStatusAdmin(req, res, next) {
         listing.scheduledAt = null;
         await Listing.updateOne({ _id: listing._id }, { $set: { scheduledAt: null } });
       }
-      queueListingAlerts(listing);
-      completeReferralSoon(listing.seller, 'listing');
+      if (shopScheduleDue) {
+        await onScheduledPublish(listing);
+      } else {
+        queueListingAlerts(listing);
+        completeReferralSoon(listing.seller, 'listing');
+      }
     }
 
     res.json({ 
@@ -2095,7 +2124,95 @@ async function imageMatchListings({ terms = [], similar = [], category = null, l
   return { listings: payload.listings, counts, total: rows.length };
 }
 
+async function requireShopOwner(req, res) {
+  const shop = await Shop.findOne({ owner: req.user._id, status: 'active' }).select('_id location').lean();
+  if (!shop) {
+    res.status(403).json({ message: 'Store sellers only' });
+    return null;
+  }
+  return shop;
+}
+
+/** Parse a store seller CSV or Excel file into draft rows. Photos are added later on the phone. */
+async function bulkImportListings(req, res, next) {
+  try {
+    const shop = await requireShopOwner(req, res);
+    if (!shop) return;
+    const parsed = parseBulkFile({
+      csv: req.body?.csv,
+      fileBase64: req.body?.fileBase64,
+      filename: req.body?.filename,
+    });
+    res.json({
+      items: parsed.items,
+      skipped: parsed.skipped,
+      truncated: Boolean(parsed.truncated),
+      count: parsed.items.length,
+    });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ message: error.message });
+    next(error);
+  }
+}
+
+/** Price range of similar items, grouped by city. */
+async function getLocationPriceRange(req, res, next) {
+  try {
+    const shop = await requireShopOwner(req, res);
+    if (!shop) return;
+    const title = String(req.query.title || '').trim();
+    if (title.length < 3) return res.json({ count: 0, cities: [], overall: null, elsewhere: null });
+    const range = await locationPriceRange({
+      title,
+      category: String(req.query.category || '').trim(),
+      city: String(req.query.city || shop.location || '').trim(),
+      excludeId: req.query.excludeId,
+    });
+    res.json(range);
+  } catch (error) {
+    next(error);
+  }
+}
+
+/** Short public link for a store listing. Buyers open it on the website. */
+async function getListingShareLink(req, res, next) {
+  try {
+    const listing = await Listing.findById(req.params.id).select('seller sellerType status shareCode title');
+    if (!listing) return res.status(404).json({ message: 'Listing not found' });
+    if (listing.sellerType !== 'shop') {
+      return res.status(400).json({ message: 'Share links are for store listings' });
+    }
+    if (!['active', 'pending', 'sold'].includes(listing.status)) {
+      return res.status(404).json({ message: 'Listing not found' });
+    }
+    const code = await ensureShareCode(listing);
+    res.json({ ...shareUrls({ ...listing.toObject(), shareCode: code }), title: listing.title });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function resolveShareCode(req, res, next) {
+  try {
+    const code = String(req.params.code || '').trim().toLowerCase();
+    if (!/^[a-z0-9]{4,12}$/.test(code)) return res.status(404).json({ message: 'Link not found' });
+    const listing = await Listing.findOne({ shareCode: code, sellerType: 'shop' })
+      .select('_id status title')
+      .lean();
+    if (!listing || !['active', 'pending', 'sold'].includes(listing.status)) {
+      return res.status(404).json({ message: 'Link not found' });
+    }
+    res.json({ id: String(listing._id), title: listing.title });
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
+  bulkImportListings,
+  getLocationPriceRange,
+  getListingShareLink,
+  resolveShareCode,
   imageMatchListings,
   checkOwnDuplicate,
   getSimilarProducts,

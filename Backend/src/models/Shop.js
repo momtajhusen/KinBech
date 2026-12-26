@@ -176,7 +176,12 @@ const shopSchema = new mongoose.Schema(
     pausedAt: { type: Date, default: null },
     pauseReason: { type: String, default: '' },
     /** Owned by a tester account; visible only to testers (utils/audience). */
-    isTest: { type: Boolean, default: false, index: true }
+    isTest: { type: Boolean, default: false, index: true },
+    /** First field agent who onboarded this shop. Never overwritten on later visits. */
+    onboardedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null, index: true },
+    onboardedAt: { type: Date, default: null, index: true },
+    onboardingStatus: { type: String, enum: ['', 'raw', 'complete'], default: '', index: true },
+    firstVisitId: { type: mongoose.Schema.Types.ObjectId, ref: 'ShopVisit', default: null },
   },
   { timestamps: true, collection: 'shops' }
 );

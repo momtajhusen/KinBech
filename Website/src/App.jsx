@@ -8,6 +8,7 @@ const AdminApp = lazy(() => import('./admin/AdminApp'));
 const ExplorePage = lazy(() => import('./pages/ExplorePage'));
 const MapPage = lazy(() => import('./pages/MapPage'));
 const ListingDetailPage = lazy(() => import('./pages/ListingDetailPage'));
+const ShareLinkPage = lazy(() => import('./pages/ShareLinkPage'));
 const SellerProfilePage = lazy(() => import('./pages/SellerProfilePage'));
 const CategoriesPage = lazy(() => import('./pages/CategoriesPage'));
 const FeaturesPage = lazy(() => import('./pages/FeaturesPage'));
@@ -66,6 +67,7 @@ function PublicSite() {
           <Route path="/explore" element={<ExplorePage />} />
           <Route path="/map" element={<MapPage />} />
           <Route path="/listing/:id" element={<ListingDetailPage />} />
+          <Route path="/s/:code" element={<ShareLinkPage />} />
           <Route path="/seller/:id" element={<SellerProfilePage />} />
           <Route path="/shop/:id" element={<SellerProfilePage />} />
           <Route path="/checkin/:id" element={<SellerProfilePage />} />

@@ -183,6 +183,23 @@
     "clearLink": "{{platform}} लिङ्क हटाउनुहोस्",
     "businessVerification": "व्यवसाय भेरिफिकेसन",
     "businessVerificationSub": "भेरिफाइड ब्याजका लागि PAN / VAT र कागजात",
+    "watermarkTitle": "ड्राफ्ट फोटो वाटरमार्क",
+    "watermarkSub": "क्याप्चरपछि ड्राफ्ट फोटोमा पसलको लोगो लाग्छ।",
+    "watermarkToggle": "ड्राफ्ट फोटोमा वाटरमार्क",
+    "watermarkToggleSub": "बन्द हुँदा ड्राफ्ट फोटोको सामान्य तरिका नै चल्छ।",
+    "watermarkPosition": "स्थान",
+    "watermarkSize": "आकार",
+    "watermarkPositions": {
+      "bottom-left": "तल बायाँ",
+      "bottom-right": "तल दायाँ",
+      "top-left": "माथि बायाँ",
+      "top-right": "माथि दायाँ"
+    },
+    "watermarkSizes": {
+      "small": "सानो",
+      "medium": "मध्यम",
+      "large": "ठूलो"
+    },
     "view": "हेर्नुहोस्",
     "saveStore": "पसल सेभ गर्नुहोस्"
   },
@@ -215,6 +232,7 @@
     "actionAdd": "थप्नुहोस्",
     "actionEdit": "सम्पादन",
     "actionStats": "तथ्यांक",
+    "actionReport": "रिपोर्ट",
     "actionQr": "QR",
     "actionChat": "च्याट",
     "actionCall": "कल",
@@ -274,6 +292,44 @@
       "Sat": "श"
     },
     "storeDetails": "पसलको विवरण"
+  },
+  "sellerDash": {
+    "title": "आज",
+    "yourShop": "तपाईंको पसल",
+    "today": "आजको पसल गतिविधि",
+    "views": "भ्यू",
+    "calls": "कल",
+    "chats": "च्याट",
+    "hot": "हट सामान",
+    "hotMeta": "{{views}} भ्यू · {{calls}} कल · {{chats}} च्याट",
+    "noHot": "अहिले र्याङ्क गर्ने सक्रिय सामान छैन।",
+    "fullStats": "पूरा पसल तथ्यांक",
+    "salesReport": "बिक्री रिपोर्ट",
+    "loadError": "आजका तथ्यांक खुलेनन्।",
+    "noShop": "पसल भेटिएन"
+  },
+  "salesReport": {
+    "title": "बिक्री रिपोर्ट",
+    "yourShop": "तपाईंको पसल",
+    "month": "महिना",
+    "sold": "बिकेका सामान",
+    "amount": "बिक्री रकम",
+    "views": "भ्यू",
+    "calls": "कल",
+    "pdf": "PDF डाउनलोड",
+    "excel": "Excel डाउनलोड",
+    "items": "सामानअनुसार",
+    "viewsHint": "सामानका भ्यू अबदेखि गनिन्छन्। महिनाका कुल तथ्यांक पसल ड्यासबोर्डबाट आउँछन्।",
+    "itemMeta": "{{views}} भ्यू · {{calls}} कल",
+    "soldFor": "बिक्यो {{amount}}",
+    "emptyItems": "यो महिना कुनै सामानमा भ्यू, कल वा बिक्री छैन।",
+    "loadError": "यो बिक्री रिपोर्ट खुलेन।",
+    "noShop": "पसल भेटिएन",
+    "downloadFailed": "रिपोर्ट डाउनलोड भएन।",
+    "downloadStatus": "सर्भरले {{status}} फर्कायो",
+    "shareTitle": "बिक्री रिपोर्ट",
+    "savedTitle": "रिपोर्ट सेभ भयो",
+    "savedBody": "फाइल यही फोनमा सेभ छ।"
   },
   "shopDashboard": {
     "periodToday": "आज",

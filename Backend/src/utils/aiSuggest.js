@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const sharp = require('sharp');
 
 const { detailPromptLines, detailsFor } = require('./listingDetails');
 
@@ -405,20 +406,185 @@ function photoVerdict(raw) {
   };
 }
 
-function buildBody(generationConfig, data, mimeType, categories, shop) {
+function combineDraftPrompt(photos, barcodeFacts = null) {
+  const lines = [
+    '',
+    'Same item. Order does not matter. Read every attached photo.',
+    'Use a clear product view for the item, colour and condition. Use printed text on a box, label or manual for name, model and specs.',
+    'Fill title, description and details from both. Check safety on every photo.',
+  ];
+  if (barcodeFacts?.name) {
+    lines.push(
+      'Exact product data from the barcode. Prefer this over a guess:',
+      `Barcode: ${barcodeFacts.code || ''}`,
+      `Name: ${barcodeFacts.name}`,
+      barcodeFacts.brand ? `Brand: ${barcodeFacts.brand}` : '',
+      barcodeFacts.model ? `Model: ${barcodeFacts.model}` : '',
+      barcodeFacts.category ? `Category: ${barcodeFacts.category}` : '',
+      barcodeFacts.specs?.length ? `Specs: ${barcodeFacts.specs.join('; ')}` : '',
+      'Use this name, brand, model, category and specs in the title, description and details.'
+    );
+  }
+  if (photos.some((photo) => photo.role)) {
+    photos.forEach((photo, index) => {
+      const role = photo.role === 'text' ? 'text' : photo.role === 'both' ? 'product+text' : 'product';
+      lines.push(`Photo ${index + 1}: ${role}.`);
+    });
+  }
+  return lines.join('\n');
+}
+
+function buildBody(generationConfig, data, mimeType, categories, shop, photos = null, barcodeFacts = null) {
+  const chosen = Array.isArray(photos) && photos.length ? photos : [{ data, mimeType }];
+  const draftPrompt = chosen.length > 1 || chosen[0]?.role || barcodeFacts?.name;
+  const prompt = draftPrompt
+    ? `${buildPrompt(categories, shop)}\n${combineDraftPrompt(chosen, barcodeFacts)}`
+    : buildPrompt(categories, shop);
   return {
     systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
     contents: [
       {
         role: 'user',
         parts: [
-          { inlineData: { mimeType, data } },
-          { text: buildPrompt(categories, shop) },
+          ...chosen.map((photo) => ({
+            inlineData: { mimeType: photo.mimeType || mimeType || 'image/jpeg', data: photo.data || data },
+          })),
+          { text: prompt },
         ],
       },
     ],
     generationConfig,
   };
+}
+
+function parseDraftSurvey(rawText) {
+  const match = String(rawText || '').match(/\{[\s\S]*\}/);
+  try {
+    const parsed = JSON.parse(match ? match[0] : '');
+    const rows = Array.isArray(parsed?.photos) ? parsed.photos : [];
+    const photos = rows
+      .map((row) => {
+        const index = Number(row?.i ?? row?.index);
+        if (!Number.isInteger(index) || index < 1) return null;
+        return {
+          index,
+          productClear: row?.p === true || row?.productClear === true,
+          hasText: row?.t === true || row?.hasText === true,
+          hasBarcode: row?.b === true || row?.hasBarcode === true,
+        };
+      })
+      .filter(Boolean);
+    return photos.length ? { photos } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Small copy for the survey only. The fill call still reads the original photo. */
+async function shrinkSurveyPhoto(photo) {
+  try {
+    const out = await sharp(Buffer.from(photo.data, 'base64'))
+      .rotate()
+      .resize(384, 384, { fit: 'inside', withoutEnlargement: true })
+      .jpeg({ quality: 52 })
+      .toBuffer();
+    return { data: out.toString('base64'), mimeType: 'image/jpeg' };
+  } catch {
+    return { data: photo.data, mimeType: photo.mimeType || 'image/jpeg' };
+  }
+}
+
+/**
+ * Light pass over store-draft photos. Uses small copies and a short prompt.
+ * The fill step reads the original of the two photos this survey picks.
+ */
+async function surveyDraftPhotos({ photos, userId = '', level = 'regular' }) {
+  const small = await Promise.all(photos.map((photo) => shrinkSurveyPhoto(photo)));
+  const parts = [
+    {
+      text: `Same item. Photos 1-${small.length} in order. p=product clear, t=readable name/model/spec text, b=barcode visible. Do not read the barcode digits. JSON only: {"photos":[{"i":1,"p":true,"t":false,"b":false}]}`,
+    },
+    ...small.map((photo) => ({ inlineData: { mimeType: photo.mimeType || 'image/jpeg', data: photo.data } })),
+  ];
+
+  const { result } = await runGemini(
+    (generationConfig) => ({
+      contents: [{ role: 'user', parts }],
+      generationConfig: { ...generationConfig, temperature: 0, maxOutputTokens: 220 },
+    }),
+    parseDraftSurvey,
+    { purpose: 'draft-photo-survey', userId, level, deadlineMs: 18000, quick: true }
+  );
+  return result;
+}
+
+function draftRole(row) {
+  if (row?.productClear && row?.hasText) return 'both';
+  if (row?.hasText) return 'text';
+  return 'product';
+}
+
+function fallbackDraftPair(photos) {
+  if (photos.length <= 2) return photos.map((photo) => ({ ...photo }));
+  return [photos[0], photos[photos.length - 1]].map((photo) => ({ ...photo }));
+}
+
+function parseBarcodeRead(rawText) {
+  const match = String(rawText || '').match(/\{[\s\S]*\}/);
+  try {
+    const digits = String(JSON.parse(match ? match[0] : '')?.code || '').replace(/\D/g, '');
+    return digits.length >= 8 && digits.length <= 14 ? digits : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Reads barcode digits from one original photo. Call only after the survey saw a barcode. */
+async function readDraftBarcode({ photo, userId = '', level = 'regular' }) {
+  const { result } = await runGemini(
+    (generationConfig) => ({
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { inlineData: { mimeType: photo.mimeType || 'image/jpeg', data: photo.data } },
+            { text: 'Read the barcode number only. JSON only: {"code":"digits"}' },
+          ],
+        },
+      ],
+      generationConfig: { ...generationConfig, temperature: 0, maxOutputTokens: 64 },
+    }),
+    parseBarcodeRead,
+    { purpose: 'draft-barcode-read', userId, level, deadlineMs: 12000, quick: true }
+  );
+  return result;
+}
+
+function barcodePhotoIndex(survey) {
+  const row = (survey?.photos || []).find((photo) => photo.hasBarcode);
+  return row ? row.index : 0;
+}
+
+/** At most two originals: one clear product shot and one text shot when both exist. */
+function pickDraftPhotos(photos, survey) {
+  const rows = Array.isArray(survey?.photos) ? survey.photos : [];
+  const byIndex = new Map(rows.map((row) => [row.index, row]));
+  if (!photos.every((_, offset) => byIndex.has(offset + 1))) return fallbackDraftPair(photos);
+
+  const ranked = photos.map((photo, offset) => {
+    const row = byIndex.get(offset + 1);
+    return { photo, row, offset };
+  });
+  const product = ranked.find((item) => item.row.productClear) || ranked.find((item) => item.row.hasText) || ranked[0];
+  const text = ranked.find((item) => item.row.hasText && item.offset !== product.offset);
+  const second = text || ranked.find((item) => item.row.productClear && item.offset !== product.offset) || ranked.find((item) => item.offset !== product.offset);
+  return [product, second]
+    .filter(Boolean)
+    .map((item) => ({
+      ...item.photo,
+      role: draftRole(item.row),
+      productClear: item.row.productClear === true,
+    }));
 }
 
 const SHOP_CATEGORY_INSTRUCTION =
@@ -752,14 +918,25 @@ async function runGemini(makeBody, parse, {
  * an NPR price guess, and a safety verdict for the photo.
  * `shop` ({ type, categories }) steers the category towards the seller's store.
  */
-async function suggestListingFromImage({ data, mimeType = 'image/jpeg', categories = [], shop = null, userId = '', level = 'regular' }) {
+async function suggestListingFromImage({
+  data,
+  mimeType = 'image/jpeg',
+  categories = [],
+  shop = null,
+  userId = '',
+  level = 'regular',
+  photos = null,
+  deadlineMs,
+  barcodeFacts = null,
+}) {
   const { result, model, account, requestId, attempts, ms } = await runGemini(
-    (generationConfig) => buildBody(generationConfig, data, mimeType, categories, shop),
+    (generationConfig) => buildBody(generationConfig, data, mimeType, categories, shop, photos, barcodeFacts),
     parseSuggestion,
     {
       purpose: 'listing',
       userId,
       level,
+      ...(deadlineMs ? { deadlineMs } : {}),
       onBlocked: () => ({
         title: '',
         description: '',
@@ -1874,6 +2051,10 @@ module.exports = {
   classifyFailure,
   listAvailableModels,
   suggestListingFromImage,
+  surveyDraftPhotos,
+  pickDraftPhotos,
+  readDraftBarcode,
+  barcodePhotoIndex,
   compareProductPhotos,
   SIMILAR_MIN_SCORE,
   suggestShopCategories,

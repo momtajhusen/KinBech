@@ -1,5 +1,6 @@
 const Shop = require('../models/Shop');
 const ShopAnalyticsDaily = require('../models/ShopAnalyticsDaily');
+const ShopListingDaily = require('../models/ShopListingDaily');
 const Listing = require('../models/Listing');
 
 function startOfUtcDay(date = new Date()) {
@@ -36,7 +37,7 @@ function parsePeriodDays(period) {
 }
 
 async function recordShopMetric(shopId, field) {
-  if (!shopId || !['profileViews', 'listingViews', 'inquiries'].includes(field)) {
+  if (!shopId || !['profileViews', 'listingViews', 'inquiries', 'calls'].includes(field)) {
     return;
   }
 
@@ -50,6 +51,17 @@ async function recordShopMetric(shopId, field) {
   if (field === 'profileViews') {
     await Shop.updateOne({ _id: shopId }, { $inc: { profileViews: 1 } }).exec();
   }
+}
+
+/** Per-item views for the store sales report. Shop-level daily totals stay in recordShopMetric. */
+async function recordShopListingView(shopId, listingId) {
+  if (!shopId || !listingId) return;
+  const date = startOfUtcDay();
+  await ShopListingDaily.findOneAndUpdate(
+    { shop: shopId, listing: listingId, date },
+    { $inc: { views: 1 } },
+    { upsert: true, setDefaultsOnInsert: true },
+  );
 }
 
 async function recordShopSale(shopId, revenue = 0) {
@@ -89,6 +101,7 @@ async function getShopAnalyticsSummary(shopId, periodDays = 30) {
       profileViews: row?.profileViews ?? 0,
       listingViews: row?.listingViews ?? 0,
       inquiries: row?.inquiries ?? 0,
+      calls: row?.calls ?? 0,
       salesCount: row?.salesCount ?? 0,
       salesRevenue: row?.salesRevenue ?? 0,
     });
@@ -99,10 +112,11 @@ async function getShopAnalyticsSummary(shopId, periodDays = 30) {
       profileViews: acc.profileViews + row.profileViews,
       listingViews: acc.listingViews + row.listingViews,
       inquiries: acc.inquiries + row.inquiries,
+      calls: acc.calls + (row.calls || 0),
       salesCount: acc.salesCount + row.salesCount,
       salesRevenue: acc.salesRevenue + row.salesRevenue,
     }),
-    { profileViews: 0, listingViews: 0, inquiries: 0, salesCount: 0, salesRevenue: 0 },
+    { profileViews: 0, listingViews: 0, inquiries: 0, calls: 0, salesCount: 0, salesRevenue: 0 },
   );
 
   return { chart, totals };
@@ -486,6 +500,7 @@ module.exports = {
   parsePeriod,
   parsePeriodDays,
   recordShopMetric,
+  recordShopListingView,
   recordShopSale,
   getShopAnalyticsSummary,
   getShopSalesSeries,

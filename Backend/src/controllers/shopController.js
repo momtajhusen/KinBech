@@ -25,6 +25,7 @@ const { notifyAdmins, whoLabel, clip } = require('../utils/adminNotify');
 const { categoriesForShop } = require('../utils/shopProductCategories');
 const { toPublic } = require('./categoryController');
 const { mergeSocialLinks } = require('../utils/shopSocial');
+const { linkShopToTargets } = require('../utils/fieldAgents');
 
 function notifyShopVerification(shop, owner) {
   notifyAdmins({
@@ -175,6 +176,7 @@ async function createShop(req, res, next) {
 
     markVerificationPending(shop);
     await shop.save();
+    linkShopToTargets(shop, req.user).catch(() => {});
     emitActivity(shopActivityEvent(shop));
     if (shop.verificationStatus === 'pending') notifyShopVerification(shop, req.user);
 

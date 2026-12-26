@@ -183,6 +183,23 @@
     "clearLink": "{{platform}} लिंक हटाएं",
     "businessVerification": "बिज़नेस वेरिफ़िकेशन",
     "businessVerificationSub": "वेरिफ़ाइड बैज के लिए PAN / VAT और दस्तावेज़",
+    "watermarkTitle": "ड्राफ्ट फोटो वॉटरमार्क",
+    "watermarkSub": "कैप्चर के बाद ड्राफ्ट फोटो पर दुकान का लोगो लगता है।",
+    "watermarkToggle": "ड्राफ्ट फोटो पर वॉटरमार्क",
+    "watermarkToggleSub": "बंद रहने पर ड्राफ्ट फोटो का सामान्य तरीका ही चलता है।",
+    "watermarkPosition": "जगह",
+    "watermarkSize": "आकार",
+    "watermarkPositions": {
+      "bottom-left": "नीचे बाएँ",
+      "bottom-right": "नीचे दाएँ",
+      "top-left": "ऊपर बाएँ",
+      "top-right": "ऊपर दाएँ"
+    },
+    "watermarkSizes": {
+      "small": "छोटा",
+      "medium": "मध्यम",
+      "large": "बड़ा"
+    },
     "view": "देखें",
     "saveStore": "दुकान सेव करें"
   },
@@ -215,6 +232,7 @@
     "actionAdd": "जोड़ें",
     "actionEdit": "बदलें",
     "actionStats": "आंकड़े",
+    "actionReport": "रिपोर्ट",
     "actionQr": "QR",
     "actionChat": "चैट",
     "actionCall": "कॉल",
@@ -274,6 +292,44 @@
       "Sat": "श"
     },
     "storeDetails": "दुकान की जानकारी"
+  },
+  "sellerDash": {
+    "title": "आज",
+    "yourShop": "आपकी दुकान",
+    "today": "आज की दुकान गतिविधि",
+    "views": "व्यू",
+    "calls": "कॉल",
+    "chats": "चैट",
+    "hot": "हॉट आइटम",
+    "hotMeta": "{{views}} व्यू · {{calls}} कॉल · {{chats}} चैट",
+    "noHot": "अभी रैंक करने लायक कोई सक्रिय आइटम नहीं है।",
+    "fullStats": "पूरे दुकान आँकड़े",
+    "salesReport": "बिक्री रिपोर्ट",
+    "loadError": "आज के आँकड़े नहीं खुल सके।",
+    "noShop": "दुकान नहीं मिली"
+  },
+  "salesReport": {
+    "title": "बिक्री रिपोर्ट",
+    "yourShop": "आपकी दुकान",
+    "month": "महीना",
+    "sold": "बिके आइटम",
+    "amount": "बिक्री राशि",
+    "views": "व्यू",
+    "calls": "कॉल",
+    "pdf": "PDF डाउनलोड",
+    "excel": "Excel डाउनलोड",
+    "items": "आइटम के हिसाब से",
+    "viewsHint": "आइटम व्यू अब से गिने जाएंगे। महीने के कुल आँकड़े दुकान डैशबोर्ड से आते हैं।",
+    "itemMeta": "{{views}} व्यू · {{calls}} कॉल",
+    "soldFor": "बिका {{amount}}",
+    "emptyItems": "इस महीने किसी आइटम पर व्यू, कॉल या बिक्री नहीं है।",
+    "loadError": "यह बिक्री रिपोर्ट नहीं खुल सकी।",
+    "noShop": "दुकान नहीं मिली",
+    "downloadFailed": "रिपोर्ट डाउनलोड नहीं हो सकी।",
+    "downloadStatus": "सर्वर ने {{status}} लौटाया",
+    "shareTitle": "बिक्री रिपोर्ट",
+    "savedTitle": "रिपोर्ट सेव हो गई",
+    "savedBody": "फ़ाइल इस फ़ोन पर सेव है।"
   },
   "shopDashboard": {
     "periodToday": "आज",

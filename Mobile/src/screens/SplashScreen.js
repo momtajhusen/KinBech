@@ -20,6 +20,7 @@ import { BRAND_TAGLINE } from '../content/brand';
 import { useAuth } from '../context/AuthContext';
 import { ROUTES } from '../navigation/helpers';
 import { isAdminUser } from '../utils/admin';
+import { getAgentMode, isFieldAgentUser, loadAgentMode } from '../utils/agentMode';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
 
 // Must match plugins/withLaunchGradient.js (the native window drawn before JS loads).
@@ -308,19 +309,26 @@ export default function SplashScreen({ navigation, route }) {
       if (isLoggedIn) {
         if (isAdminUser(user)) return 'AdminTabs';
         if (!user?.profileComplete) return ROUTES.PROFILE_SETUP;
+        if (isFieldAgentUser(user) && getAgentMode()) return 'AgentTabs';
         return ROUTES.MAIN_TABS;
       }
       return onboarded ? ROUTES.MAIN_TABS : ROUTES.ONBOARDING;
     };
 
-    const timer = setTimeout(() => {
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      await loadAgentMode();
+      if (cancelled) return;
       const name = nextRoute();
       exit.value = withTiming(1, { duration: EXIT_MS, easing: Easing.in(Easing.cubic) }, () => {
         scheduleOnRN(leaveSplash, name);
       });
     }, STAY_MS);
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [ready, isLoggedIn, onboarded, user, navigation, route.key, exit]);
 
   return (

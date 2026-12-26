@@ -74,8 +74,25 @@ function renderPage({ title, description, image, url, type = 'website' }) {
 </html>`;
 }
 
+async function listingIdForShare(req) {
+  const code = String(req.params.code || '').trim().toLowerCase();
+  if (!/^[a-z0-9]{4,12}$/.test(code)) return '';
+  const listing = await Listing.findOne({ shareCode: code, sellerType: 'shop' }).select('_id').lean();
+  return listing ? String(listing._id) : '';
+}
+
+/** Short store link. Crawlers get the listing preview; people land on the website item. */
+router.get('/s/:code', async (req, res) => {
+  const id = await listingIdForShare(req).catch(() => '');
+  const storefront = getStorefrontBaseUrl();
+  if (!id) return res.redirect(302, storefront);
+  req.params.id = id;
+  req.url = `/listing/${id}`;
+  return previewListing(req, res);
+});
+
 /** Link-preview HTML for chat apps and social crawlers, which don't run the website's JavaScript. */
-router.get('/listing/:id', async (req, res) => {
+async function previewListing(req, res) {
   const storefront = getStorefrontBaseUrl();
   const { id } = req.params;
   const pageUrl = `${storefront}/listing/${encodeURIComponent(id)}`;
@@ -129,6 +146,8 @@ router.get('/listing/:id', async (req, res) => {
   } catch {
     return res.status(500).send(renderPage(fallback));
   }
-});
+}
+
+router.get('/listing/:id', previewListing);
 
 module.exports = router;

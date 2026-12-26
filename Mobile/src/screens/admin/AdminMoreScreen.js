@@ -16,6 +16,7 @@ import { resolveMediaUrl } from '../../utils/listing';
 
 const LINKS = [
   { route: 'AdminLive', labelKey: 'adminMore.links.live.label', bodyKey: 'adminMore.links.live.body', icon: 'pulse', tone: 'success' },
+  { route: 'AdminFieldAgents', labelKey: 'adminAgents.title', bodyKey: 'adminAgents.subtitle', icon: 'people', tone: 'info' },
   { route: 'AdminScam', labelKey: 'adminMore.links.scam.label', bodyKey: 'adminMore.links.scam.body', icon: 'warning', tone: 'error', countKey: 'scam-monitor' },
   { route: 'AdminTesters', labelKey: 'adminMore.links.testers.label', bodyKey: 'adminMore.links.testers.body', icon: 'flask', tone: 'info' },
   { route: 'AdminShops', labelKey: 'adminMore.links.shops.label', bodyKey: 'adminMore.links.shops.body', icon: 'storefront', tone: 'info', countKey: 'shop-verification' },

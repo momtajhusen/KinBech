@@ -103,7 +103,9 @@
     "chatFailedTitle": "चैट शुरू नहीं हुई",
     "tapToViewVideo": "वीडियो देखने के लिए टैप करें",
     "videoPreview": "वीडियो प्रीव्यू",
-    "noPreview": "प्रीव्यू नहीं"
+    "noPreview": "प्रीव्यू नहीं",
+    "share": "लिस्टिंग शेयर करें",
+    "shareFailed": "शेयर लिंक नहीं बन सका"
   },
   "settings": {
     "title": "सेटिंग्स",

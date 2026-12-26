@@ -8,9 +8,16 @@ KINBECH — VPS COMMANDS (step by step)
 
 ssh root@148.230.67.252
 
-Password:
-# Set locally only — never commit real passwords.
-# export VPS_SSH_PASSWORD='…'   or use SSH keys (recommended)
+# SSH key auth only. Never put a password in this file or anywhere in the repo.
+# One-time setup on a new machine:
+#   ssh-keygen -t ed25519 -C "you@kinbech"
+#   ssh-copy-id -i ~/.ssh/id_ed25519.pub root@148.230.67.252
+# Optional ~/.ssh/config entry, then just `ssh kinbech-vps`:
+#   Host kinbech-vps
+#     HostName 148.230.67.252
+#     User root
+#     IdentityFile ~/.ssh/id_ed25519
+# Machine-specific notes go in vps_ssh.local.* (gitignored).
 
 ====================================
 2) PROJECT FACTS

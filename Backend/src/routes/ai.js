@@ -7,6 +7,10 @@ const {
   benchmarkModel,
   listAvailableModels,
   suggestListingFromImage,
+  surveyDraftPhotos,
+  pickDraftPhotos,
+  readDraftBarcode,
+  barcodePhotoIndex,
   testModel,
   VOICE_SEARCHING_TEXT,
   voiceAskText,
@@ -62,6 +66,7 @@ const AiCallLog = require('../models/AiCallLog');
 const { evaluateListingModeration } = require('../utils/listingModeration');
 const { nepalDay, reserveAiCall, refundAiCall, usedToday } = require('../utils/aiQuota');
 const { blendEstimate, marketPriceFor, roundPrice } = require('../utils/priceCheck');
+const { lookupBarcodeProduct } = require('../utils/barcodeLookup');
 const { forgetAiPhotos, rememberAiPhoto } = require('../utils/aiPhotoCache');
 
 const router = express.Router();
@@ -73,6 +78,40 @@ const USED_PRICE_SHARE = { Good: 0.5, Fair: 0.25 };
 // instead of filling the form on its own.
 const UNSURE_BELOW = 70;
 const UNSURE_PHOTO_ISSUES = new Set(['blurry', 'too_dark', 'unclear', 'blank']);
+
+function decodeAiImage(raw, fallbackMime = 'image/jpeg') {
+  let data = '';
+  let mimeType = String(fallbackMime || 'image/jpeg').toLowerCase();
+  if (raw && typeof raw === 'object') {
+    data = String(raw.data || raw.image || '');
+    mimeType = String(raw.mimeType || mimeType).toLowerCase();
+  } else {
+    data = String(raw || '');
+  }
+  const dataUrlMatch = data.match(/^data:([^;]+);base64,(.+)$/i);
+  if (dataUrlMatch) {
+    mimeType = dataUrlMatch[1].toLowerCase();
+    data = dataUrlMatch[2];
+  }
+  data = data.replace(/\s/g, '');
+  if (mimeType === 'image/jpg') mimeType = 'image/jpeg';
+  return { data, mimeType };
+}
+
+function collectDraftPhotos(body, cover) {
+  const incoming = Array.isArray(body?.images) ? body.images : [];
+  const photos = [];
+  const seen = new Set();
+  const push = (photo) => {
+    if (!photo?.data || seen.has(photo.data) || photos.length >= 4) return;
+    if (photo.data.length > 6 * 1024 * 1024) return;
+    seen.add(photo.data);
+    photos.push(photo);
+  };
+  incoming.forEach((item) => push(decodeAiImage(item, 'image/jpeg')));
+  push(cover);
+  return photos;
+}
 
 /** Other items the photo could be, without prohibited ones; categories snap to known names. */
 async function safeAlternatives(alternatives, categories, fallbackCategory) {
@@ -125,7 +164,10 @@ router.post('/listing-suggest', requireAuth, aiLimiter, async (req, res) => {
     if (!data) {
       return res.status(400).json({ message: 'Invalid image data' });
     }
-    if (data.length > 14 * 1024 * 1024) {
+    const draftCombine = req.body?.forShop === true && req.body?.draftCombine === true;
+    const draftPhotos = draftCombine ? collectDraftPhotos(req.body, { data, mimeType }) : [];
+    const draftBytes = draftPhotos.reduce((sum, photo) => sum + photo.data.length, 0);
+    if (draftCombine ? draftBytes > 20 * 1024 * 1024 : data.length > 14 * 1024 * 1024) {
       return res.status(413).json({ message: 'Image too large for AI analysis' });
     }
 
@@ -138,9 +180,20 @@ router.post('/listing-suggest', requireAuth, aiLimiter, async (req, res) => {
     }
     const aiUsage = { used: quota.used, limit: quota.limit };
     const photoSaved = rememberAiPhoto({ userId: req.user._id, data, mimeType });
-    const pixelIssue = await photoPixelIssue(Buffer.from(data, 'base64'));
+    let pixelIssue = await photoPixelIssue(Buffer.from(data, 'base64'));
+    let readableDraftPhotos = draftPhotos;
+    if (draftCombine && draftPhotos.length) {
+      const checked = await Promise.all(
+        draftPhotos.map(async (photo) => ({
+          photo,
+          issue: await photoPixelIssue(Buffer.from(photo.data, 'base64')),
+        }))
+      );
+      readableDraftPhotos = checked.filter((item) => item.issue !== 'blank').map((item) => item.photo);
+      if (readableDraftPhotos.length) pixelIssue = '';
+    }
     // A plain colour has nothing for the AI to read, so it is flagged without spending a call.
-    if (pixelIssue === 'blank') {
+    if (pixelIssue === 'blank' || (draftCombine && draftPhotos.length && !readableDraftPhotos.length)) {
       refundAiCall(req.user._id, quota.day);
       quota = null;
       return res.json({
@@ -162,14 +215,66 @@ router.post('/listing-suggest', requireAuth, aiLimiter, async (req, res) => {
       });
     }
 
+    let fillPhotos = null;
+    let survey = null;
+    if (draftCombine && readableDraftPhotos.length) {
+      try {
+        survey = await surveyDraftPhotos({
+          photos: readableDraftPhotos,
+          userId: String(req.user._id),
+          level,
+        });
+      } catch (surveyError) {
+        console.warn('[ai] draft photo survey:', surveyError.message || surveyError);
+      }
+      fillPhotos = readableDraftPhotos.length > 2
+        ? pickDraftPhotos(readableDraftPhotos, survey)
+        : readableDraftPhotos.slice(0, 2);
+    }
+    const fillCover = fillPhotos?.[0] || { data, mimeType };
+
+    let barcodeFacts = null;
+    const barcodeIndex = draftCombine ? barcodePhotoIndex(survey) : 0;
+    if (barcodeIndex && readableDraftPhotos[barcodeIndex - 1]) {
+      try {
+        const code = await readDraftBarcode({
+          photo: readableDraftPhotos[barcodeIndex - 1],
+          userId: String(req.user._id),
+          level,
+        });
+        if (code) barcodeFacts = await lookupBarcodeProduct(code);
+      } catch (barcodeError) {
+        console.warn('[ai] draft barcode:', barcodeError.message || barcodeError);
+      }
+    }
+
     const { suggestion, model } = await suggestListingFromImage({
-      data,
-      mimeType,
+      data: fillCover.data,
+      mimeType: fillCover.mimeType,
       categories,
       shop: shop ? { type: shop.category, categories: shopCategoryNames } : null,
       userId: String(req.user._id),
       level,
+      photos: fillPhotos && fillPhotos.length > 1 ? fillPhotos.slice(0, 2) : null,
+      deadlineMs: fillPhotos && fillPhotos.length > 1 ? 45000 : undefined,
+      barcodeFacts,
     });
+    if (barcodeFacts?.name && suggestion && !suggestion.imageBlocked) {
+      suggestion.title = barcodeFacts.name.slice(0, 120);
+      if (barcodeFacts.category) suggestion.category = barcodeFacts.category;
+      if (barcodeFacts.brand || barcodeFacts.model) {
+        const detailLines = [
+          barcodeFacts.brand ? `- Company: ${barcodeFacts.brand}` : '',
+          barcodeFacts.model ? `- Model: ${barcodeFacts.model}` : '',
+          ...(barcodeFacts.specs || []).map((line) => `- ${line}`),
+        ].filter(Boolean);
+        if (detailLines.length && !String(suggestion.description || '').includes(barcodeFacts.name)) {
+          suggestion.description = `${suggestion.description || ''}\n\nDetails:\n${detailLines.join('\n')}`.trim();
+        }
+      }
+      suggestion.sku = barcodeFacts.code;
+      if (barcodeFacts.brand) suggestion.brand = barcodeFacts.brand;
+    }
     if (suggestion.safety && !suggestion.safety.allowed) {
       return res.json({
         suggestion: {

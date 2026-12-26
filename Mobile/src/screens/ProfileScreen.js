@@ -22,6 +22,8 @@ import { useAccountStatus } from '../hooks/useAccountStatus';
 import { useAccountSwitch } from '../hooks/useAccountSwitch';
 import AccountStatusCard from '../components/AccountStatusCard';
 import TesterModeButton from '../components/TesterModeButton';
+import { isFieldAgentUser, setAgentMode } from '../utils/agentMode';
+import { resetRoot } from '../navigation/navigationRef';
 import { dateLocale } from '../i18n';
 
 const SELLER_LEVELS = {
@@ -506,6 +508,21 @@ function MemberProfile({ navigation }) {
                 tint: colors.success,
                 bg: resolveColor('colors.iconBackground', colors),
                 onPress: openCallSetup,
+              },
+            ]
+          : []),
+        ...(isFieldAgentUser(user)
+          ? [
+              {
+                label: t('agent.mode'),
+                hint: t('agent.modeHint'),
+                icon: 'walk-outline',
+                tint: colors.primary,
+                bg: resolveColor('colors.iconBackground', colors),
+                onPress: async () => {
+                  await setAgentMode(true);
+                  resetRoot('AgentTabs');
+                },
               },
             ]
           : []),

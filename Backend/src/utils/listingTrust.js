@@ -158,6 +158,28 @@ async function notifySeller(userId, fields) {
   }
 }
 
+const STOCK_ALERT_BELOW = 5;
+
+/** Tell a store seller when stock first drops below 5. Repeat updates while already low stay quiet. */
+async function notifyLowStock(listing, previousStock) {
+  if (!listing || listing.sellerType !== 'shop' || !listing.seller) return;
+  const next = Math.max(0, Math.floor(Number(listing.stock) || 0));
+  const prev = Number(previousStock);
+  if (next >= STOCK_ALERT_BELOW) return;
+  if (Number.isFinite(prev) && prev < STOCK_ALERT_BELOW && prev >= 0) return;
+  const title = next <= 0 ? 'Out of stock' : 'Stock is low';
+  const body = next <= 0
+    ? `${listing.title || 'An item'} is out of stock. Update stock so buyers know it is available.`
+    : `${listing.title || 'An item'} has only ${next} left. Restock before it runs out.`;
+  await notifySeller(listing.seller, {
+    title,
+    body,
+    icon: 'alert-circle-outline',
+    route: 'MyListings',
+    relatedListing: listing._id,
+  });
+}
+
 async function hideListing(listing, reason, message, { notify = true } = {}) {
   const res = await Listing.updateOne(
     { _id: listing._id, status: 'active' },
@@ -486,6 +508,8 @@ module.exports = {
   trustSweep,
   stockReminderSweep,
   confirmAvailable,
+  notifyLowStock,
+  STOCK_ALERT_BELOW,
   liftExpiredSuspensions,
   startListingTrustJobs,
 };

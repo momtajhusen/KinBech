@@ -97,6 +97,8 @@ const listingSchema = new mongoose.Schema(
     matchedKeywords: [{ type: String }],
     heldAt: { type: Date, default: null },
     views: { type: Number, default: 0, index: true },
+    /** Short public code for store listing links, e.g. /s/ab12cde */
+    shareCode: { type: String, default: '', trim: true, lowercase: true },
     /** Set when status first becomes sold — used for sales reports */
     soldAt: { type: Date, default: null, index: true },
     /** Time-boxed promo from referral credits (or future paid boosts) */
@@ -184,5 +186,9 @@ listingSchema.index({ sellerType: 1, status: 1 });
 listingSchema.index({ shopId: 1, status: 1 });
 listingSchema.index({ seller: 1, price: 1, createdAt: -1 });
 listingSchema.index({ seller: 1, createdAt: -1 });
+listingSchema.index(
+  { shareCode: 1 },
+  { unique: true, partialFilterExpression: { shareCode: { $type: 'string', $gt: '' } } }
+);
 
 module.exports = mongoose.model('Listing', listingSchema);

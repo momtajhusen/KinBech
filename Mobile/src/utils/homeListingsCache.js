@@ -46,7 +46,7 @@ export function setHomePlace({ location, coords } = {}) {
   }
   return placeMemory;
 }
-/** @type {{ products: any[], featured: any[], popular: any[], nearby: any[], shops: any[], fetchedAt: number } | null} */
+/** @type {{ products: any[], featured: any[], popular: any[], nearby: any[], sellers: any[], shops: any[], fetchedAt: number } | null} */
 let exploreMemory = null;
 const searchMemory = new Map();
 /** Testers and the public see different catalogs; a cache from the other side is never shown. */
@@ -90,7 +90,8 @@ export function isExploreFresh(maxAgeMs = EXPLORE_TTL_MS) {
     (exploreMemory?.products?.length ||
       exploreMemory?.featured?.length ||
       exploreMemory?.popular?.length ||
-      exploreMemory?.nearby?.length) &&
+      exploreMemory?.nearby?.length ||
+      exploreMemory?.sellers?.length) &&
       Date.now() - exploreMemory.fetchedAt < maxAgeMs
   );
 }
@@ -132,6 +133,7 @@ export function setExploreMemory(payload) {
     featured: payload.featured || [],
     popular: payload.popular || [],
     nearby: payload.nearby || [],
+    sellers: payload.sellers || [],
     shops: payload.shops || exploreMemory?.shops || [],
     audience,
     fetchedAt: Date.now(),

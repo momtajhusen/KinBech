@@ -30,6 +30,13 @@ import { uploadMediaUri } from '../utils/mediaUpload';
 import { pickFromLibrary } from '../utils/pickImage';
 import { SOCIAL_MAX, SOCIAL_PLATFORMS, socialLinkError } from '../utils/socialLinks';
 import { useTheme, useThemedStyles, ThemeStatusBar } from '../theme';
+import {
+  DEFAULT_WATERMARK_SETTINGS,
+  WATERMARK_POSITIONS,
+  WATERMARK_SIZES,
+  readWatermarkSettings,
+  writeWatermarkSettings,
+} from '../utils/shopPhotoWatermark';
 
 const LOGO = 88;
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -115,6 +122,7 @@ export default function EditShopScreen({ navigation }) {
   const [coords, setCoords] = useState(null);
   const [logoUri, setLogoUri] = useState('');
   const [errors, setErrors] = useState({});
+  const [watermark, setWatermark] = useState(DEFAULT_WATERMARK_SETTINGS);
 
   const closeAlert = () => setAlertConfig(null);
   const fail = (title, message) => setAlertConfig(showErrorAlert({ title, message, onConfirm: closeAlert }));
@@ -143,6 +151,15 @@ export default function EditShopScreen({ navigation }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    readWatermarkSettings().then(setWatermark);
+  }, []);
+
+  const saveWatermark = async (patch) => {
+    const next = await writeWatermarkSettings(patch);
+    setWatermark(next);
+  };
 
   const pickImage = async (kind) => {
     try {
@@ -657,6 +674,59 @@ export default function EditShopScreen({ navigation }) {
               {errors.socialLinks ? <Text style={styles.errorText}>{errors.socialLinks}</Text> : null}
             </EditSection>
 
+            <EditSection icon="image-outline" title={t('editShop.watermarkTitle')} subtitle={t('editShop.watermarkSub')}>
+              <View style={styles.switchRow}>
+                <View style={styles.flex1}>
+                  <Text style={styles.switchTitle}>{t('editShop.watermarkToggle')}</Text>
+                  <Text style={styles.switchSub}>{t('editShop.watermarkToggleSub')}</Text>
+                </View>
+                <Switch
+                  value={watermark.enabled}
+                  onValueChange={(enabled) => saveWatermark({ enabled })}
+                  trackColor={{ false: colors.border, true: colors.primary }}
+                  thumbColor="#fff"
+                />
+              </View>
+              {watermark.enabled ? (
+                <>
+                  <Text style={styles.fieldLabel}>{t('editShop.watermarkPosition')}</Text>
+                  <View style={styles.watermarkWrap}>
+                    {WATERMARK_POSITIONS.map((position) => {
+                      const on = watermark.position === position;
+                      return (
+                        <Pressable
+                          key={position}
+                          style={[styles.watermarkChip, on && styles.dayChipActive]}
+                          onPress={() => saveWatermark({ position })}
+                        >
+                          <Text style={[styles.dayText, on && styles.dayTextActive]}>
+                            {t(`editShop.watermarkPositions.${position}`)}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <Text style={styles.fieldLabel}>{t('editShop.watermarkSize')}</Text>
+                  <View style={styles.watermarkWrap}>
+                    {WATERMARK_SIZES.map((size) => {
+                      const on = watermark.size === size;
+                      return (
+                        <Pressable
+                          key={size}
+                          style={[styles.watermarkChip, on && styles.dayChipActive]}
+                          onPress={() => saveWatermark({ size })}
+                        >
+                          <Text style={[styles.dayText, on && styles.dayTextActive]}>
+                            {t(`editShop.watermarkSizes.${size}`)}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </>
+              ) : null}
+            </EditSection>
+
             <Pressable style={styles.verifyCard} onPress={() => navigation.navigate(ROUTES.SHOP_VERIFICATION)}>
               <View style={[styles.verifyIcon, { backgroundColor: `${verifyColor}1A` }]}>
                 <Icon name={verify.icon} size={18} color={verifyColor} />
@@ -980,6 +1050,20 @@ const createStyles = (colors) => ({
     marginTop: 1,
     fontSize: 11.5,
     color: colors.textMuted,
+  },
+  watermarkWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 8,
+  },
+  watermarkChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
   },
   verifyCard: {
     flexDirection: 'row',

@@ -1,4 +1,4 @@
-export const LEGAL_LAST_UPDATED = '29 October 2026';
+export const LEGAL_LAST_UPDATED = '26 December 2026';
 
 export const LEGAL_COMPANY = {
   name: 'KinBech Pvt. Ltd.',
@@ -63,9 +63,9 @@ export const APP_PERMISSIONS = [
     android: 'CAMERA',
     ios: 'NSCameraUsageDescription',
     required: false,
-    when: 'When you take a listing or profile photo, or record a short listing video (max 30 seconds)',
-    why: 'Let you photograph items and record one short product video inside the app.',
-    data: 'Only the photos and video you capture and choose to post are uploaded.',
+    when: 'When you take a listing or profile photo, record a short listing video (max 30 seconds), scan a shop check-in QR, or scan a store QR on the wall',
+    why: 'Let you photograph items, record one short product video, check in at a shop, and open a store from its QR.',
+    data: 'Only the photos and video you capture and choose to post are uploaded. QR scans stay on the phone and open the matching shop.',
     optional: true,
   },
   {
@@ -138,7 +138,7 @@ export const LEGAL_DOCUMENTS = {
       },
       {
         title: '2. Information you give us',
-        body: 'Account: from Google sign-in — your Google account ID, email, name, and profile photo; plus an optional phone number, bio, city/district, seller type (individual, shop, or both), and preferences (language, theme, notification toggles, daily updates, visibility settings). Shops: shop name, logo, cover photo, address, opening hours, products, payment methods the shop accepts, and — if you request a verified badge — PAN/VAT number and business documents. Listings: titles, descriptions, prices, categories, photos, an optional short video, variants and stock, meetup preferences, and listing location. Communication: chat messages, voice messages, meetup details, call records (who called, when, and how long — never the call audio), reviews, reports, blocks, and support tickets. Payments: payment methods you save so buyers can pay you (eSewa, Khalti, IME Pay, bank, cash), and records of posting plans you buy (see section 10). Invites: who invited you with a referral code, if anyone.',
+        body: 'Account: from Google sign-in — your Google account ID, email, name, and profile photo; plus an optional phone number, bio, city/district, seller type (individual, shop, or both), and preferences (language, theme, notification toggles, daily updates, visibility settings). Shops: shop name, logo, cover photo, address, opening hours, products, payment methods the shop accepts, and — if you request a verified badge — PAN/VAT number and business documents. Listings: titles, descriptions, prices, categories, photos, an optional short video, variants and stock, meetup preferences, and listing location. Communication: chat messages, voice messages, meetup details, call records (who called, when, and how long — never the call audio), reviews, reports, blocks, and support tickets. Payments: payment methods you save so buyers can pay you (eSewa, Khalti, IME Pay, bank, cash), and records of posting plans you buy (see section 10). Invites: who invited you with a referral code, if anyone. Field visits: if a KinBech field agent visits a shop, we record the shopkeeper name and phone the agent notes, visit photos, GPS at the start and end of the visit, and the shopkeeper\'s interest notes. That name and phone are shown only to the visiting agent and Super Admin, not on the public shop page.',
       },
       {
         title: '3. Information collected automatically',
@@ -150,7 +150,7 @@ export const LEGAL_DOCUMENTS = {
       },
       {
         title: '5. Location data',
-        body: 'If you tap "Use Current Location" we request foreground ("When In Use") location permission, turn it into a city/district, and may store coordinates on your profile, listing, or shop. On Home and Explore, your location is sent with the request to find and sort nearby listings; it is not saved to your profile unless you save it. Other users see only the area you choose to show, never your exact coordinates. Turn off "Show location" in Privacy & Security to hide your area, or revoke the permission in device Settings → KinBech → Location.',
+        body: 'If you tap "Use Current Location" we request foreground ("When In Use") location permission, turn it into a city/district, and may store coordinates on your profile, listing, or shop. On Home and Explore, your location is sent with the request to find and sort nearby listings; it is not saved to your profile unless you save it. Other users see only the area you choose to show, never your exact coordinates. Turn off "Show location" in Privacy & Security to hide your area, or revoke the permission in device Settings → KinBech → Location. Field agents also save GPS when they start and submit a shop visit, so Super Admin can see whether the visit happened at the shop.',
       },
       {
         title: '6. Live activity',
@@ -186,7 +186,7 @@ export const LEGAL_DOCUMENTS = {
       },
       {
         title: '14. Staff access',
-        body: 'Only authorised KinBech staff can open the admin tools, and each staff member sees only the areas their role needs. Staff may view account details, listings, reports, flagged chats, payments, and live activity to support you, keep the marketplace safe, and verify shops. Every admin action is recorded in an audit log. KinBech Support may call you inside the app about a report or ticket.',
+        body: 'Only authorised KinBech staff can open the admin tools, and each staff member sees only the areas their role needs. Staff may view account details, listings, reports, flagged chats, payments, and live activity to support you, keep the marketplace safe, and verify shops. Super Admin can also see field-agent visits, including shopkeeper name and phone noted during onboarding. Every admin action is recorded in an audit log. KinBech Support may call you inside the app about a report or ticket.',
       },
       {
         title: '15. Data retention & deletion',

@@ -103,7 +103,9 @@
     "chatFailedTitle": "च्याट सुरु भएन",
     "tapToViewVideo": "भिडियो हेर्न थिच्नुहोस्",
     "videoPreview": "भिडियो प्रिभ्यु",
-    "noPreview": "प्रिभ्यु छैन"
+    "noPreview": "प्रिभ्यु छैन",
+    "share": "सूची सेयर गर्नुहोस्",
+    "shareFailed": "सेयर लिंक बन्न सकेन"
   },
   "settings": {
     "title": "सेटिङ",

@@ -1,6 +1,7 @@
 const Shop = require('../models/Shop');
 const Listing = require('../models/Listing');
 const Chat = require('../models/Chat');
+const Message = require('../models/Message');
 const {
   parsePeriod,
   getShopAnalyticsSummary,
@@ -8,6 +9,11 @@ const {
   buildPerformanceReport,
   getShopCustomerAndCategoryInsights,
 } = require('../utils/shopAnalytics');
+const {
+  buildShopSalesReport,
+  buildSalesReportPdf,
+  buildSalesReportXlsx,
+} = require('../utils/shopSalesReport');
 
 async function getOwnedShop(userId) {
   return Shop.findOne({ owner: userId, status: 'active' });
@@ -106,9 +112,58 @@ async function getMyShopAnalytics(req, res, next) {
         (acc, row) => ({
           profileViews: acc.profileViews + row.profileViews,
           listingViews: acc.listingViews + row.listingViews,
+          calls: acc.calls + (row.calls || 0),
         }),
-        { profileViews: 0, listingViews: 0 },
+        { profileViews: 0, listingViews: 0, calls: 0 },
       );
+
+    const todayKey = new Date();
+    todayKey.setUTCHours(0, 0, 0, 0);
+    const todayRow = summaryFull.chart.find((row) => row.date === todayKey.toISOString().slice(0, 10)) || {};
+    let todayCalls = Number(todayRow.calls) || 0;
+    const callByListing = {};
+    if (listingIds.length) {
+      const callAgg = await Message.aggregate([
+        { $match: { kind: 'call', createdAt: { $gte: todayKey } } },
+        { $lookup: { from: 'chats', localField: 'chat', foreignField: '_id', as: 'chatDoc' } },
+        { $unwind: '$chatDoc' },
+        { $match: { 'chatDoc.listing': { $in: listingIds } } },
+        { $group: { _id: '$chatDoc.listing', count: { $sum: 1 } } },
+      ]);
+      callAgg.forEach((row) => {
+        callByListing[String(row._id)] = row.count;
+      });
+      const counted = callAgg.reduce((sum, row) => sum + row.count, 0);
+      if (counted > todayCalls) todayCalls = counted;
+    }
+    const inquiryToday = {};
+    if (listingIds.length) {
+      const todayChats = await Chat.aggregate([
+        { $match: { listing: { $in: listingIds }, createdAt: { $gte: todayKey } } },
+        { $group: { _id: '$listing', count: { $sum: 1 } } },
+      ]);
+      todayChats.forEach((row) => {
+        inquiryToday[String(row._id)] = row.count;
+      });
+    }
+    const hotItem = [...listings]
+      .filter((listing) => listing.status === 'active')
+      .map((listing) => {
+        const id = String(listing._id);
+        const calls = callByListing[id] || 0;
+        const inquiries = inquiryToday[id] || 0;
+        return {
+          id: listing._id,
+          title: listing.title,
+          photos: listing.photos || [],
+          price: listing.price,
+          views: Number(listing.views) || 0,
+          calls,
+          inquiries,
+          score: calls * 4 + inquiries * 3 + Math.min(Number(listing.views) || 0, 50) * 0.05,
+        };
+      })
+      .sort((a, b) => b.score - a.score || b.views - a.views)[0] || null;
 
     const activeListings = listings.filter((l) => l.status === 'active').length;
     const soldListings = listings.filter((l) => l.status === 'sold').length;
@@ -210,6 +265,7 @@ async function getMyShopAnalytics(req, res, next) {
         profileViews: periodViews.profileViews,
         showroomVisits: (Number(shop.showroomVisits) || 0) + (Number(req.user?.showroomVisits) || 0),
         listingViews: periodViews.listingViews || totalListingViews,
+        calls: periodViews.calls || 0,
         totalInquiries: periodInquiries,
         totalInquiriesAllTime,
         activeListings,
@@ -239,7 +295,79 @@ async function getMyShopAnalytics(req, res, next) {
       conversionReport,
       customerInsights,
       categoryPerformance,
+      today: {
+        listingViews: Number(todayRow.listingViews) || 0,
+        profileViews: Number(todayRow.profileViews) || 0,
+        inquiries: Number(todayRow.inquiries) || Object.values(inquiryToday).reduce((sum, n) => sum + n, 0),
+        calls: todayCalls,
+        hotItem: hotItem
+          ? {
+              id: hotItem.id,
+              title: hotItem.title,
+              photos: hotItem.photos,
+              price: hotItem.price,
+              views: hotItem.views,
+              calls: hotItem.calls,
+              inquiries: hotItem.inquiries,
+            }
+          : null,
+      },
     });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function loadReport(req, res) {
+  const shop = await getOwnedShop(req.user._id);
+  if (!shop) {
+    res.status(404).json({ message: 'Shop not found' });
+    return null;
+  }
+  try {
+    return await buildShopSalesReport(shop, req.query.month);
+  } catch (error) {
+    if (error.status) {
+      res.status(error.status).json({ message: error.message });
+      return null;
+    }
+    throw error;
+  }
+}
+
+async function getMyShopSalesReport(req, res, next) {
+  try {
+    const report = await loadReport(req, res);
+    if (!report) return;
+    res.json(report);
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function downloadMyShopSalesReportPdf(req, res, next) {
+  try {
+    const report = await loadReport(req, res);
+    if (!report) return;
+    const buffer = await buildSalesReportPdf(report);
+    const safeName = String(report.shop.name || 'store').replace(/[^\w\-]+/g, '-').slice(0, 40);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeName}-${report.month}-sales.pdf"`);
+    res.send(buffer);
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function downloadMyShopSalesReportXlsx(req, res, next) {
+  try {
+    const report = await loadReport(req, res);
+    if (!report) return;
+    const buffer = buildSalesReportXlsx(report);
+    const safeName = String(report.shop.name || 'store').replace(/[^\w\-]+/g, '-').slice(0, 40);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeName}-${report.month}-sales.xlsx"`);
+    res.send(buffer);
   } catch (error) {
     next(error);
   }
@@ -247,4 +375,7 @@ async function getMyShopAnalytics(req, res, next) {
 
 module.exports = {
   getMyShopAnalytics,
+  getMyShopSalesReport,
+  downloadMyShopSalesReportPdf,
+  downloadMyShopSalesReportXlsx,
 };

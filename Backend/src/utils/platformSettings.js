@@ -1,4 +1,5 @@
 const PlatformSettings = require('../models/PlatformSettings');
+const { presentFieldAgents } = require('./fieldAgents');
 
 const DEFAULTS = {
   listingExpiryDays: 0,
@@ -70,6 +71,7 @@ function present(doc) {
     shopDailyListings: Number(doc?.shopDailyListings) || 0,
     referral: presentReferral(doc?.referral || {}),
     boostPlans: presentBoostPlans(doc?.boostPlans || {}),
+    fieldAgents: presentFieldAgents(doc?.fieldAgents || {}),
   };
 }
 
@@ -145,6 +147,12 @@ async function savePlatformSettings(input) {
     }
     if (!Object.values(tiers).some((tier) => tier.active)) throw badRequest('Keep at least one boost tier on');
     update.boostPlans = { tiers };
+  }
+  if (input.fieldAgents !== undefined) {
+    const current = presentFieldAgents(
+      (await PlatformSettings.findOne({ key: 'platform' }).select('fieldAgents').lean())?.fieldAgents || {}
+    );
+    update.fieldAgents = presentFieldAgents({ ...current, ...(input.fieldAgents || {}) });
   }
   const doc = await PlatformSettings.findOneAndUpdate(
     { key: 'platform' },

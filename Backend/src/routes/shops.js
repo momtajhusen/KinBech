@@ -15,7 +15,12 @@ const {
 const { requireAuth, requireScope, optionalAuth } = require('../middleware/auth');
 const { getVerificationQueue, decideVerification } = require('../controllers/adminShopVerificationController');
 const { auditRoute } = require('../utils/audit');
-const { getMyShopAnalytics } = require('../controllers/shopAnalyticsController');
+const {
+  getMyShopAnalytics,
+  getMyShopSalesReport,
+  downloadMyShopSalesReportPdf,
+  downloadMyShopSalesReportXlsx,
+} = require('../controllers/shopAnalyticsController');
 const {
   getMyShopStorefront,
   downloadMyShopStorefrontQr,
@@ -29,6 +34,9 @@ router.post('/', requireAuth, createShop);
 router.get('/mine', requireAuth, getMyShop);
 router.get('/mine/categories', requireAuth, getMyShopCategories);
 router.get('/mine/analytics', requireAuth, getMyShopAnalytics);
+router.get('/mine/sales-report', requireAuth, getMyShopSalesReport);
+router.get('/mine/sales-report.pdf', requireAuth, downloadMyShopSalesReportPdf);
+router.get('/mine/sales-report.xlsx', requireAuth, downloadMyShopSalesReportXlsx);
 router.get('/mine/storefront', requireAuth, getMyShopStorefront);
 router.get('/mine/storefront/qr.png', requireAuth, downloadMyShopStorefrontQr);
 router.get('/mine/storefront/banner.pdf', requireAuth, downloadMyShopStorefrontBannerPdf);

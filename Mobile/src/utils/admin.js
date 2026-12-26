@@ -13,6 +13,8 @@ export const ADMIN_ROUTES = new Set([
   'AdminTesters',
   'AdminScam',
   'AdminLive',
+  'AdminFieldAgents',
+  'AdminFieldAgentDetail',
 ]);
 
 /** Tap-to-fill reasons for rejecting or removing a listing; the seller reads them as written. */

@@ -449,6 +449,7 @@
     "pinnedSub": "Quick access to your favourites",
     "allStores": "All Stores",
     "allStoresSub": "Browse all available sellers",
+    "allStoresSubNear": "Closest to you first",
     "sellersNearYou_one": "{{count}} seller near you",
     "sellersNearYou_other": "{{count}} sellers near you",
     "searchPlaceholder": "Search sellers, stores or products...",
@@ -970,6 +971,23 @@
     "typeInstead": "Type instead",
     "searchGuess": "Search \"{{product}}\"",
     "browseInstead": "Or browse a category"
+  },
+  "qrScan": {
+    "button": "Scan store QR",
+    "title": "Scan store QR",
+    "subtitle": "Point at the QR on the shop wall",
+    "cameraTitle": "Camera access needed",
+    "cameraBody": "Allow the camera so you can scan a shop QR and open that store.",
+    "allowCamera": "Allow camera",
+    "pointAtQr": "Point at the shop QR",
+    "torch": "Flashlight",
+    "opening": "Opening the store…",
+    "notStoreQr": "This is not a KinBech store QR.",
+    "checkInQr": "This is a check-in QR. Open Check-in from Profile to scan it.",
+    "shopMissing": "That store is not available.",
+    "howWall": "Find the QR on the shop wall",
+    "howScan": "Scan it with KinBech",
+    "howOpen": "The store profile opens"
   },
   "dealAreaMap": {
     "title": "Local Deal Map",

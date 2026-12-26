@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-nativ
 import { useTranslation } from 'react-i18next';
 import { useTheme, useThemedStyles } from '../theme';
 import { VoiceSearchToggle } from './VoiceHost';
+import { QrScanButton } from './QrScanButton';
 
 const createStyles = (colors) => ({
   container: {
@@ -68,6 +69,7 @@ const SearchBar = forwardRef(function SearchBar({
   onBlur,
   loading = false,
   focused = false,
+  qrScan = false,
 }, ref) {
   const { t } = useTranslation();
   const placeholder = placeholderProp ?? t('searchBar.placeholder');
@@ -75,6 +77,7 @@ const SearchBar = forwardRef(function SearchBar({
   const styles = useThemedStyles(createStyles);
 
   const voiceButton = voice ? <VoiceSearchToggle /> : null;
+  const qrButton = qrScan ? <QrScanButton size={28} /> : null;
 
   const filterButton = onFilterPress ? (
     <Pressable onPress={onFilterPress} hitSlop={8} style={styles.filterBtn}>
@@ -94,6 +97,7 @@ const SearchBar = forwardRef(function SearchBar({
           <Icon name="search-outline" size={18} color={colors.textMuted} />
           <Text style={styles.placeholder} numberOfLines={1}>{placeholder}</Text>
         </Pressable>
+        {qrButton}
         {voiceButton}
         {filterButton}
       </View>
@@ -130,6 +134,7 @@ const SearchBar = forwardRef(function SearchBar({
           <Icon name="close-circle" size={18} color={colors.textMuted} />
         </Pressable>
       ) : null}
+      {qrButton}
       {voiceButton}
       {filterButton}
     </View>

@@ -22,6 +22,10 @@ const {
   confirmAllStock,
   getSimilarProducts,
   checkOwnDuplicate,
+  bulkImportListings,
+  getLocationPriceRange,
+  getListingShareLink,
+  resolveShareCode,
 } = require('../controllers/listingController');
 const { requireAuth, requireScope, optionalAuth } = require('../middleware/auth');
 const { auditRoute } = require('../utils/audit');
@@ -37,12 +41,15 @@ router.get('/category-counts', optionalAuth, getCategoryCounts);
 router.get('/related', optionalAuth, getRelatedListings);
 router.post('/similar', requireAuth, aiLimiter, getSimilarProducts);
 router.post('/duplicate-check', requireAuth, aiLimiter, checkOwnDuplicate);
+router.get('/price-range', requireAuth, getLocationPriceRange);
+router.get('/share/:code', resolveShareCode);
 
 // Named routes MUST be registered before /:id
 router.get('/mine/categories', requireAuth, getMyCategoryUsage);
 router.get('/mine/interests', requireAuth, getMyInterests);
 router.get('/mine', requireAuth, getMyListings);
 router.post('/mine/confirm-stock', requireAuth, confirmAllStock);
+router.post('/mine/bulk-import', requireAuth, bulkImportListings);
 router.get('/purchases', requireAuth, getMyPurchases);
 router.get('/admin/all', requireScope('listings'), getAllListingsAdmin);
 
@@ -51,6 +58,7 @@ router.post('/:id/view', optionalAuth, incrementView);
 router.post('/:id/feature', requireAuth, featureListing);
 router.post('/:id/still-available', requireAuth, confirmListingAvailable);
 router.post('/:id/stock', requireAuth, updateListingStock);
+router.get('/:id/share-link', requireAuth, getListingShareLink);
 
 // Protected routes
 router.post('/', requireAuth, createListing);

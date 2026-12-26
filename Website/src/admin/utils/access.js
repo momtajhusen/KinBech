@@ -28,6 +28,7 @@ export const PAGE_SCOPES = {
   'check-in-rewards': 'settings',
   leaderboard: 'settings',
   'meetup-spots': 'moderation',
+  'field-agents': 'shops',
   settings: 'settings',
   activity: 'audit',
 };

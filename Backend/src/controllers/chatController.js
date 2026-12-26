@@ -1089,6 +1089,17 @@ async function recordCallHistory(chat, endedBy, forcedStatus) {
     kind: 'call',
     call: { status, durationSec },
   });
+  const callListingId = chat.listing?._id || chat.listing;
+  if (callListingId) {
+    Listing.findById(callListingId)
+      .select('shopId sellerType')
+      .lean()
+      .then((row) => {
+        if (row?.sellerType === 'shop' && row.shopId) return recordShopMetric(row.shopId, 'calls');
+        return null;
+      })
+      .catch(() => {});
+  }
   await Chat.updateOne(
     { _id: chat._id },
     {

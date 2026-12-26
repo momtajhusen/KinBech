@@ -10,6 +10,7 @@ import {
   Modal,
   Pressable,
   ScrollView,
+  Share,
   Text,
   View,
 } from 'react-native';
@@ -558,17 +559,44 @@ export default function ItemDetailScreen({ navigation, route }) {
               <Pressable style={styles.headerBtn} onPress={() => navigation.goBack()} hitSlop={10}>
                 <Icon name="chevron-back" size={22} color="#fff" />
               </Pressable>
-              <Pressable
-                style={styles.headerBtn}
-                onPress={() => listingId && toggle(listingId)}
-                hitSlop={10}
-              >
-                <Icon
-                  name={isSaved(listingId) ? 'heart' : 'heart-outline'}
-                  size={20}
-                  color={isSaved(listingId) ? colors.danger : '#fff'}
-                />
-              </Pressable>
+              <View style={styles.headerActions}>
+                {listing?.sellerType === 'shop' && listingId ? (
+                  <Pressable
+                    style={styles.headerBtn}
+                    onPress={async () => {
+                      const { data, error } = await api.getListingShareLink(listingId);
+                      if (error || !data?.url) {
+                        Alert.alert(t('item.shareFailed'), error || t('item.shareFailed'));
+                        return;
+                      }
+                      try {
+                        await Share.share({
+                          message: `${listing.title || t('item.fallbackTitle')}\n${data.url}`,
+                          url: data.url,
+                          title: listing.title || t('item.fallbackTitle'),
+                        });
+                      } catch {
+                        /* dismissed */
+                      }
+                    }}
+                    hitSlop={10}
+                    accessibilityLabel={t('item.share')}
+                  >
+                    <Icon name="share-social-outline" size={18} color="#fff" />
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  style={styles.headerBtn}
+                  onPress={() => listingId && toggle(listingId)}
+                  hitSlop={10}
+                >
+                  <Icon
+                    name={isSaved(listingId) ? 'heart' : 'heart-outline'}
+                    size={20}
+                    color={isSaved(listingId) ? colors.danger : '#fff'}
+                  />
+                </Pressable>
+              </View>
             </View>
 
             {hasThumbs ? (
@@ -997,6 +1025,11 @@ const createStyles = (colors) => ({
   root: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   headerBtn: {
     width: 40,

@@ -449,6 +449,7 @@
     "pinnedSub": "पसंदीदा दुकानें जल्दी खोलें",
     "allStores": "सभी दुकानें",
     "allStoresSub": "सभी उपलब्ध विक्रेता देखें",
+    "allStoresSubNear": "नज़दीकी पहले",
     "sellersNearYou_one": "आपके पास {{count}} विक्रेता",
     "sellersNearYou_other": "आपके पास {{count}} विक्रेता",
     "searchPlaceholder": "विक्रेता, दुकान या सामान खोजें...",
@@ -970,6 +971,23 @@
     "typeInstead": "टाइप करें",
     "searchGuess": "\"{{product}}\" खोजें",
     "browseInstead": "या कोई श्रेणी देखें"
+  },
+  "qrScan": {
+    "button": "दुकान QR स्कैन करें",
+    "title": "दुकान QR स्कैन",
+    "subtitle": "दुकान की दीवार वाले QR पर कैमरा रखें",
+    "cameraTitle": "कैमरा अनुमति चाहिए",
+    "cameraBody": "दुकान का QR स्कैन करके स्टोर खोलने के लिए कैमरा अनुमति दें।",
+    "allowCamera": "कैमरा अनुमति दें",
+    "pointAtQr": "दुकान के QR पर कैमरा रखें",
+    "torch": "फ्लैशलाइट",
+    "opening": "स्टोर खुल रहा है…",
+    "notStoreQr": "यह KinBech दुकान का QR नहीं है।",
+    "checkInQr": "यह चेक-इन QR है। इसे स्कैन करने के लिए प्रोफ़ाइल से चेक-इन खोलें।",
+    "shopMissing": "यह स्टोर उपलब्ध नहीं है।",
+    "howWall": "दुकान की दीवार पर QR देखें",
+    "howScan": "KinBech से स्कैन करें",
+    "howOpen": "स्टोर प्रोफ़ाइल खुल जाएगी"
   },
   "dealAreaMap": {
     "title": "आसपास की डील मैप",

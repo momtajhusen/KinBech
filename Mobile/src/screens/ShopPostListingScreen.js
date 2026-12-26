@@ -41,6 +41,20 @@ import { analysedPhotoKey, useListingAiFill } from '../hooks/useListingAiFill';
 import PostQuotaBanner from '../components/PostQuotaBanner';
 import TesterModeButton from '../components/TesterModeButton';
 import PostLimitModal from '../components/PostLimitModal';
+import ShopDraftCapture from '../components/ShopDraftCapture';
+import ShopWatermarkCanvas from '../components/ShopWatermarkCanvas';
+import { maybeWatermarkDraftPhoto, waitForDraftWatermarks } from '../utils/shopPhotoWatermark';
+import { draftHasPrice } from '../services/publishShopDraft';
+import {
+  enqueueListingDraft,
+  getListingDraft,
+  loadListingDrafts,
+  readDraftMode,
+  removeListingDraft,
+  subscribeListingDrafts,
+  writeDraftMode,
+} from '../utils/listingDrafts';
+import { startListingDraftWorker } from '../services/listingDraftWorker';
 import { usePostQuota } from '../hooks/usePostQuota';
 import useOwnDuplicateCheck from '../hooks/useOwnDuplicateCheck';
 import {
@@ -153,10 +167,13 @@ function variantsFromListing(listing) {
 }
 
 /** Pass `editListing` (a loaded listing) to reuse this form for editing. */
-export default function ShopPostListingScreen({ navigation, editListing = null }) {
+export default function ShopPostListingScreen({ navigation, route, editListing = null }) {
   const { t } = useTranslation();
   const listingId = editListing?.id || editListing?._id || null;
   const isEdit = Boolean(listingId);
+  // Draft mode is only for a new store listing, never edit and never individual sellers.
+  const draftReviewId = !isEdit ? route?.params?.draftId || null : null;
+  const canUseDraftMode = !isEdit && !draftReviewId;
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -185,11 +202,18 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
   const brandRef = useRef(null);
   const skuRef = useRef(null);
   const [pickingIndex, setPickingIndex] = useState(null);
+  const [draftMode, setDraftMode] = useState(false);
+  const [draftCount, setDraftCount] = useState(0);
+  const draftPhotoKeysRef = useRef([]);
   const [photos, setPhotos] = useState(() =>
     isEdit
       ? hydrateMediaSlotsFromUris(editListing.photos || [], { includeVideoSlot: true })
       : []
   );
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
+  const markedPhotosRef = useRef({});
+  const draftCapture = canUseDraftMode && draftMode;
   const [submitting, setSubmitting] = useState(false);
   const [alertConfig, setAlertConfig] = useState(null);
   const [userShop, setUserShop] = useState(() =>
@@ -217,6 +241,7 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
   const [stock, setStock] = useState(isEdit ? String(editListing.stock ?? 1) : '1');
   const [brand, setBrand] = useState(editListing?.brand || '');
   const [sku, setSku] = useState(editListing?.sku || '');
+  const [priceRange, setPriceRange] = useState(null);
   const [isOnSale, setIsOnSale] = useState(Boolean(editListing?.isOnSale));
   const [selectedShopId, setSelectedShopId] = useState(null);
   const [hasVariants, setHasVariants] = useState(Boolean(editListing?.hasVariants));
@@ -253,6 +278,74 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
     setLimitModal(true);
     return true;
   }, [isEdit, quotaBlocked, reloadQuota]);
+
+  useEffect(() => {
+    const query = title.trim();
+    if (draftCapture || query.length < 3) {
+      setPriceRange(null);
+      return undefined;
+    }
+    let active = true;
+    const timer = setTimeout(() => {
+      api.getLocationPriceRange({
+        title: query,
+        category,
+        city: userShop?.location || '',
+        excludeId: listingId || '',
+      }).then(({ data }) => {
+        if (active) setPriceRange(data?.count ? data : null);
+      }).catch(() => {
+        if (active) setPriceRange(null);
+      });
+    }, 450);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [title, category, draftCapture, userShop?.location, listingId]);
+
+  useEffect(() => {
+    if (!canUseDraftMode) return undefined;
+    let active = true;
+    readDraftMode().then((on) => {
+      if (active) setDraftMode(on);
+    });
+    const unsubscribe = subscribeListingDrafts((list) => {
+      if (active) setDraftCount(list.length);
+    });
+    startListingDraftWorker();
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [canUseDraftMode]);
+
+  useEffect(() => {
+    if (!draftReviewId) return undefined;
+    let active = true;
+    loadListingDrafts().then(() => {
+      if (!active) return;
+      const draft = getListingDraft(draftReviewId);
+      if (!draft) return;
+      setPhotos(hydrateMediaSlotsFromUris(draft.photoUris || [], { includeVideoSlot: false }));
+      const form = draft.form || {};
+      if (form.title) setTitle(form.title);
+      if (form.description) setDescription(form.description);
+      if (Array.isArray(form.searchWords)) setSearchWords(form.searchWords);
+      if (form.category) {
+        categoryTouchedRef.current = true;
+        setCategory(form.category);
+      }
+      if (form.condition) setCondition(form.condition);
+      if (form.price) setPrice(String(form.price));
+      if (form.stock) setStock(String(form.stock));
+      if (form.scheduledAt) setScheduleAt(new Date(form.scheduledAt));
+      draftPhotoKeysRef.current = draft.photoKeys || [];
+    });
+    return () => {
+      active = false;
+    };
+  }, [draftReviewId]);
 
   useEffect(() => {
     let active = true;
@@ -406,7 +499,7 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
 
   const pickPhoto = useCallback(async (index) => {
     if (index !== 0 && !requireCover()) return;
-    if (index === 0 && !mainPhoto && (await checkPostLimit())) return;
+    if (!draftCapture && index === 0 && !mainPhoto && (await checkPostLimit())) return;
     setPickingIndex(index);
     let pickedUri = null;
     try {
@@ -422,6 +515,15 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
         next[index] = { id: `${Date.now()}-${index}`, uri, type: 'image' };
         return next.slice(0, MAX_MEDIA_SLOTS);
       });
+      if (draftCapture) {
+        maybeWatermarkDraftPhoto(uri, userShop).then((marked) => {
+          if (!marked || marked === uri) return;
+          markedPhotosRef.current[uri] = marked;
+          setPhotos((prev) =>
+            prev.map((item, slot) => (slot === index && item?.uri === uri ? { ...item, uri: marked } : item))
+          );
+        });
+      }
     } catch (error) {
       console.error('Error picking photo:', error);
       setAlertConfig(
@@ -434,7 +536,7 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
     } finally {
       setPickingIndex(null);
     }
-    if (index === 0 && pickedUri && !isEdit) {
+    if (index === 0 && pickedUri && !isEdit && !draftCapture) {
       // Open the keyboard for price only once AI is done, so it does not jump while the photo is read.
       const focusPrice = () => {
         if (priceTextRef.current.trim() || holdFocusRef.current || TextInput.State?.currentlyFocusedInput?.()) return;
@@ -448,7 +550,7 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
         });
       }
     }
-  }, [requireCover, clearFieldError, revealField, priceAnchorRef, priceRef, ai, isEdit, mainPhoto, checkPostLimit]);
+  }, [requireCover, clearFieldError, revealField, priceAnchorRef, priceRef, ai, isEdit, mainPhoto, checkPostLimit, draftCapture, userShop]);
 
   const focusEmptyPrice = () =>
     setTimeout(() => {
@@ -486,7 +588,7 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
 
   const removePhoto = (index) => {
     // Details come from the cover, so a new post starts over without it.
-    if (index === 0 && !isEdit) {
+    if (index === 0 && !isEdit && !draftCapture) {
       resetForm();
       return;
     }
@@ -667,7 +769,7 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
       isOnSale,
       hasVariants,
       ...(imageFlag ? { imageFlag } : {}),
-      aiPhotoKeys: ai.sessionPhotoKeys(),
+      aiPhotoKeys: draftReviewId ? draftPhotoKeysRef.current : ai.sessionPhotoKeys(),
       ...(repeatCheck.duplicate && !isEdit ? { confirmDuplicate: true } : {}),
       ...(canSchedule && (scheduleAt || isEdit) ? { scheduledAt: scheduleAt ? scheduleAt.toISOString() : null } : {}),
     };
@@ -706,7 +808,10 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
     const { data, error } = await api.createListing(payload);
 
     setSubmitting(false);
-    if (!error && data?.listing) ai.endSession({ remote: false });
+    if (!error && data?.listing) {
+      ai.endSession({ remote: false });
+      if (draftReviewId) removeListingDraft(draftReviewId);
+    }
     if (data?.code === 'POSSIBLE_DUPLICATE' && data.existing) {
       repeatCheck.show(data.existing);
       setConfirmOpen(true);
@@ -794,6 +899,39 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
     };
   };
 
+  const toggleDraftMode = (on) => {
+    if (!canUseDraftMode) return;
+    setDraftMode(on);
+    writeDraftMode(on);
+    setFieldErrors({});
+  };
+
+  const queueDraftAndReset = async (draftMeta = {}) => {
+    await waitForDraftWatermarks();
+    const uris = photosRef.current
+      .map((item) => (item?.uri ? markedPhotosRef.current[item.uri] || item.uri : ''))
+      .filter(Boolean);
+    if (!uris.length) {
+      setFieldErrors((current) => ({ ...current, photo: t('shopDraft.needCover') }));
+      return;
+    }
+    if (!draftHasPrice({ price: draftMeta.price })) {
+      setFieldErrors((current) => ({ ...current, price: t('shopDraft.needPriceNext') }));
+      return;
+    }
+    enqueueListingDraft({
+      photoUris: uris,
+      shopId: selectedShopId,
+      price: draftMeta.price,
+      stock: draftMeta.stock,
+    });
+    startListingDraftWorker();
+    markedPhotosRef.current = {};
+    setPhotos([]);
+    setFieldErrors({});
+    setPickingIndex(null);
+  };
+
   const handleDelete = () => {
     if (!listingId) return;
     Alert.alert(t('postListing.deleteProductTitle'), t('postListing.deleteProductBody'), [
@@ -817,6 +955,7 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
 
   return (
     <View style={styles.root}>
+      <ShopWatermarkCanvas />
       <ThemeStatusBar variant="header" />
       <CompactHeader
         insets={insets}
@@ -857,6 +996,52 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
             <PostQuotaBanner quota={quota} onUpgrade={() => navigation.navigate(ROUTES.SUBSCRIPTION)} />
           ) : null}
 
+          {canUseDraftMode ? (
+            <Pressable style={styles.bulkImportBtn} onPress={() => navigation.navigate(ROUTES.SHOP_BULK_IMPORT)}>
+              <Icon name="cloud-upload-outline" size={18} color={colors.primary} />
+              <View style={styles.draftSwitchCopy}>
+                <Text style={styles.draftSwitchTitle}>{t('shopBulk.entry')}</Text>
+                <Text style={styles.draftSwitchHint}>{t('shopBulk.entryHint')}</Text>
+              </View>
+              <Icon name="chevron-forward" size={16} color={colors.textSecondary} />
+            </Pressable>
+          ) : null}
+
+          {canUseDraftMode ? (
+            <View style={styles.draftSwitchRow}>
+              <View style={styles.draftSwitchCopy}>
+                <Text style={styles.draftSwitchTitle}>{t('shopDraft.switch')}</Text>
+                <Text style={styles.draftSwitchHint}>{t('shopDraft.switchHint')}</Text>
+              </View>
+              <Switch
+                value={draftMode}
+                onValueChange={toggleDraftMode}
+                trackColor={{ false: colors.border, true: colors.primary }}
+                thumbColor={colors.surface}
+              />
+            </View>
+          ) : null}
+
+          {draftReviewId ? (
+            <View style={styles.draftReviewBanner}>
+              <Icon name="checkmark-circle-outline" size={16} color={colors.primary} />
+              <Text style={styles.draftReviewText}>{t('shopDraft.reviewBanner')}</Text>
+            </View>
+          ) : null}
+
+          {draftCapture ? (
+            <ShopDraftCapture
+              photos={photos}
+              pickingIndex={pickingIndex}
+              photoError={fieldErrors.photo}
+              draftCount={draftCount}
+              onPick={pickPhoto}
+              onRemove={removePhoto}
+              onNext={queueDraftAndReset}
+              onOpenDrafts={() => navigation.navigate(ROUTES.SHOP_DRAFTS)}
+            />
+          ) : (
+          <>
           <View style={styles.sectionHeaderRow}>
             <View style={styles.sectionTitleRow}>
               <Text style={styles.sectionTitle}>{t('postListing.photos')}</Text>
@@ -1002,6 +1187,26 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
               />
             </View>
           </View>
+          {priceRange?.overall ? (
+            <View style={styles.priceRangeCard}>
+              <Text style={styles.priceRangeTitle}>{t('shopPrice.rangeTitle')}</Text>
+              {ai.aiPrice ? (
+                <Text style={styles.priceRangeLine}>{t('shopPrice.aiSuggest', { price: ai.aiPrice })}</Text>
+              ) : null}
+              <Text style={styles.priceRangeLine}>
+                {t('shopPrice.overall', {
+                  low: priceRange.overall.low,
+                  high: priceRange.overall.high,
+                  count: priceRange.count,
+                })}
+              </Text>
+              {(priceRange.cities || []).filter((row) => !row.here).slice(0, 4).map((row) => (
+                <Text key={row.city} style={styles.priceRangeCity}>
+                  {t('shopPrice.city', { city: row.city, low: row.low, high: row.high, count: row.count })}
+                </Text>
+              ))}
+            </View>
+          ) : null}
 
           <FloatingField
             label={t('postListing.description')}
@@ -1229,9 +1434,11 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
             {submitting ? (
               <ActivityIndicator color={colors.onPrimary} />
             ) : (
-              <Text style={styles.continueBtnText}>{isEdit ? t('postListing.saveChanges') : scheduleAt ? t('scheduleListing.scheduleBtn') : t('postListing.publish')}</Text>
+              <Text style={styles.continueBtnText}>{isEdit ? t('postListing.saveChanges') : draftReviewId ? (scheduleAt ? t('scheduleListing.scheduleBtn') : t('shopDraft.approve')) : scheduleAt ? t('scheduleListing.scheduleBtn') : t('postListing.publish')}</Text>
             )}
           </Pressable>
+          </>
+          )}
         </FormScroll>
       </View>
 
@@ -1242,13 +1449,13 @@ export default function ShopPostListingScreen({ navigation, editListing = null }
       />
       <ListingLiveModal visible={!!alertConfig?.live} {...(alertConfig?.live ? alertConfig : {})} />
       <AiItemCheckModal
-        visible={!!ai.pending}
+        visible={!!ai.pending && !draftCapture}
         photo={ai.pending?.photoUri || null}
         suggestion={ai.pending?.suggestion}
         onChoose={answerAiCheck}
       />
       <ListingDetailsModal
-        visible={detailsStep.open}
+        visible={detailsStep.open && !draftCapture}
         details={detailsStep.details}
         values={detailsStep.values}
         onChange={detailsStep.setValue}
@@ -1672,6 +1879,52 @@ const createStyles = (colors) => ({
     color: colors.text,
   },
   ...formFieldStyles(colors),
+  bulkImportBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    marginBottom: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  priceRangeCard: {
+    marginTop: -4,
+    marginBottom: 10,
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 2,
+  },
+  priceRangeTitle: { fontSize: 12, fontWeight: '800', color: colors.text },
+  priceRangeLine: { fontSize: 12, color: colors.textSecondary },
+  priceRangeCity: { fontSize: 12, color: colors.text },
+  draftSwitchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  draftSwitchCopy: { flex: 1 },
+  draftSwitchTitle: { fontSize: 14, fontWeight: '800', color: colors.text },
+  draftSwitchHint: { marginTop: 2, fontSize: 12, lineHeight: 17, color: colors.textSecondary },
+  draftReviewBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: `${colors.primary}14`,
+  },
+  draftReviewText: { flex: 1, fontSize: 12.5, fontWeight: '700', color: colors.text },
   continueBtn: {
     marginTop: 6,
     backgroundColor: colors.primary,

@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next';
 import EmptyState from '../components/EmptyState';
 import { VoiceSearchToggle, useVoiceSearchBox } from '../components/VoiceHost';
 import { ImageMatchBanner, ImageSearchButton } from '../components/ImageSearch';
+import { QrScanButton } from '../components/QrScanButton';
 import FilterBottomSheet from '../components/FilterBottomSheet';
 import HighlightText from '../components/HighlightText';
 import ProductCard, { compactCardLayout } from '../components/ProductCard';
@@ -1209,6 +1210,7 @@ export default function SearchResultsScreen({ navigation, route }) {
               </Pressable>
             ) : null}
             <ImageSearchButton size={30} coords={userCoords} openRef={imageOpenRef} onResult={applyImageResult} />
+            <QrScanButton size={30} />
             <VoiceSearchToggle size={30} />
           </View>
 

@@ -32,6 +32,7 @@ const { emitActivity } = require('../utils/realtime');
 const { notifyAdmins } = require('../utils/adminNotify');
 const { recordAudit } = require('../utils/audit');
 const { ADMIN_ROLES, scopesForRole } = require('../utils/adminScopes');
+const { fieldAgentPublic } = require('../utils/fieldAgents');
 const { SUSPENDED_MESSAGE } = require('../middleware/auth');
 const { cancelDeletion } = require('../utils/accountDeletion');
 const { googleAuthConfigured, verifyGoogleIdToken } = require('../utils/googleAuth');
@@ -208,7 +209,7 @@ async function googleLogin(req, res, next) {
     return res.json({
       token,
       ...(refreshToken ? { refreshToken } : {}),
-      user: publicUser(user, { includePrivate: true }),
+      user: { ...publicUser(user, { includePrivate: true }), ...(await fieldAgentPublic(user)) },
       isNewUser,
       ...(deletionCancelled ? { deletionCancelled: true } : {}),
     });
@@ -220,7 +221,7 @@ async function googleLogin(req, res, next) {
 async function me(req, res, next) {
   try {
     await ensureReferralCode(req.user);
-    const payload = { user: publicUser(req.user, { includePrivate: true }) };
+    const payload = { user: { ...publicUser(req.user, { includePrivate: true }), ...(await fieldAgentPublic(req.user)) } };
     // Older tokens have no device session; swap them for one so the device shows in Sessions.
     if (!req.sessionId) {
       const isAdmin = ADMIN_ROLES.includes(req.user.role) && Boolean(req.headers.origin);
@@ -356,7 +357,7 @@ async function completeSignup(req, res, next) {
     const token = reissueToken(req, user);
     return res.json({
       token,
-      user: publicUser(user, { includePrivate: true }),
+      user: { ...publicUser(user, { includePrivate: true }), ...(await fieldAgentPublic(user)) },
     });
   } catch (error) {
     next(error);

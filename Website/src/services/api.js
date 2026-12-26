@@ -27,6 +27,7 @@ export const api = {
   getRelatedListings: (params) => request(`/listings/related${toQuery(params)}`),
   getSearchSuggestions: (q, options) => request(`/listings/suggestions${toQuery({ q })}`, options),
   getListing: (id, params) => request(`/listings/${id}${toQuery(params)}`),
+  resolveShareCode: (code) => request(`/listings/share/${encodeURIComponent(code)}`),
 
   getFeaturedSellers: (params) => request(`/sellers/featured${toQuery(params)}`),
   getPopularSellers: (params) => request(`/sellers/popular${toQuery(params)}`),

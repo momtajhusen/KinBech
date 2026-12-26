@@ -183,6 +183,23 @@
     "clearLink": "Clear {{platform}} link",
     "businessVerification": "Business verification",
     "businessVerificationSub": "PAN / VAT and documents for a verified badge",
+    "watermarkTitle": "Draft photo watermark",
+    "watermarkSub": "Adds your store logo to draft photos after capture.",
+    "watermarkToggle": "Watermark draft photos",
+    "watermarkToggleSub": "Off keeps the normal draft photo flow.",
+    "watermarkPosition": "Position",
+    "watermarkSize": "Size",
+    "watermarkPositions": {
+      "bottom-left": "Bottom left",
+      "bottom-right": "Bottom right",
+      "top-left": "Top left",
+      "top-right": "Top right"
+    },
+    "watermarkSizes": {
+      "small": "Small",
+      "medium": "Medium",
+      "large": "Large"
+    },
     "view": "View",
     "saveStore": "Save store"
   },
@@ -215,6 +232,7 @@
     "actionAdd": "Add",
     "actionEdit": "Edit",
     "actionStats": "Stats",
+    "actionReport": "Report",
     "actionQr": "QR",
     "actionChat": "Chat",
     "actionCall": "Call",
@@ -274,6 +292,44 @@
       "Sat": "Sa"
     },
     "storeDetails": "Store details"
+  },
+  "sellerDash": {
+    "title": "Today",
+    "yourShop": "Your shop",
+    "today": "Today’s store activity",
+    "views": "Views",
+    "calls": "Calls",
+    "chats": "Chats",
+    "hot": "Hot item",
+    "hotMeta": "{{views}} views · {{calls}} calls · {{chats}} chats",
+    "noHot": "No active item to rank yet.",
+    "fullStats": "Full store stats",
+    "salesReport": "Sales report",
+    "loadError": "Could not load today’s numbers.",
+    "noShop": "Shop not found"
+  },
+  "salesReport": {
+    "title": "Sales report",
+    "yourShop": "Your shop",
+    "month": "Month",
+    "sold": "Sold items",
+    "amount": "Sales amount",
+    "views": "Views",
+    "calls": "Calls",
+    "pdf": "Download PDF",
+    "excel": "Download Excel",
+    "items": "Item breakdown",
+    "viewsHint": "Item views are counted from now on. Month totals still use the store dashboard numbers.",
+    "itemMeta": "{{views}} views · {{calls}} calls",
+    "soldFor": "sold {{amount}}",
+    "emptyItems": "No item views, calls, or sales in this month.",
+    "loadError": "Could not load this sales report.",
+    "noShop": "Shop not found",
+    "downloadFailed": "Could not download the report.",
+    "downloadStatus": "Server returned {{status}}",
+    "shareTitle": "Sales report",
+    "savedTitle": "Report saved",
+    "savedBody": "The file is saved on this phone."
   },
   "shopDashboard": {
     "periodToday": "Today",

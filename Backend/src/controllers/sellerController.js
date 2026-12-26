@@ -128,7 +128,6 @@ async function collectSellers(req) {
     rawCategory && rawCategory !== 'All' && rawCategory !== 'More' ? rawCategory : '';
   const verifiedOnly = req.query.verified === 'true' || req.query.verified === '1';
   const topRated = req.query.topRated === 'true' || req.query.topRated === '1';
-  const nearbyFirst = req.query.nearby === 'true' || req.query.nearby === '1';
 
   const listingFilter = { status: 'active' };
   if (category) listingFilter.category = category;
@@ -210,7 +209,8 @@ async function collectSellers(req) {
   if (q) {
     const scores = new Map(sellers.map((seller) => [seller, Math.max(0, ...phrases.map((phrase) => scoreSeller(seller, phrase)))]));
     sellers.sort((a, b) => (scores.get(b) - scores.get(a)) || byDistance(a, b));
-  } else if (nearbyFirst && userLat != null && userLng != null) {
+  } else if (userLat != null && userLng != null) {
+    // With a buyer location, closest sellers come first unless a search query ranked them.
     sellers.sort(byDistance);
   }
 

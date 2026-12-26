@@ -27,6 +27,15 @@ export function resetToLogin() {
   navigationRef.reset({ index: 1, routes: [{ name: 'MainTabs' }, { name: 'Login' }] });
 }
 
+export function resetRoot(name) {
+  if (!navigationRef.isReady()) return;
+  navigationRef.reset({ index: 0, routes: [{ name }] });
+}
+
+export function resetToMain() {
+  resetRoot('MainTabs');
+}
+
 export function flushPendingCallNavigation() {
   if (!pendingCall || !navigationRef.isReady()) return;
   const params = pendingCall;
