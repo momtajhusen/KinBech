@@ -17,7 +17,21 @@ const {
   agentStats,
   recordEvent,
   agentDashboard,
+  readLatLng,
+  agentRoutePlan,
+  agentPerformance,
+  performanceBoard,
 } = require('../utils/fieldAgents');
+const {
+  refreshLeaderboard,
+  listPhotoReviews,
+  randomPhotoReview,
+  reviewPhoto,
+  listAlerts,
+  acknowledgeAlert,
+  presentStreak,
+  trainingPassed,
+} = require('../utils/agentSupervision');
 
 function isSuper(user) {
   return user?.role === 'super_admin';
@@ -47,6 +61,12 @@ async function listAgents(req, res, next) {
         area: profile.area || '',
         createdAt: profile.createdAt,
         stats,
+        trainingPassed: trainingPassed(profile),
+        trainingScore: profile.trainingScore || 0,
+        trainingAttempts: profile.trainingAttempts || 0,
+        streak: presentStreak(profile),
+        monthPoints: profile.monthPoints || 0,
+        monthBadge: profile.monthBadge || '',
       });
     }
     res.json({ agents, settings, canManage: isSuper(req.user) });
@@ -79,6 +99,7 @@ async function createAgent(req, res, next) {
         active: true,
         area: String(req.body.area || '').trim(),
         createdBy: req.user._id,
+        trainingPassed: false,
       });
     }
     recordAudit(req, {
@@ -134,11 +155,13 @@ async function getAgentDetail(req, res, next) {
     const profile = await AgentProfile.findById(req.params.id).populate('user', 'name phone email avatarUrl').lean();
     if (!profile) return res.status(404).json({ message: 'Agent not found' });
     const userId = profile.user?._id;
-    const [stats, dash, assignments, visits] = await Promise.all([
+    const [stats, dash, assignments, visits, performance, routePlan] = await Promise.all([
       agentStats(userId),
       agentDashboard(userId),
       AgentAssignment.find({ agent: userId }).sort({ createdAt: -1 }).lean(),
       ShopVisit.find({ agent: userId }).sort({ startedAt: -1 }).limit(100).populate('shop', 'name').populate('target', 'name').lean(),
+      agentPerformance(userId),
+      agentRoutePlan(userId),
     ]);
     res.json({
       agent: {
@@ -150,7 +173,16 @@ async function getAgentDetail(req, res, next) {
         active: profile.active,
         area: profile.area || '',
         stats,
+        performance,
+        trainingPassed: trainingPassed(profile),
+        trainingScore: profile.trainingScore || 0,
+        trainingAttempts: profile.trainingAttempts || 0,
+        trainingCompletedAt: profile.trainingCompletedAt,
+        streak: presentStreak(profile),
+        monthPoints: profile.monthPoints || 0,
+        monthBadge: profile.monthBadge || '',
       },
+      route: routePlan,
       duty: dash.duty,
       categoryProgress: dash.categoryProgress,
       assignments: assignments.map((row) => ({
@@ -323,6 +355,7 @@ async function createMarketTarget(req, res, next) {
       const profile = await AgentProfile.findOne({ $or: [{ _id: assignedTo }, { user: assignedTo }], active: true });
       assignedTo = profile?.user || null;
     }
+    const point = readLatLng(req.body);
     const target = await MarketTarget.create({
       name: String(req.body.name || '').trim(),
       category,
@@ -332,6 +365,8 @@ async function createMarketTarget(req, res, next) {
       assignedTo,
       status: assignedTo ? 'assigned' : 'planned',
       createdBy: req.user._id,
+      lat: point?.lat ?? null,
+      lng: point?.lng ?? null,
     });
     await recordEvent({
       target: target._id,
@@ -359,6 +394,11 @@ async function patchMarketTarget(req, res, next) {
     if (req.body.area !== undefined) target.area = String(req.body.area || '').trim();
     if (req.body.phone !== undefined) target.phone = String(req.body.phone || '').trim();
     if (req.body.note !== undefined) target.note = String(req.body.note || '').trim();
+    if (req.body.lat !== undefined || req.body.lng !== undefined) {
+      const point = readLatLng({ lat: req.body.lat ?? target.lat, lng: req.body.lng ?? target.lng });
+      target.lat = point?.lat ?? null;
+      target.lng = point?.lng ?? null;
+    }
     if (req.body.assignedTo !== undefined) {
       if (!req.body.assignedTo) {
         target.assignedTo = null;
@@ -592,6 +632,91 @@ async function shopTimeline(req, res, next) {
   }
 }
 
+async function resolveAgentUserId(id) {
+  const profile = await AgentProfile.findOne({ $or: [{ _id: id }, { user: id }] }).lean();
+  return profile?.user || null;
+}
+
+async function agentRoutes(req, res, next) {
+  try {
+    const agentUserId = await resolveAgentUserId(req.query.agentId || req.params.id);
+    if (!agentUserId) return res.status(400).json({ message: 'Pick an agent' });
+    const plan = await agentRoutePlan(agentUserId);
+    res.json({ agentId: String(agentUserId), ...plan });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function agentPerformanceBoard(req, res, next) {
+  try {
+    res.json(await performanceBoard());
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function agentLeaderboard(req, res, next) {
+  try {
+    res.json(await refreshLeaderboard());
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function photoReviewQueue(req, res, next) {
+  try {
+    const status = String(req.query.status || 'pending');
+    res.json({ reviews: await listPhotoReviews({ status: status === 'all' ? '' : status }) });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function randomPhoto(req, res, next) {
+  try {
+    const review = await randomPhotoReview();
+    res.json({ review });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function patchPhotoReview(req, res, next) {
+  try {
+    if (!isSuper(req.user) && req.user?.role !== 'admin') {
+      return res.status(403).json({ message: 'Only Super Admin or admin can review visit photos' });
+    }
+    const review = await reviewPhoto(req.params.id, {
+      status: req.body.status,
+      note: req.body.note,
+      adminId: req.user._id,
+    });
+    res.json({ review });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ message: error.message });
+    next(error);
+  }
+}
+
+async function agentAlerts(req, res, next) {
+  try {
+    res.json({ alerts: await listAlerts({ status: req.query.status }) });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function patchAgentAlert(req, res, next) {
+  try {
+    const alert = await acknowledgeAlert(req.params.id);
+    res.json({ alert });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ message: error.message });
+    next(error);
+  }
+}
+
 async function shopCategories(req, res, next) {
   try {
     const categories = await Category.find({ type: 'shop', isActive: true }).select('name').sort({ sortOrder: 1, name: 1 }).lean();
@@ -621,4 +746,12 @@ module.exports = {
   exportAgents,
   shopTimeline,
   shopCategories,
+  agentRoutes,
+  agentPerformanceBoard,
+  agentLeaderboard,
+  photoReviewQueue,
+  randomPhoto,
+  patchPhotoReview,
+  agentAlerts,
+  patchAgentAlert,
 };

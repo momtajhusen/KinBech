@@ -1,17 +1,36 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Download, Plus, ToggleLeft, ToggleRight } from 'lucide-react';
+import { MapContainer, Marker, Polyline, Popup, TileLayer } from 'react-leaflet';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import api from '../services/api';
 import { toast } from '../components/Feedback';
 import { useAuth } from '../context/AuthContext';
+
+const VALLEY_CENTER = [27.7, 85.33];
 
 const TABS = [
   ['agents', 'Field agents'],
   ['assign', 'Assign'],
   ['plan', 'Market plan'],
+  ['route', 'Route'],
+  ['performance', 'Performance'],
+  ['ranking', 'Ranking'],
+  ['photos', 'Photo review'],
+  ['alerts', 'Geo-fence alerts'],
   ['matrix', 'Matrix'],
   ['shops', 'Onboarded shops'],
   ['follow', 'Follow-up'],
 ];
+
+function stopIcon(order) {
+  return L.divIcon({
+    className: '',
+    html: `<span style="display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#047857;color:#fff;font-size:12px;font-weight:700;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)">${order}</span>`,
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+  });
+}
 
 function fmt(value) {
   if (!value) return '—';
@@ -36,7 +55,17 @@ export default function FieldAgents() {
   const [detail, setDetail] = useState(null);
   const [visit, setVisit] = useState(null);
   const [form, setForm] = useState({ phone: '', area: '' });
-  const [plan, setPlan] = useState({ name: '', category: '', area: '', phone: '', assignedTo: '' });
+  const [plan, setPlan] = useState({ name: '', category: '', area: '', phone: '', assignedTo: '', lat: '', lng: '' });
+  const [routeAgentId, setRouteAgentId] = useState('');
+  const [routePlan, setRoutePlan] = useState(null);
+  const [performance, setPerformance] = useState([]);
+  const [leaderboard, setLeaderboard] = useState([]);
+  const [reviews, setReviews] = useState([]);
+  const [randomReview, setRandomReview] = useState(null);
+  const [alerts, setAlerts] = useState([]);
+  const [reviewNote, setReviewNote] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [assign, setAssign] = useState({ agentId: '', categories: '', areas: '', targetShops: '' });
   const [csv, setCsv] = useState('');
   const [overlap, setOverlap] = useState([]);
@@ -44,26 +73,42 @@ export default function FieldAgents() {
   const [filters, setFilters] = useState({ category: '', area: '', status: '', assigned: '' });
 
   const load = useCallback(async () => {
-    const [a, t, s, f, m, c] = await Promise.all([
-      api.get('/agents'),
-      api.get('/admin/market-targets', { params: filters }),
-      api.get('/admin/onboarded-shops'),
-      api.get('/admin/follow-ups'),
-      api.get('/admin/agent-matrix'),
-      api.get('/admin/agent-categories'),
-    ]);
-    setAgents(a.data.agents || []);
-    setSettings(a.data.settings || null);
-    setTargets(t.data.targets || []);
-    setCoverage(t.data.coverage || []);
-    setShops(s.data.shops || []);
-    setFollow(f.data.items || []);
-    setMatrix(m.data);
-    setCategories(c.data.categories || []);
+    setLoading(true);
+    try {
+      const [a, t, s, f, m, c, p, board, photos, fence] = await Promise.all([
+        api.get('/agents'),
+        api.get('/admin/market-targets', { params: filters }),
+        api.get('/admin/onboarded-shops'),
+        api.get('/admin/follow-ups'),
+        api.get('/admin/agent-matrix'),
+        api.get('/admin/agent-categories'),
+        api.get('/admin/agent-performance'),
+        api.get('/admin/agent-leaderboard'),
+        api.get('/admin/agent-photo-reviews', { params: { status: 'pending' } }),
+        api.get('/admin/agent-alerts'),
+      ]);
+      setAgents(a.data.agents || []);
+      setSettings(a.data.settings || null);
+      setTargets(t.data.targets || []);
+      setCoverage(t.data.coverage || []);
+      setShops(s.data.shops || []);
+      setFollow(f.data.items || []);
+      setMatrix(m.data);
+      setCategories(c.data.categories || []);
+      setPerformance(p.data.agents || []);
+      setLeaderboard(board.data.agents || []);
+      setReviews(photos.data.reviews || []);
+      setAlerts(fence.data.alerts || []);
+      setError('');
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Could not load field agents.');
+    } finally {
+      setLoading(false);
+    }
   }, [filters]);
 
   useEffect(() => {
-    load().catch(() => {});
+    load();
   }, [load]);
 
   const addAgent = async () => {
@@ -83,6 +128,16 @@ export default function FieldAgents() {
   const openVisit = async (id) => {
     const { data } = await api.get(`/admin/visits/${id}`);
     setVisit(data);
+  };
+
+  const loadRoute = async (agentId) => {
+    setRouteAgentId(agentId);
+    if (!agentId) {
+      setRoutePlan(null);
+      return;
+    }
+    const { data } = await api.get('/admin/agent-routes', { params: { agentId } });
+    setRoutePlan(data);
   };
 
   const download = async (kind) => {
@@ -127,6 +182,31 @@ export default function FieldAgents() {
               {settings.enabled ? 'On' : 'Off'}
             </button>
           </div>
+          <div className="card-header" style={{ marginTop: 12 }}>
+            <div>
+              <h3>Rate list photos</h3>
+              <p className="form-hint">Off by default. When on, a trained agent can turn a linked shop’s rate-list photo into store drafts. Nothing goes live until the shopkeeper reviews and publishes.</p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={async () => {
+                await api.put('/auth/admin/settings', { fieldAgents: { rateListEnabled: !settings.rateListEnabled } });
+                load();
+              }}
+            >
+              {settings.rateListEnabled ? <ToggleRight size={16} /> : <ToggleLeft size={16} />}
+              {settings.rateListEnabled ? 'On' : 'Off'}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {loading ? <div className="loading">Loading field agents…</div> : null}
+      {error ? (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <p>{error}</p>
+          <button type="button" className="btn btn-secondary" onClick={load}>Retry</button>
         </div>
       ) : null}
 
@@ -154,7 +234,7 @@ export default function FieldAgents() {
           <div className="table-container">
             <table className="data-table">
               <thead>
-                <tr><th>Agent</th><th>Area</th><th>Today</th><th>Week</th><th>Shops</th><th>Complete</th><th>Status</th></tr>
+                <tr><th>Agent</th><th>Area</th><th>Today</th><th>Week</th><th>Streak</th><th>Training</th><th>Shops</th><th>Complete</th><th>Status</th></tr>
               </thead>
               <tbody>
                 {agents.map((agent) => (
@@ -163,6 +243,8 @@ export default function FieldAgents() {
                     <td>{agent.area || '—'}</td>
                     <td>{agent.stats?.todayVisits || 0}</td>
                     <td>{agent.stats?.weekVisits || 0}</td>
+                    <td>{agent.streak?.current || 0}{agent.streak?.incentive ? ' · 5-day' : ''}</td>
+                    <td>{agent.trainingPassed ? 'Passed' : 'Needed'}</td>
                     <td>{agent.stats?.shops || 0}</td>
                     <td>{agent.stats?.complete || 0}</td>
                     <td>
@@ -184,6 +266,18 @@ export default function FieldAgents() {
         <div className="card">
           <button type="button" className="btn btn-secondary" onClick={() => setDetail(null)}>Back</button>
           <h3>{detail.agent?.name}</h3>
+          <p>
+            Visits {detail.agent?.performance?.visits || 0}
+            {' · '}completion {detail.agent?.performance?.completionRate || 0}%
+            {' · '}avg {detail.agent?.performance?.avgMinutes || 0} min
+          </p>
+          <p>
+            Streak {detail.agent?.streak?.current || 0}
+            {detail.agent?.streak?.incentive ? ' · five-day incentive' : ''}
+            {' · '}Training {detail.agent?.trainingPassed ? `passed (${detail.agent?.trainingScore || 0}/5)` : 'needed'}
+            {' · '}Month points {detail.agent?.monthPoints || 0}
+            {detail.agent?.monthBadge === 'top' ? ' · Top performer' : ''}
+          </p>
           <p className="form-hint">Duty</p>
           {(detail.duty || []).map((row) => (
             <p key={row.id}>{(row.categories || []).join(', ') || 'Any category'} · {(row.areas || []).join(', ') || 'Any area'} {row.targetShops ? `· target ${row.targetShops}` : ''}</p>
@@ -271,6 +365,8 @@ export default function FieldAgents() {
                 </select>
                 <input className="form-input" placeholder="Area or ward" value={plan.area} onChange={(e) => setPlan((p) => ({ ...p, area: e.target.value }))} />
                 <input className="form-input" placeholder="Phone (optional)" value={plan.phone} onChange={(e) => setPlan((p) => ({ ...p, phone: e.target.value }))} />
+                <input className="form-input" placeholder="Latitude (optional)" value={plan.lat} onChange={(e) => setPlan((p) => ({ ...p, lat: e.target.value }))} />
+                <input className="form-input" placeholder="Longitude (optional)" value={plan.lng} onChange={(e) => setPlan((p) => ({ ...p, lng: e.target.value }))} />
                 <select className="form-input" value={plan.assignedTo} onChange={(e) => setPlan((p) => ({ ...p, assignedTo: e.target.value }))}>
                   <option value="">Unassigned</option>
                   {agents.map((agent) => <option key={agent.id} value={agent.userId}>{agent.name}</option>)}
@@ -325,6 +421,152 @@ export default function FieldAgents() {
             </table>
           </div>
         </>
+      ) : null}
+
+      {tab === 'route' ? (
+        <div className="card">
+          <h3>Daily route</h3>
+          <p className="form-hint">Assigned shops still to finish, joined in a short nearest-stop order for the day.</p>
+          <select className="form-input" value={routeAgentId} onChange={(e) => loadRoute(e.target.value)} style={{ marginBottom: 12 }}>
+            <option value="">Pick agent</option>
+            {agents.map((agent) => <option key={agent.id} value={agent.userId}>{agent.name}</option>)}
+          </select>
+          {routePlan ? (
+            <>
+              <p>{routePlan.stopCount || 0} mapped stops · {routePlan.totalKm || 0} km</p>
+              <div style={{ height: 360, borderRadius: 12, overflow: 'hidden', marginBottom: 12 }}>
+                <MapContainer
+                  center={routePlan.route?.[0] ? [routePlan.route[0].lat, routePlan.route[0].lng] : VALLEY_CENTER}
+                  zoom={13}
+                  scrollWheelZoom
+                  style={{ height: '100%' }}
+                >
+                  <TileLayer attribution="&copy; OpenStreetMap" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                  {(routePlan.route || []).length > 1 ? (
+                    <Polyline positions={(routePlan.route || []).map((stop) => [stop.lat, stop.lng])} pathOptions={{ color: '#047857', weight: 4 }} />
+                  ) : null}
+                  {(routePlan.route || []).map((stop) => (
+                    <Marker key={stop.id} position={[stop.lat, stop.lng]} icon={stopIcon(stop.order)}>
+                      <Popup>{stop.order}. {stop.name} · {stop.area || stop.category}</Popup>
+                    </Marker>
+                  ))}
+                </MapContainer>
+              </div>
+              {(routePlan.route || []).map((stop) => (
+                <p key={stop.id}>{stop.order}. {stop.name} · {stop.area || '—'} · {stop.legKm || 0} km from previous</p>
+              ))}
+              {(routePlan.unmapped || []).length ? (
+                <>
+                  <h4>No map pin yet</h4>
+                  {(routePlan.unmapped || []).map((stop) => (
+                    <p key={stop.id}>{stop.name} · {stop.area || stop.category}</p>
+                  ))}
+                </>
+              ) : null}
+            </>
+          ) : <p className="form-hint">Pick an agent to see today’s route.</p>}
+        </div>
+      ) : null}
+
+      {tab === 'ranking' ? (
+        <div className="card">
+          <h3>Monthly leaderboard</h3>
+          <p className="form-hint">Points come from submitted visits, complete shops, streak, photo reviews, and the five-day bonus. First place gets the top performer badge.</p>
+          {!leaderboard.length ? <p className="form-hint">No agents on the board yet.</p> : (
+            <div className="table-container">
+              <table className="data-table">
+                <thead><tr><th>Rank</th><th>Agent</th><th>Points</th><th>Visits</th><th>Streak</th><th>Badge</th></tr></thead>
+                <tbody>
+                  {leaderboard.map((agent) => (
+                    <tr key={agent.id}>
+                      <td>#{agent.rank}</td>
+                      <td>{agent.name}</td>
+                      <td>{agent.points || 0}</td>
+                      <td>{agent.submitted || 0}</td>
+                      <td>{agent.currentStreak || 0}</td>
+                      <td>{agent.badge === 'top' ? 'Top performer' : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {tab === 'photos' ? (
+        <div className="card">
+          <h3>Photo quality check</h3>
+          <p className="form-hint">Review a random pending visit photo, then approve or flag it. Flagged photos go back to the agent.</p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={async () => {
+              const { data } = await api.get('/admin/agent-photo-reviews/random');
+              setRandomReview(data.review || null);
+              setReviewNote('');
+              if (!data.review) toast.success('No pending photos right now.');
+            }}
+          >
+            Random photo
+          </button>
+          {randomReview ? (
+            <div style={{ marginTop: 16 }}>
+              <p><strong>{randomReview.agentName}</strong> · {randomReview.shopName || randomReview.stepKey}</p>
+              <img src={randomReview.photoUrl} alt="" style={{ width: '100%', maxWidth: 420, borderRadius: 12 }} />
+              <input className="form-input" placeholder="Note for the agent" value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} style={{ marginTop: 8 }} />
+              <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                <button type="button" className="btn btn-primary" onClick={async () => { await api.patch(`/admin/agent-photo-reviews/${randomReview.id}`, { status: 'approved', note: reviewNote }); setRandomReview(null); load(); }}>Approve</button>
+                <button type="button" className="btn btn-secondary" onClick={async () => { await api.patch(`/admin/agent-photo-reviews/${randomReview.id}`, { status: 'flagged', note: reviewNote }); setRandomReview(null); load(); }}>Flag</button>
+              </div>
+            </div>
+          ) : null}
+          <h4 style={{ marginTop: 16 }}>Pending queue</h4>
+          {!reviews.length ? <p className="form-hint">No photos waiting for review.</p> : reviews.map((row) => (
+            <button key={row.id} type="button" className="btn btn-link" style={{ display: 'block' }} onClick={() => setRandomReview(row)}>
+              {row.agentName} · {row.stepKey} · {row.shopName || 'Visit'}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {tab === 'alerts' ? (
+        <div className="card">
+          <h3>Geo-fence alerts</h3>
+          <p className="form-hint">Shown when a visit starts or continues outside the assigned mapped shops or area.</p>
+          {!alerts.length ? <p className="form-hint">No geo-fence alerts.</p> : alerts.map((alert) => (
+            <div key={alert.id} style={{ marginBottom: 12 }}>
+              <strong>{alert.title}</strong>
+              <p>{alert.agentName} · {alert.body}</p>
+              <p className="form-hint">{fmt(alert.createdAt)} · {alert.status}</p>
+              {alert.status === 'open' ? (
+                <button type="button" className="btn btn-secondary" onClick={async () => { await api.patch(`/admin/agent-alerts/${alert.id}`, { status: 'acknowledged' }); load(); }}>Acknowledge</button>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {tab === 'performance' ? (
+        <div className="table-container">
+          <table className="data-table">
+            <thead>
+              <tr><th>Agent</th><th>Visits</th><th>Submitted</th><th>Completion</th><th>Avg time</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              {performance.map((agent) => (
+                <tr key={agent.id}>
+                  <td>{agent.name}<div className="user-email">{agent.phone}</div></td>
+                  <td>{agent.visits || 0}</td>
+                  <td>{agent.submitted || 0}</td>
+                  <td>{agent.completionRate || 0}%</td>
+                  <td>{agent.avgMinutes || 0} min</td>
+                  <td>{agent.active ? 'On' : 'Off'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : null}
 
       {tab === 'matrix' && matrix ? (

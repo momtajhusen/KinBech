@@ -11,6 +11,12 @@ import i18n from 'i18next';
 const CHANNELS = [
   { id: 'kinbech-alerts-v2', name: 'pushAlerts.alertsChannel' },
   { id: 'kinbech-updates', name: 'pushAlerts.digestChannel', description: 'pushAlerts.digestChannelDescription' },
+  { id: 'kinbech-messages', name: 'settings.notifyMessages' },
+  { id: 'kinbech-offers', name: 'settings.notifyOffers' },
+  { id: 'kinbech-price', name: 'settings.notifyPriceDrops' },
+  { id: 'kinbech-listing', name: 'settings.notifyListingStatus' },
+  { id: 'kinbech-shop', name: 'settings.notifyShopUpdates' },
+  { id: 'kinbech-tips', name: 'settings.notifyTips' },
   { id: 'incoming-calls-v2', name: 'callNotify.channelName' },
   { id: 'kinbech-incoming-call-v2', name: 'callNotify.channelName', description: 'notificationChannels.incomingDescription' },
   { id: 'kinbech-ongoing-call', name: 'notificationChannels.ongoing', description: 'notificationChannels.ongoingDescription' },

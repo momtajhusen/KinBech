@@ -67,6 +67,7 @@ const AUTH_BODY_PATHS = ['/auth/admin/login', '/auth/complete-signup'];
 app.use(withV1(AUTH_BODY_PATHS), express.json({ limit: '16kb' }));
 app.use(withV1(['/media/upload-base64']), express.json({ limit: '40mb' }));
 app.use(withV1(['/ai/listing-suggest']), express.json({ limit: '24mb' }));
+app.use(withV1(['/agent/visits/:id/rate-list']), express.json({ limit: '24mb' }));
 app.use(withV1(['/ai/sell-voice']), express.json({ limit: '3mb' }));
 app.use(withV1(['/listings/similar']), express.json({ limit: '6mb' }));
 app.use(withV1(['/listings/mine/bulk-import']), express.json({ limit: '4mb' }));

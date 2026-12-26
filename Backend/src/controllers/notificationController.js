@@ -126,6 +126,7 @@ async function markAsRead(req, res, next) {
     if (!notification) {
       return res.status(404).json({ message: 'Notification not found' });
     }
+    require('../utils/pushRules').markPushOpened(req.user._id, notification._id).catch(() => {});
     res.json({ ok: true });
   } catch (error) {
     next(error);
@@ -135,10 +136,10 @@ async function markAsRead(req, res, next) {
 async function markAllAsRead(req, res, next) {
   try {
     const { category, ids } = req.body || {};
-    const result = await Notification.updateMany(
-      { ...scopedFilter(req.user._id, { category, ids }), unread: true },
-      { unread: false }
-    );
+    const filter = { ...scopedFilter(req.user._id, { category, ids }), unread: true };
+    const opening = await Notification.find(filter).select('_id').lean();
+    const result = await Notification.updateMany(filter, { unread: false });
+    require('../utils/pushRules').markPushOpened(req.user._id, opening.map((row) => row._id)).catch(() => {});
     res.json({ ok: true, updated: result.modifiedCount || 0 });
   } catch (error) {
     next(error);

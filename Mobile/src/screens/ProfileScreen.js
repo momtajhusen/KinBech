@@ -454,6 +454,22 @@ function MemberProfile({ navigation }) {
               onPress: () => navigation.navigate(editRoute),
             },
         {
+          label: t('profile.menu.accounts'),
+          hint: t('profile.menu.accountsHint'),
+          icon: 'people-outline',
+          tint: colors.primary,
+          bg: resolveColor('colors.pastelGreen', colors),
+          onPress: () => navigation.navigate(ROUTES.ACCOUNTS),
+        },
+        {
+          label: t('profile.menu.devices'),
+          hint: t('profile.menu.devicesHint'),
+          icon: 'phone-portrait-outline',
+          tint: resolveColor('colors.menuBlue', colors),
+          bg: resolveColor('colors.pastelIndigo', colors),
+          onPress: () => navigation.navigate(ROUTES.PRIVACY),
+        },
+        {
           label: t('profile.menu.address'),
           hint: t('profile.menu.addressHint'),
           icon: 'location-outline',
@@ -861,8 +877,8 @@ function MemberProfile({ navigation }) {
         onCancel={() => setShowLogoutModal(false)}
         onConfirm={async () => {
           setShowLogoutModal(false);
-          await logout();
-          navigation.reset({ index: 0, routes: [{ name: ROUTES.MAIN_TABS }] });
+          const result = await logout();
+          if (!result?.switched) navigation.reset({ index: 0, routes: [{ name: ROUTES.MAIN_TABS }] });
         }}
       />
       {level ? (

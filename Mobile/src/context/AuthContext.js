@@ -2,6 +2,14 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { adoptSession, api, getAuthToken, onAuthTokenChange, setAuthToken } from '../services/api';
 import { closeParkedSessions, openLinkedAccount } from '../services/accountSwitch';
+import {
+  dropSavedAccount,
+  openSavedAccount,
+  otherSavedAccounts,
+  rememberCurrentAccount,
+  saveClaimedAccount,
+} from '../services/savedAccounts';
+import { accountIdOf, clearSavedAccounts, listSavedAccounts } from '../services/tokenStorage';
 import { shareSignedInWithNative } from '../services/callReadiness';
 import { signOutGoogle } from '../services/googleAuth';
 import { forgetDeviceTokenSync, getDeviceToken, getFCMToken } from '../services/notifications';
@@ -60,6 +68,7 @@ export function AuthProvider({ children }) {
             }
             setUser(data.user);
             await AsyncStorage.setItem(USER_KEY, JSON.stringify(data.user));
+            await rememberCurrentAccount(data.user);
           } else if (error && rejected) {
             setAuthToken(null);
             setToken(null);
@@ -105,19 +114,41 @@ export function AuthProvider({ children }) {
           setToken(nextToken);
           return;
         }
-        const deviceToken = getDeviceToken();
-        if (deviceToken) api.logout(deviceToken, null).catch(() => {});
-        setToken(null);
-        setUser(null);
-        clearToken().catch(() => {});
-        closeParkedSessions().catch(() => {});
-        AsyncStorage.removeItem(USER_KEY).catch(() => {});
-        clearOfflineCache().catch(() => {});
-        clearSavedAreasCache();
-        clearMemoryCache();
-        resetToLogin();
+        (async () => {
+          const currentId = accountIdOf(user);
+          if (currentId) await dropSavedAccount(currentId, { signOut: false });
+          const others = await otherSavedAccounts(currentId);
+          for (const row of others) {
+            try {
+              const next = await openSavedAccount(null, row.userId);
+              clearOfflineCache().catch(() => {});
+              clearSavedAreasCache();
+              clearMemoryCache();
+              forgetDeviceTokenSync();
+              setToken(next.token);
+              setUser(next.user);
+              await writeToken(next.token);
+              await AsyncStorage.setItem(USER_KEY, JSON.stringify(next.user));
+              return;
+            } catch {
+              await dropSavedAccount(row.userId, { signOut: false });
+            }
+          }
+          const deviceToken = getDeviceToken();
+          if (deviceToken) api.logout(deviceToken, null).catch(() => {});
+          setToken(null);
+          setUser(null);
+          clearToken().catch(() => {});
+          closeParkedSessions().catch(() => {});
+          clearSavedAccounts().catch(() => {});
+          AsyncStorage.removeItem(USER_KEY).catch(() => {});
+          clearOfflineCache().catch(() => {});
+          clearSavedAreasCache();
+          clearMemoryCache();
+          resetToLogin();
+        })().catch(() => {});
       }),
-    []
+    [user]
   );
 
   const value = useMemo(
@@ -133,6 +164,7 @@ export function AuthProvider({ children }) {
         setUser(nextUser);
         await writeToken(nextToken);
         await AsyncStorage.setItem(USER_KEY, JSON.stringify(nextUser));
+        await rememberCurrentAccount(nextUser);
       },
       async refreshUser() {
         const { data, error } = await api.me();
@@ -144,6 +176,7 @@ export function AuthProvider({ children }) {
           }
           setUser(data.user);
           await AsyncStorage.setItem(USER_KEY, JSON.stringify(data.user));
+          await rememberCurrentAccount(data.user);
           return { user: data.user, error: null };
         }
         return { user: null, error };
@@ -161,10 +194,61 @@ export function AuthProvider({ children }) {
         setUser(next.user);
         await writeToken(next.token);
         await AsyncStorage.setItem(USER_KEY, JSON.stringify(next.user));
+        await rememberCurrentAccount(next.user);
         return { user: next.user };
+      },
+      async switchSavedAccount(userId) {
+        if (String(userId) === accountIdOf(user)) return { user };
+        const next = await openSavedAccount(user, userId);
+        clearOfflineCache().catch(() => {});
+        clearSavedAreasCache();
+        clearMemoryCache();
+        forgetDeviceTokenSync();
+        setToken(next.token);
+        setUser(next.user);
+        await writeToken(next.token);
+        await AsyncStorage.setItem(USER_KEY, JSON.stringify(next.user));
+        return { user: next.user };
+      },
+      async addClaimedAccount(claimed) {
+        if (accountIdOf(claimed?.user) === accountIdOf(user)) {
+          throw new Error('This account is already open.');
+        }
+        const next = await saveClaimedAccount(user, claimed);
+        clearOfflineCache().catch(() => {});
+        clearSavedAreasCache();
+        clearMemoryCache();
+        forgetDeviceTokenSync();
+        setToken(next.token);
+        setUser(next.user);
+        await writeToken(next.token);
+        await AsyncStorage.setItem(USER_KEY, JSON.stringify(next.user));
+        return { user: next.user };
+      },
+      async removeAccountFromPhone(userId) {
+        if (String(userId) === accountIdOf(user)) {
+          throw new Error('Switch to another account before removing this one.');
+        }
+        await dropSavedAccount(userId, { signOut: true });
       },
       async logout() {
         const sessionToken = getAuthToken();
+        const currentId = accountIdOf(user);
+        const others = await otherSavedAccounts(currentId);
+        if (others.length) {
+          if (sessionToken) api.logout('', sessionToken).catch(() => {});
+          if (currentId) await dropSavedAccount(currentId, { signOut: false });
+          const next = await openSavedAccount(null, others[0].userId);
+          clearOfflineCache().catch(() => {});
+          clearSavedAreasCache();
+          clearMemoryCache();
+          forgetDeviceTokenSync();
+          setToken(next.token);
+          setUser(next.user);
+          await writeToken(next.token);
+          await AsyncStorage.setItem(USER_KEY, JSON.stringify(next.user));
+          return { switched: true, user: next.user };
+        }
         const knownDevice = getDeviceToken();
         // The server unlinks this phone only when it gets the FCM token; otherwise calls keep ringing here.
         (knownDevice ? Promise.resolve(knownDevice) : getFCMToken())
@@ -172,6 +256,11 @@ export function AuthProvider({ children }) {
           .catch(() => {});
         forgetDeviceTokenSync();
         closeParkedSessions().catch(() => {});
+        const saved = await listSavedAccounts();
+        saved.forEach((row) => {
+          if (row.token && row.token !== sessionToken) api.logout('', row.token).catch(() => {});
+        });
+        await clearSavedAccounts();
         signOutGoogle();
         setAuthToken(null);
         setToken(null);
@@ -181,6 +270,7 @@ export function AuthProvider({ children }) {
         clearOfflineCache().catch(() => {});
         clearSavedAreasCache();
         clearMemoryCache();
+        return { switched: false };
       },
       async completeOnboarding() {
         setOnboarded(true);

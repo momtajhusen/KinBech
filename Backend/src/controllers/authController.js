@@ -463,6 +463,11 @@ async function updatePreferences(req, res, next) {
       req.user.preferences = req.user.preferences || {};
       req.user.preferences.sellVoice = Boolean(req.body.sellVoice);
     }
+    for (const key of ['notifyMessages', 'notifyOffers', 'notifyPriceDrops', 'notifyListingStatus', 'notifyShopUpdates', 'notifyTips', 'lockScreenPreview']) {
+      if (req.body[key] === undefined) continue;
+      req.user.preferences = req.user.preferences || {};
+      req.user.preferences[key] = Boolean(req.body[key]);
+    }
     req.user.markModified('preferences');
 
     await req.user.save();

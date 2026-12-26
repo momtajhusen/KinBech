@@ -99,7 +99,7 @@ export default function ShopDraftsScreen({ navigation }) {
   );
 
   const readyDrafts = useMemo(
-    () => drafts.filter((draft) => !isPending(draft.status) && draftFormReady(edits[draft.id] || draft.form) && Boolean(draft.photoUris?.length)),
+    () => drafts.filter((draft) => !draft.checkNeeded && !isPending(draft.status) && draftFormReady(edits[draft.id] || draft.form) && Boolean(draft.photoUris?.length)),
     [drafts, edits]
   );
 
@@ -131,6 +131,7 @@ export default function ShopDraftsScreen({ navigation }) {
     setSavingId(draft.id);
     clearTimeout(saveTimers.current[draft.id]);
     await persistForm(draft, form);
+    if (draft.checkNeeded) await updateListingDraft(draft.id, { checkNeeded: false, checkReason: '' });
     setSavingId('');
   };
 
@@ -171,7 +172,7 @@ export default function ShopDraftsScreen({ navigation }) {
 
   const publishAll = async () => {
     if (publishingAll || publishingId) return;
-    const targets = drafts.filter((draft) => !isPending(draft.status) && draftFormReady(formOf(draft)) && Boolean(draft.photoUris?.length));
+    const targets = drafts.filter((draft) => !draft.checkNeeded && !isPending(draft.status) && draftFormReady(formOf(draft)) && Boolean(draft.photoUris?.length));
     if (!targets.length) {
       Alert.alert(t('shopDraft.noneReady'));
       return;
@@ -288,12 +289,12 @@ export default function ShopDraftsScreen({ navigation }) {
             )}
           </Pressable>
 
-          {drafts.map((draft) => {
+          {[...drafts].sort((a, b) => Number(Boolean(b.checkNeeded)) - Number(Boolean(a.checkNeeded))).map((draft) => {
             const cover = draft.photoUris?.[0];
             const pending = isPending(draft.status);
             const open = openId === draft.id;
             const form = formOf(draft);
-            const canPublish = !pending && draftHasPrice(form) && draftFormReady(form) && Boolean(draft.photoUris?.length);
+            const canPublish = !draft.checkNeeded && !pending && draftHasPrice(form) && draftFormReady(form) && Boolean(draft.photoUris?.length);
             return (
               <View
                 key={draft.id}
@@ -324,6 +325,9 @@ export default function ShopDraftsScreen({ navigation }) {
                       <Text style={styles.meta} numberOfLines={1}>
                         {t('scheduleListing.goesLive', { when: formatScheduleTime(form.scheduledAt) })}
                       </Text>
+                    ) : null}
+                    {draft.checkNeeded ? (
+                      <Text style={styles.meta}>{t('shopDraft.checkTag')}{draft.checkReason ? ` · ${draft.checkReason}` : ''}</Text>
                     ) : null}
                     <View style={styles.statusRow}>
                       {pending ? <ActivityIndicator size="small" color={colors.warning} /> : null}

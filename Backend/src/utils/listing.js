@@ -293,6 +293,7 @@ module.exports = {
   parsePrice,
   haversineDistanceKm,
   listingPoint,
+  pickCoords,
   resolveListingVerification,
   listingTrustBoost,
   statusChange,

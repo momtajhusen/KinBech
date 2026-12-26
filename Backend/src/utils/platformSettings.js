@@ -1,5 +1,7 @@
 const PlatformSettings = require('../models/PlatformSettings');
 const { presentFieldAgents } = require('./fieldAgents');
+const { LIVE_DEMAND_LIMITS, presentLiveDemand } = require('./liveDemand');
+const { presentPushRules } = require('./pushRules');
 
 const DEFAULTS = {
   listingExpiryDays: 0,
@@ -72,6 +74,17 @@ function present(doc) {
     referral: presentReferral(doc?.referral || {}),
     boostPlans: presentBoostPlans(doc?.boostPlans || {}),
     fieldAgents: presentFieldAgents(doc?.fieldAgents || {}),
+    statusPoster: presentStatusPoster(doc?.statusPoster || {}),
+    liveDemand: presentLiveDemand(doc?.liveDemand || {}),
+    pushRules: presentPushRules(doc?.pushRules || {}),
+  };
+}
+
+function presentStatusPoster(raw = {}) {
+  const itemCount = Number(raw.itemCount);
+  return {
+    enabled: raw.enabled === true,
+    itemCount: Number.isInteger(itemCount) && itemCount >= 1 && itemCount <= 6 ? itemCount : 3,
   };
 }
 
@@ -148,6 +161,36 @@ async function savePlatformSettings(input) {
     if (!Object.values(tiers).some((tier) => tier.active)) throw badRequest('Keep at least one boost tier on');
     update.boostPlans = { tiers };
   }
+  if (input.statusPoster !== undefined) {
+    const current = presentStatusPoster(
+      (await PlatformSettings.findOne({ key: 'platform' }).select('statusPoster').lean())?.statusPoster || {}
+    );
+    const next = { ...current, ...(input.statusPoster || {}) };
+    if (input.statusPoster.itemCount !== undefined) {
+      const itemCount = Number(input.statusPoster.itemCount);
+      if (!Number.isInteger(itemCount) || itemCount < 1 || itemCount > 6) {
+        throw badRequest('Status poster item count must be a whole number from 1 to 6');
+      }
+    }
+    update.statusPoster = presentStatusPoster(next);
+  }
+  if (input.liveDemand !== undefined) {
+    const raw = input.liveDemand || {};
+    for (const [key, [min, max]] of Object.entries(LIVE_DEMAND_LIMITS)) {
+      if (raw[key] === undefined) continue;
+      const value = Number(raw[key]);
+      if (!Number.isInteger(value) || value < min || value > max) {
+        throw badRequest(`Live demand ${key} must be a whole number from ${min} to ${max}`);
+      }
+    }
+    const current = presentLiveDemand(
+      (await PlatformSettings.findOne({ key: 'platform' }).select('liveDemand').lean())?.liveDemand || {}
+    );
+    update.liveDemand = presentLiveDemand({ ...current, ...raw, enabled: raw.enabled === undefined ? current.enabled : raw.enabled === true });
+  }
+  if (input.pushRules !== undefined) {
+    update.pushRules = presentPushRules({ enabled: input.pushRules?.enabled === true });
+  }
   if (input.fieldAgents !== undefined) {
     const current = presentFieldAgents(
       (await PlatformSettings.findOne({ key: 'platform' }).select('fieldAgents').lean())?.fieldAgents || {}
@@ -167,6 +210,9 @@ module.exports = {
   savePlatformSettings,
   presentReferral,
   presentBoostPlans,
+  presentStatusPoster,
+  presentLiveDemand,
+  presentPushRules,
   REFERRAL_DEFAULTS,
   BOOST_TIERS,
   MAX_DAILY_LISTINGS,

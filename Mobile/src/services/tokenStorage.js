@@ -4,6 +4,9 @@ const TOKEN_KEY = 'kinbech_token';
 const REFRESH_KEY = 'kinbech_refresh_token';
 const PARKED_PREFIX = 'kinbech_parked_';
 const PARKED_TYPES = ['admin', 'user'];
+const SAVED_INDEX_KEY = 'kinbech_saved_accounts';
+const SAVED_PREFIX = 'kinbech_saved_';
+const MAX_SAVED_ACCOUNTS = 5;
 
 // Builds made before expo-secure-store was added lack the native module; fall back until rebuilt.
 let SecureStore = null;
@@ -119,3 +122,93 @@ export async function writeParkedSession(type, session) {
 export async function clearParkedSessions() {
   await Promise.all(PARKED_TYPES.map((type) => clearKey(PARKED_PREFIX + type).catch(() => {})));
 }
+
+function savedKey(userId) {
+  return SAVED_PREFIX + String(userId || '').replace(/[^A-Za-z0-9]/g, '');
+}
+
+async function readSavedIndex() {
+  try {
+    const raw = await AsyncStorage.getItem(SAVED_INDEX_KEY);
+    const ids = raw ? JSON.parse(raw) : [];
+    return Array.isArray(ids) ? ids.map(String).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function writeSavedIndex(ids) {
+  await AsyncStorage.setItem(SAVED_INDEX_KEY, JSON.stringify(ids));
+}
+
+export function accountIdOf(user) {
+  return String(user?._id || user?.id || '');
+}
+
+/** Accounts signed in on this phone. Tokens stay in secure storage, keyed by user id. */
+export async function listSavedAccounts() {
+  const ids = await readSavedIndex();
+  const rows = [];
+  for (const id of ids) {
+    const raw = await readKey(savedKey(id)).catch(() => null);
+    if (!raw) continue;
+    try {
+      const row = JSON.parse(raw);
+      if (row?.token && row?.userId) rows.push(row);
+    } catch {
+      // drop a broken row on the next write
+    }
+  }
+  return rows;
+}
+
+export async function readSavedAccount(userId) {
+  const raw = await readKey(savedKey(userId)).catch(() => null);
+  if (!raw) return null;
+  try {
+    const row = JSON.parse(raw);
+    return row?.token ? row : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function writeSavedAccount(account) {
+  const userId = String(account?.userId || '');
+  if (!userId || !account?.token) return { ok: false, reason: 'missing' };
+  const ids = await readSavedIndex();
+  if (!ids.includes(userId) && ids.length >= MAX_SAVED_ACCOUNTS) {
+    return { ok: false, reason: 'limit' };
+  }
+  await writeKey(
+    savedKey(userId),
+    JSON.stringify({
+      userId,
+      name: String(account.name || ''),
+      email: String(account.email || ''),
+      avatarUrl: String(account.avatarUrl || ''),
+      token: account.token,
+      refreshToken: account.refreshToken || '',
+    })
+  );
+  if (!ids.includes(userId)) {
+    ids.push(userId);
+    await writeSavedIndex(ids);
+  }
+  return { ok: true };
+}
+
+export async function removeSavedAccount(userId) {
+  const id = String(userId || '');
+  await clearKey(savedKey(id));
+  const ids = (await readSavedIndex()).filter((row) => row !== id);
+  await writeSavedIndex(ids);
+}
+
+export async function clearSavedAccounts() {
+  const ids = await readSavedIndex();
+  await Promise.all(ids.map((id) => clearKey(savedKey(id)).catch(() => {})));
+  await AsyncStorage.removeItem(SAVED_INDEX_KEY);
+}
+
+export { MAX_SAVED_ACCOUNTS };

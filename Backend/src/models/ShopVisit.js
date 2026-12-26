@@ -42,6 +42,7 @@ const shopVisitSchema = new mongoose.Schema(
     gpsFar: { type: Boolean, default: false },
     gpsDistanceM: { type: Number, default: null },
     clientId: { type: String, trim: true, default: '', index: true },
+    incompleteReminderAt: { type: Date, default: null },
   },
   { timestamps: true, collection: 'shop_visits' }
 );

@@ -70,6 +70,8 @@ const Dashboard = () => {
   const [weeklyData, setWeeklyData] = useState([]);
   const [recentActivity, setRecentActivity] = useState([]);
   const [attentionItems, setAttentionItems] = useState([]);
+  const [agentBoard, setAgentBoard] = useState([]);
+  const [agentAlerts, setAgentAlerts] = useState([]);
   const [refreshedAt, setRefreshedAt] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -86,6 +88,12 @@ const Dashboard = () => {
       setRecentActivity(response.data.recentActivity || []);
       setAttentionItems(response.data.attentionItems || []);
       setRefreshedAt(response.data.refreshedAt || new Date().toISOString());
+      const [board, alerts] = await Promise.all([
+        api.get('/admin/agent-leaderboard').catch(() => ({ data: { agents: [] } })),
+        api.get('/admin/agent-alerts', { params: { status: 'open' } }).catch(() => ({ data: { alerts: [] } })),
+      ]);
+      setAgentBoard(board.data.agents || []);
+      setAgentAlerts(alerts.data.alerts || []);
     } catch (error) {
       console.error('Failed to fetch dashboard data:', error);
     } finally {
@@ -336,6 +344,41 @@ const Dashboard = () => {
             )}
           </div>
         </div>
+      </div>
+
+      <div className="attention-card" style={{ marginBottom: 16 }}>
+        <div className="card-header">
+          <h3>Field agent ranking</h3>
+          <Link to="/admin/field-agents" className="review-btn">Open field agents</Link>
+        </div>
+        {agentBoard.length === 0 ? (
+          <div className="empty-state compact">No field agent ranking yet</div>
+        ) : (
+          agentBoard.slice(0, 5).map((agent) => (
+            <div key={agent.id} className="attention-item">
+              <div className="attention-content">
+                <h4>#{agent.rank} {agent.name}{agent.badge === 'top' ? ' · Top performer' : ''}</h4>
+                <p>{agent.points || 0} points · streak {agent.currentStreak || 0}</p>
+              </div>
+            </div>
+          ))
+        )}
+        <div className="card-header" style={{ marginTop: 16 }}>
+          <h3>Geo-fence alerts</h3>
+        </div>
+        {agentAlerts.length === 0 ? (
+          <div className="empty-state compact">No open geo-fence alerts</div>
+        ) : (
+          agentAlerts.slice(0, 5).map((alert) => (
+            <div key={alert.id} className="attention-item">
+              <div className="attention-content">
+                <h4>{alert.agentName}</h4>
+                <p>{alert.body}</p>
+              </div>
+              <Link to="/admin/field-agents" className="review-btn">Review</Link>
+            </div>
+          ))
+        )}
       </div>
 
       <div className="attention-card">

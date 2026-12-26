@@ -34,6 +34,16 @@ router.put('/interest/settings', auditRoute('notifications.interest.settings', {
 router.get('/users', searchPushUsers);
 router.get('/segments', getSegmentCounts);
 router.get('/history', getPushHistory);
+router.get('/push-rules/stats', async (_req, res, next) => {
+  try {
+    const { getPlatformSettings } = require('../utils/platformSettings');
+    const { pushRuleStats } = require('../utils/pushRules');
+    const settings = await getPlatformSettings();
+    res.json({ enabled: settings.pushRules?.enabled === true, ...(await pushRuleStats()) });
+  } catch (error) {
+    next(error);
+  }
+});
 router.post('/send', auditRoute('notifications.push.send', { targetType: 'push' }), sendPushNotification);
 
 module.exports = router;

@@ -30,6 +30,7 @@ import { INDIVIDUAL_GRADIENT } from '../components/SellerProfileCard';
 import { ProductCardSkeleton } from '../components/SkeletonLoader';
 import { openItemDetail, ROUTES } from '../navigation/helpers';
 import { api } from '../services/api';
+import { recordSubmittedDemand } from '../utils/demandSearch';
 import {
   attachDistanceToCard,
   attachDistanceToSeller,
@@ -416,6 +417,9 @@ export default function SearchResultsScreen({ navigation, route }) {
   const visibleCount = (showProducts ? totalResults : 0) + (showSellers ? placedSellers.length : 0);
   const sortLabel = t(SORT_ORDER.find((s) => s.key === sortKey)?.labelKey || SORT_ORDER[0].labelKey);
 
+  const filtersRef = useRef(filters);
+  filtersRef.current = filters;
+
   const submitSearch = useCallback((text, { category } = {}) => {
     const clean = String(text ?? '').replace(/\s+/g, ' ').trim();
     if (!clean && !category) return;
@@ -427,7 +431,29 @@ export default function SearchResultsScreen({ navigation, route }) {
     if (!sortTouchedRef.current) setSortKey(clean ? 'relevance' : 'distance');
     Keyboard.dismiss();
     inputRef.current?.blur();
+    // Typing pause searches listings only. A real submit is what creates demand.
+    if (clean) {
+      const coords = userCoordsRef.current;
+      recordSubmittedDemand(clean, {
+        category: category || filtersRef.current?.category,
+        lat: coords.lat,
+        lng: coords.lng,
+      });
+    }
   }, []);
+
+  useEffect(() => {
+    if (!initialQuery) return undefined;
+    const coords = userCoordsRef.current;
+    recordSubmittedDemand(initialQuery, {
+      category: params.category,
+      lat: coords.lat,
+      lng: coords.lng,
+    });
+    return undefined;
+    // Submitted from Home or All Categories, not from the typing pause.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialQuery]);
 
   const applyImageResult = useCallback((result, uri) => {
     Keyboard.dismiss();
@@ -1224,6 +1250,12 @@ export default function SearchResultsScreen({ navigation, route }) {
           </Pressable>
         </View>
       </LinearGradient>
+
+      {query ? (
+        <Text style={{ color: colors.textMuted, paddingHorizontal: 16, paddingTop: 8, fontSize: 12 }}>
+          {t('searchResultsScreen.demandNotice')}
+        </Text>
+      ) : null}
 
       {showDiscovery ? renderDiscovery() : null}
       {showResults ? renderResults() : null}

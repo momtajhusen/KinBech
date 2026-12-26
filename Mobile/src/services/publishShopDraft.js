@@ -26,6 +26,10 @@ export function draftHasPrice(form) {
 export async function publishShopDraft(draftId, { shopId, confirmDuplicate = true } = {}) {
   const draft = getListingDraft(draftId);
   if (!draft) return { error: i18n.t('shopDraft.missingDraft') };
+  if (draft.checkNeeded) return { error: i18n.t('shopDraft.checkFirst') };
+  if (shopId && draft.shopId && String(draft.shopId) !== String(shopId)) {
+    return { error: i18n.t('shopDraft.otherShop') };
+  }
   if (draft.status === 'queued' || draft.status === 'filling') {
     return { error: i18n.t('shopDraft.waitForAi') };
   }

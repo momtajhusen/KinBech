@@ -61,6 +61,17 @@ export async function ensureAlertChannel() {
     importance: AndroidImportance.DEFAULT,
     sound: 'default',
   });
+  const typed = [
+    ['kinbech-messages', 'settings.notifyMessages', AndroidImportance.HIGH, ALERT_SOUND],
+    ['kinbech-offers', 'settings.notifyOffers', AndroidImportance.HIGH, 'default'],
+    ['kinbech-price', 'settings.notifyPriceDrops', AndroidImportance.DEFAULT, 'default'],
+    ['kinbech-listing', 'settings.notifyListingStatus', AndroidImportance.DEFAULT, 'default'],
+    ['kinbech-shop', 'settings.notifyShopUpdates', AndroidImportance.LOW, 'default'],
+    ['kinbech-tips', 'settings.notifyTips', AndroidImportance.LOW, 'default'],
+  ];
+  for (const [id, name, importance, sound] of typed) {
+    await notifee.createChannel({ id, name: i18n.t(name), importance, sound });
+  }
   await Promise.all(OLD_ALERT_CHANNEL_IDS.map((id) => notifee.deleteChannel(id).catch(() => {})));
   return true;
 }
@@ -116,17 +127,19 @@ export async function displayAlert({ id, title, body, data, image }) {
   const isDigest = String(data?.digest || '') === '1';
   const notificationId = isChat && chatId
     ? messageAlertId(chatId)
-    : isDigest
-      ? DIGEST_NOTIFICATION_ID
-      : id || `alert-${Date.now()}`;
+    : data?.groupKey
+      ? `group-${data.groupKey}`
+      : isDigest
+        ? DIGEST_NOTIFICATION_ID
+        : id || `alert-${Date.now()}`;
   if (isChat && chatId && chatId === getActiveChatId()) {
     await dismissChatAlerts(chatId);
     return;
   }
   const senderImage = pictureUrl(data?.image || image || '');
   const productImage = pictureUrl(data?.listingImage || '');
-  const bigPicture = isDigest || ['admin_push', 'interest_alert', 'price_drop'].includes(data?.type)
-    ? pictureUrl(data?.bigPicture || '')
+  const bigPicture = isDigest || ['admin_push', 'interest_alert', 'price_drop', 'showroom_new_listing'].includes(data?.type) || /listing approved/i.test(title)
+    ? pictureUrl(data?.bigPicture || image || '')
     : '';
   if (isChat && chatId && KinBechCall?.showChatAlert) {
     try {
@@ -147,9 +160,9 @@ export async function displayAlert({ id, title, body, data, image }) {
   const { AndroidImportance, AndroidStyle } = notifeeModule;
   await ensureAlertChannel();
   const android = {
-    channelId: isDigest ? DIGEST_CHANNEL_ID : ALERT_CHANNEL_ID,
+    channelId: data?.channelId || (isDigest ? DIGEST_CHANNEL_ID : ALERT_CHANNEL_ID),
     importance: isDigest ? AndroidImportance.DEFAULT : AndroidImportance.HIGH,
-    sound: isDigest ? 'default' : ALERT_SOUND,
+    sound: data?.pushKind === 'messages' || isChat ? ALERT_SOUND : 'default',
     smallIcon: 'notification_icon',
     color: '#047857',
     showTimestamp: true,
@@ -188,7 +201,21 @@ export async function displayAlert({ id, title, body, data, image }) {
     body: body || '',
     subtitle: listingTitle || undefined,
     data: data || {},
-    android,
+    android: {
+      ...android,
+      actions: data?.pushKind === 'messages'
+        ? [{ title: i18n.t('pushAlerts.reply'), pressAction: { id: 'reply', launchActivity: 'default' } }]
+        : data?.pushKind === 'offers'
+          ? [
+              { title: i18n.t('pushAlerts.accept'), pressAction: { id: 'accept', launchActivity: 'default' } },
+              { title: i18n.t('pushAlerts.counter'), pressAction: { id: 'counter', launchActivity: 'default' } },
+            ]
+          : data?.pushKind === 'priceDrops'
+            ? [{ title: i18n.t('pushAlerts.viewItem'), pressAction: { id: 'view', launchActivity: 'default' } }]
+            : data?.type === 'live_demand'
+              ? [{ title: i18n.t('pushAlerts.comeOver'), pressAction: { id: 'come_over', launchActivity: 'default' } }]
+              : [],
+    },
   };
   try {
     await notifeeModule.default.displayNotification(notification);
@@ -236,7 +263,7 @@ export function subscribeAlertPress(onOpen) {
   if (!notifeeModule) return () => {};
   const { EventType } = notifeeModule;
   return notifeeModule.default.onForegroundEvent(async ({ type, detail }) => {
-    if (type !== EventType.PRESS && detail.pressAction?.id !== 'default') return;
+    if (type !== EventType.PRESS && type !== EventType.ACTION_PRESS) return;
     const data = detail.notification?.data;
     if (!data || data.type === 'incoming_call') return;
     if (detail.notification?.id) {

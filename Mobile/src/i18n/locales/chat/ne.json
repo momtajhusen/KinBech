@@ -350,7 +350,12 @@
     "alertsChannel": "KinBech सूचनाहरू",
     "digestChannel": "दैनिक अपडेट",
     "digestChannelDescription": "तपाईंको दैनिक सारांश, नजिकैका सामान र लिस्टिङ सुझाव",
-    "newMessage": "नयाँ म्यासेज"
+    "newMessage": "नयाँ म्यासेज",
+    "reply": "जवाफ दिनुहोस्",
+    "accept": "स्वीकार्नुहोस्",
+    "counter": "काउन्टर",
+    "viewItem": "सामान हेर्नुहोस्",
+    "comeOver": "हो, आउनुहोस्"
   },
   "rateReview": {
     "tags": {

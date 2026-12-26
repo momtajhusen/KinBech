@@ -329,6 +329,36 @@ async function nearbyNew(ctx) {
   };
 }
 
+async function sellerReplyReminder(ctx) {
+  if (!(await require('./pushRules').pushRulesEnabled())) return null;
+  const chats = await Chat.find({
+    buyer: ctx.user._id,
+    lastMessageSender: { $nin: [null, ctx.user._id] },
+    lastMessageAt: { $gte: new Date(ctx.now.getTime() - 2 * DAY), $lte: new Date(ctx.now.getTime() - 30 * MINUTE) },
+  })
+    .select('listing lastMessageAt')
+    .sort({ lastMessageAt: -1 })
+    .limit(1)
+    .populate('listing', 'title photos')
+    .lean();
+  if (!chats.length) return null;
+  const chat = chats[0];
+  const item = short(chat.listing?.title || 'your saved item');
+  return {
+    kind: 'seller_reply',
+    score: 88,
+    type: 'chat',
+    icon: 'chatbubble-ellipses-outline',
+    image: '',
+    route: 'Chat',
+    params: { chatId: String(chat._id) },
+    relatedListing: chat.listing?._id,
+    variants: [
+      () => ({ en: ['Seller replied', `Open the chat about ${item}.`], ne: ['बिक्रेताले जवाफ दिए', `${item} बारे च्याट खोल्नुहोस्।`] }),
+    ],
+  };
+}
+
 async function savedStillAvailable(ctx) {
   const wishlist = await Wishlist.findOne({ user: ctx.user._id }).select('listings').lean();
   const ids = wishlist?.listings || [];
@@ -427,10 +457,14 @@ async function hiddenOrStale(ctx) {
     route: 'ItemDetail',
     params: { listingId: String(stale._id) },
     relatedListing: stale._id,
-    variants: [
-      () => ({ en: [`🕒 Is ${t} still available?`, 'Confirm it in one tap — fresh listings rank higher.'], ne: [`🕒 ${t} अझै उपलब्ध छ?`, 'एक ट्यापमा पुष्टि गर्नुहोस् — ताजा पोस्ट माथि देखिन्छ।'] }),
-      () => ({ en: [`✏️ Give ${t} a fresh start`, 'Update the price or photos to reach new buyers.'], ne: [`✏️ ${t} लाई नयाँ बनाउनुहोस्`, 'मूल्य वा फोटो अपडेट गरेर नयाँ ग्राहक पाउनुहोस्।'] }),
-    ],
+    variants: (await require('./pushRules').pushRulesEnabled())
+      ? [
+          () => ({ en: ['No sale in 2 weeks', `Try changing the price or photo on ${t}.`], ne: ['२ हप्तामा बिक्री भएन', `${t} को मूल्य वा फोटो बदलेर हेर्नुहोस्।`] }),
+        ]
+      : [
+          () => ({ en: [`🕒 Is ${t} still available?`, 'Confirm it in one tap — fresh listings rank higher.'], ne: [`🕒 ${t} अझै उपलब्ध छ?`, 'एक ट्यापमा पुष्टि गर्नुहोस् — ताजा पोस्ट माथि देखिन्छ।'] }),
+          () => ({ en: [`✏️ Give ${t} a fresh start`, 'Update the price or photos to reach new buyers.'], ne: [`✏️ ${t} लाई नयाँ बनाउनुहोस्`, 'मूल्य वा फोटो अपडेट गरेर नयाँ ग्राहक पाउनुहोस्।'] }),
+        ],
   };
 }
 
@@ -536,9 +570,9 @@ async function dailyTip(ctx) {
 }
 
 const PLAN = {
-  morning: [planOrCredits, nearbyNew, savedStillAvailable, dailyTip],
+  morning: [sellerReplyReminder, planOrCredits, nearbyNew, savedStillAvailable, dailyTip],
   afternoon: [waitingBuyers, planOrCredits, listingStats, nearbyNew, dailyTip],
-  evening: [postedToday, waitingBuyers, listingStats, sellNudge, savedStillAvailable, nearbyNew, dailyTip],
+  evening: [sellerReplyReminder, postedToday, waitingBuyers, listingStats, sellNudge, savedStillAvailable, nearbyNew, dailyTip],
   night: [hiddenOrStale, waitingBuyers, accountTodo, planOrCredits, dailyTip],
 };
 
@@ -673,19 +707,27 @@ const ELIGIBLE = {
 };
 
 const USER_FIELDS =
-  '_id name location avatarUrl bio paymentMethods soldCount featuredCredits subscription preferences lastActiveAt createdAt';
+  '_id name location avatarUrl bio paymentMethods soldCount featuredCredits subscription preferences lastActiveAt createdAt sellerTypePreference';
 
 /** Dormant users hear from us on roughly one evening in three, not four times a day. */
-function slotAllowed(user, slot, day, now) {
+function slotAllowed(user, slot, day, now, rulesOn = false) {
   const last = user.lastActiveAt ? new Date(user.lastActiveAt) : new Date(user.createdAt || now);
   if (now - last < DORMANT_MS) return true;
-  return slot.key === 'evening' && hash(`${user._id}|${day}|dormant`) % 3 === 0;
+  const dormantSlot = rulesOn ? (user.sellerTypePreference === 'shop' ? 'evening' : 'morning') : 'evening';
+  return slot.key === dormantSlot && hash(`${user._id}|${day}|dormant`) % 3 === 0;
 }
 
 async function digestSweep(now = new Date()) {
   const minute = nepalMinute(now);
   const day = nepalDay(now);
-  const open = SLOTS.filter((s) => minute >= s.at - JITTER_MIN && minute <= s.at + JITTER_MIN + LATE_WINDOW_MIN);
+  const rulesOn = await require('./pushRules').pushRulesEnabled();
+  // With push rules on, shops get one summary around 19:00 and individual sellers around 09:00.
+  const open = rulesOn
+    ? [
+        ...(minute >= 9 * 60 && minute <= 9 * 60 + LATE_WINDOW_MIN ? [{ key: 'morning', at: 9 * 60 }] : []),
+        ...(minute >= 19 * 60 && minute <= 19 * 60 + LATE_WINDOW_MIN ? [{ key: 'evening', at: 19 * 60 }] : []),
+      ]
+    : SLOTS.filter((s) => minute >= s.at - JITTER_MIN && minute <= s.at + JITTER_MIN + LATE_WINDOW_MIN);
   if (!open.length) return { processed: 0 };
 
   let processed = 0;
@@ -693,9 +735,14 @@ async function digestSweep(now = new Date()) {
   const cursor = User.find(ELIGIBLE).select(USER_FIELDS).lean().cursor({ batchSize: 300 });
   for await (const user of cursor) {
     for (const slot of open) {
-      const target = slotMinute(user._id, day, slot);
+      if (rulesOn) {
+        const shopSeller = user.sellerTypePreference === 'shop';
+        if (shopSeller && slot.key !== 'evening') continue;
+        if (!shopSeller && slot.key !== 'morning') continue;
+      }
+      const target = rulesOn ? slot.at : slotMinute(user._id, day, slot);
       if (minute < target || minute - target > LATE_WINDOW_MIN) continue;
-      if (!slotAllowed(user, slot, day, now)) continue;
+      if (!slotAllowed(user, slot, day, now, rulesOn)) continue;
       try {
         const result = await runSlot(user, slot, day, now);
         if (result.status !== 'already') processed += 1;

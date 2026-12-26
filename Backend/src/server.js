@@ -20,6 +20,7 @@ const { startGroupBuyJobs } = require('./utils/groupBuy');
 const { startFlashDealJobs } = require('./utils/flashDeal');
 const { startLeaderboardJobs } = require('./utils/leaderboard');
 const { startDailyDigestJob } = require('./utils/dailyDigest');
+const { startPushHoldJob } = require('./utils/pushRules');
 const { startInterestAlertJob } = require('./utils/interestAlerts');
 const { startCategoryFixJob } = require('./utils/categoryFix');
 const { ensureMeetupSpots } = require('./utils/meetupSpots');
@@ -49,6 +50,7 @@ async function start() {
     startFlashDealJobs();
     startLeaderboardJobs();
     startDailyDigestJob();
+    startPushHoldJob();
     startInterestAlertJob();
     startCategoryFixJob();
     startFieldAgentJobs();

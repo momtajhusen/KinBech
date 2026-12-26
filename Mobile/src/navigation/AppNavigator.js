@@ -112,6 +112,8 @@ const loadLeaderboardScreen = () => require('../screens/LeaderboardScreen').defa
 const loadSafeMeetupSpotsScreen = () => require('../screens/SafeMeetupSpotsScreen').default;
 const loadBadgesScreen = () => require('../screens/BadgesScreen').default;
 const loadShopDashboardScreen = () => require('../screens/ShopDashboardScreen').default;
+const loadLiveDemandScreen = () => require('../screens/LiveDemandScreen').default;
+const loadDemandReplyScreen = () => require('../screens/DemandReplyScreen').default;
 const loadSellerDashboardScreen = () => require('../screens/SellerDashboardScreen').default;
 const loadSalesReportScreen = () => require('../screens/SalesReportScreen').default;
 const loadShopBulkImportScreen = () => require('../screens/ShopBulkImportScreen').default;
@@ -129,7 +131,11 @@ const loadTesterModeScreen = () => require('../screens/TesterModeScreen').defaul
 const loadContactUsScreen = () => require('../screens/ContactUsScreen').default;
 const loadListingSuccessScreen = () => require('../screens/ListingSuccessScreen').default;
 const loadShopStorefrontQrScreen = () => require('../screens/ShopStorefrontQrScreen').default;
+const loadStatusPosterScreen = () => require('../screens/StatusPosterScreen').default;
 const loadScanStoreQrScreen = () => require('../screens/ScanStoreQrScreen').default;
+const loadAccountsScreen = () => require('../screens/AccountsScreen').default;
+const loadAccountQrScreen = () => require('../screens/AccountQrScreen').default;
+const loadScanAccountQrScreen = () => require('../screens/ScanAccountQrScreen').default;
 const loadAdminReportsScreen = () => require('../screens/admin/AdminReportsScreen').default;
 const loadAdminListingsScreen = () => require('../screens/admin/AdminListingsScreen').default;
 const loadAdminUsersScreen = () => require('../screens/admin/AdminUsersScreen').default;
@@ -148,6 +154,7 @@ const loadAgentTargetsScreen = () => require('../screens/agent/AgentTargetsScree
 const loadAgentShopsScreen = () => require('../screens/agent/AgentShopsScreen').default;
 const loadAgentReportScreen = () => require('../screens/agent/AgentReportScreen').default;
 const loadAgentVisitScreen = () => require('../screens/agent/AgentVisitScreen').default;
+const loadAgentTrainingScreen = () => require('../screens/agent/AgentTrainingScreen').default;
 const loadAgentShopDetailScreen = () => require('../screens/agent/AgentShopDetailScreen').default;
 
 const Stack = createNativeStackNavigator();
@@ -262,6 +269,9 @@ const DIRECT_ALERT_ROUTES = new Set([
   'EditProfile',
   'Wishlist',
   'Notifications',
+  'LiveDemand',
+  'DemandReply',
+  'Showroom',
 ]);
 
 const ADMIN_TAB_ROUTES = new Set(['AdminDashboard', 'AdminReports', 'AdminListings', 'AdminUsers', 'AdminMore']);
@@ -277,6 +287,7 @@ function PushAlertBridge() {
 
     const openAlert = async (data) => {
       if (!data || !(await isForSignedInUser(data))) return;
+      if (data.notificationId) api.markNotificationRead(data.notificationId).catch(() => {});
       if (ADMIN_TAB_ROUTES.has(data.route)) {
         navigation.navigate('AdminTabs', { screen: data.route });
         return;
@@ -600,7 +611,7 @@ function AdminTabs() {
 }
 
 /** Platform admins only see the admin panel; everyone else never lands on it. */
-const AGENT_ROUTES = new Set(['AgentTabs', 'AgentVisit', 'AgentShopDetail']);
+const AGENT_ROUTES = new Set(['AgentTabs', 'AgentVisit', 'AgentShopDetail', 'AgentTraining', 'StatusPoster', 'Accounts', 'AccountQr', 'ScanAccountQr', 'Chat', 'Notifications']);
 
 function AgentTabs() {
   const { t } = useTranslation();
@@ -727,6 +738,7 @@ export default function AppNavigator() {
         <Stack.Screen name="AdminFieldAgentDetail" getComponent={loadAdminFieldAgentDetailScreen} />
         <Stack.Screen name="AgentTabs" component={AgentTabs} />
         <Stack.Screen name="AgentVisit" getComponent={loadAgentVisitScreen} />
+        <Stack.Screen name="AgentTraining" getComponent={loadAgentTrainingScreen} />
         <Stack.Screen name="AgentShopDetail" getComponent={loadAgentShopDetailScreen} />
 
         <Stack.Screen name="AllCategories" getComponent={loadAllCategoriesScreen} />
@@ -768,11 +780,17 @@ export default function AppNavigator() {
         <Stack.Screen name="SafeMeetupSpots" getComponent={loadSafeMeetupSpotsScreen} />
         <Stack.Screen name="Badges" getComponent={loadBadgesScreen} />
         <Stack.Screen name="ShopDashboard" getComponent={loadShopDashboardScreen} />
+        <Stack.Screen name="LiveDemand" getComponent={loadLiveDemandScreen} />
+        <Stack.Screen name="DemandReply" getComponent={loadDemandReplyScreen} />
         <Stack.Screen name="SellerDashboard" getComponent={loadSellerDashboardScreen} />
         <Stack.Screen name="SalesReport" getComponent={loadSalesReportScreen} />
         <Stack.Screen name="ShopBulkImport" getComponent={loadShopBulkImportScreen} />
         <Stack.Screen name="ShopStorefrontQr" getComponent={loadShopStorefrontQrScreen} />
+        <Stack.Screen name="StatusPoster" getComponent={loadStatusPosterScreen} />
         <Stack.Screen name="ScanStoreQr" getComponent={loadScanStoreQrScreen} />
+        <Stack.Screen name="Accounts" getComponent={loadAccountsScreen} />
+        <Stack.Screen name="AccountQr" getComponent={loadAccountQrScreen} />
+        <Stack.Screen name="ScanAccountQr" getComponent={loadScanAccountQrScreen} />
         <Stack.Screen name="EditProfile" getComponent={loadEditProfileScreen} />
         <Stack.Screen name="EditShop" getComponent={loadEditShopScreen} />
         <Stack.Screen name="Privacy" getComponent={loadPrivacyScreen} />

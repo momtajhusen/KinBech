@@ -140,6 +140,14 @@ const userSchema = new mongoose.Schema(
       notifications: { type: Boolean, default: true },
       /** Morning / afternoon / evening / night summaries from utils/dailyDigest. */
       dailyDigest: { type: Boolean, default: true },
+      notifyMessages: { type: Boolean, default: true },
+      notifyOffers: { type: Boolean, default: true },
+      notifyPriceDrops: { type: Boolean, default: true },
+      notifyListingStatus: { type: Boolean, default: true },
+      notifyShopUpdates: { type: Boolean, default: true },
+      notifyTips: { type: Boolean, default: true },
+      /** Chat text on the lock screen. Off until the user allows it. */
+      lockScreenPreview: { type: Boolean, default: false },
       language: { type: String, default: 'English' },
       currency: { type: String, default: 'NPR (₨)' },
       showPhone: { type: Boolean, default: false },

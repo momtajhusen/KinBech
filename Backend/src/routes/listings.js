@@ -27,6 +27,7 @@ const {
   getListingShareLink,
   resolveShareCode,
 } = require('../controllers/listingController');
+const { recordDemand } = require('../controllers/demandController');
 const { requireAuth, requireScope, optionalAuth } = require('../middleware/auth');
 const { auditRoute } = require('../utils/audit');
 const { aiLimiter } = require('../middleware/security');
@@ -36,6 +37,7 @@ const router = Router();
 // Public routes. optionalAuth keeps the request user available for owner checks on detail.
 router.get('/', optionalAuth, getListings);
 router.get('/search', optionalAuth, searchListings);
+router.post('/demand', requireAuth, recordDemand);
 router.get('/suggestions', getSearchSuggestions);
 router.get('/category-counts', optionalAuth, getCategoryCounts);
 router.get('/related', optionalAuth, getRelatedListings);

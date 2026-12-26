@@ -28,6 +28,12 @@ const platformSettingsSchema = new mongoose.Schema(
     leaderboard: { type: mongoose.Schema.Types.Mixed, default: {} },
     /** Field-agent onboarding: { enabled, minItems, gpsFlagMeters }. Missing keys fall back in utils/fieldAgents. */
     fieldAgents: { type: mongoose.Schema.Types.Mixed, default: {} },
+    /** WhatsApp status poster: { enabled, itemCount }. Missing keys fall back in platformSettings. */
+    statusPoster: { type: mongoose.Schema.Types.Mixed, default: {} },
+    /** Live demand board: { enabled, radiusKm, notifyCount, cooldownMinutes, dailyLimit }. Default off. */
+    liveDemand: { type: mongoose.Schema.Types.Mixed, default: {} },
+    /** Push anti-spam and data-message rules. Default off. */
+    pushRules: { type: mongoose.Schema.Types.Mixed, default: {} },
   },
   { timestamps: true, collection: 'platform_settings' }
 );

@@ -13,6 +13,7 @@ const {
   revealShopTaxIds,
 } = require('../controllers/shopController');
 const { requireAuth, requireScope, optionalAuth } = require('../middleware/auth');
+const { getMyDemandBoard, setMyDemandMute, replyComeOver } = require('../controllers/demandBoardController');
 const { getVerificationQueue, decideVerification } = require('../controllers/adminShopVerificationController');
 const { auditRoute } = require('../utils/audit');
 const {
@@ -25,6 +26,7 @@ const {
   getMyShopStorefront,
   downloadMyShopStorefrontQr,
   downloadMyShopStorefrontBannerPdf,
+  downloadMyShopStatusPoster,
 } = require('../controllers/shopStorefrontController');
 
 const router = Router();
@@ -40,6 +42,10 @@ router.get('/mine/sales-report.xlsx', requireAuth, downloadMyShopSalesReportXlsx
 router.get('/mine/storefront', requireAuth, getMyShopStorefront);
 router.get('/mine/storefront/qr.png', requireAuth, downloadMyShopStorefrontQr);
 router.get('/mine/storefront/banner.pdf', requireAuth, downloadMyShopStorefrontBannerPdf);
+router.get('/mine/status-poster.png', requireAuth, downloadMyShopStatusPoster);
+router.get('/mine/demand', requireAuth, getMyDemandBoard);
+router.put('/mine/demand-mute', requireAuth, setMyDemandMute);
+router.post('/mine/demand/:matchId/come-over', requireAuth, replyComeOver);
 router.get('/admin/all', requireScope('shops'), getAllShopsAdmin);
 router.get('/admin/:shopId/tax-ids', requireScope('shops'), revealShopTaxIds);
 router.get('/admin/verification', requireScope('shops'), getVerificationQueue);

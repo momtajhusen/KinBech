@@ -474,6 +474,7 @@
     "noSellersBody": "Try another category or pull down to refresh."
   },
   "searchResultsScreen": {
+    "demandNotice": "If you submit a search, it may be shared anonymously with nearby stores. Your name, phone, and exact location are not shared.",
     "scope": {
       "all": "All",
       "products": "Products",

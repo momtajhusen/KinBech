@@ -70,6 +70,10 @@ Buyer nearby listings dekhta hai, save karta hai, chat karta hai, call karta hai
 - **IMPLEMENTED** — Voice search — bolkar listing search kar sakta hai.
 - **IMPLEMENTED** — Image search — photo se milti listings dhoondh sakta hai.
 - **IMPLEMENTED** — Search results — matching items list mein dikhte hain.
+- **IMPLEMENTED** — Live demand event — flag `liveDemand` default off. Buyer search submit kare (keyboard, recent search, voice, ya Home/All Categories se query) to signed-in buyer ka normalized query, category, lagbhag 1 km location, aur time save hota hai. Typing pause se demand nahi banti. Same buyer aur same item 24 ghante mein ek baar. Phone, email, ya prohibited query save nahi hoti. Buyer id store ko nahi bheji jati.
+- **IMPLEMENTED** — Live demand matching — flag on ho to radius ke andar stores GREEN (item stock mein), YELLOW (usi category ka similar item), ya RED (category bechte hain lekin item nahi) classify hote hain. Radius default 5 km.
+- **IMPLEMENTED** — Live demand alerts — naya demand event sirf 3 sabse paas GREEN stores ko turant batata hai. Text: "Someone about 1 km away is looking for a Type-C charger." Mute, cooldown, aur daily limit lagte hain. Buyer ka naam, phone, exact location, aur user id store ko nahi jati.
+- **IMPLEMENTED** — Store reply — GREEN/YELLOW store Yes, come over dabaye to buyer ko store, item, price, aur distance dikhta hai. Search submit par buyer ko bataya jata hai ki search nearby stores se anonymous share ho sakti hai.
 
 ### Map
 
@@ -128,6 +132,7 @@ Buyer nearby listings dekhta hai, save karta hai, chat karta hai, call karta hai
 - **IMPLEMENTED** — Meetup safety feedback — meetup spot safe tha ya nahi, ye bata sakte hain.
 - **IMPLEMENTED** — Report or block user — user report ya block ho sakta hai.
 - **IMPLEMENTED** — Notifications — chat, call, listing, aur deal updates milte hain.
+- **IMPLEMENTED** — Push rules — `pushRules` flag on hone par essential alerts turant jaate hain, light alerts din mein seemit rehte hain, aur chat text lock screen par tabhi dikhta hai jab user allow kare. Default off.
 
 ### Extra buyer screens
 
@@ -151,6 +156,8 @@ Buyer nearby listings dekhta hai, save karta hai, chat karta hai, call karta hai
 - **IMPLEMENTED** — Invite friends — referral code share kar sakta hai.
 - **IMPLEMENTED** — Privacy and blocked users — privacy settings aur blocked list dekh sakta hai.
 - **IMPLEMENTED** — Signed-in devices — active sessions dekh aur device sign out kar sakta hai.
+- **IMPLEMENTED** — Multiple accounts on one phone — doosre account ka QR scan karke us phone par account add hota hai, aur accounts switch ho sakte hain.
+- **IMPLEMENTED** — Account QR — signed-in user 3 minute wala one-time QR dikhata hai, jise doosra phone scan karke yeh account add karta hai.
 - **IMPLEMENTED** — Download my data — apna data file download kar sakta hai.
 - **IMPLEMENTED** — Delete account — account deletion request kar sakta hai.
 - **IMPLEMENTED** — Help, contact, legal pages — support aur policy padh sakta hai.
@@ -207,7 +214,7 @@ Har screen ke liye naam, role, kya dikhta hai, aur user kya karta hai.
 
 - Role: buyer
 - UI: Products aur Sellers tabs, search, voice, filters, category chips, pinned stores, featured/popular/nearby sellers.
-- Flow: buyer products ya sellers browse karta hai, filter lagata hai, item ya seller profile kholta hai.
+- Flow: buyer products ya sellers browse karta hai, filter lagata hai, item ya seller profile kholta hai. Flag on ho aur buyer search submit kare to anonymous demand event ban sakta hai. Typing pause demand nahi banata.
 
 #### Post (Sell tab)
 
@@ -237,7 +244,7 @@ Har screen ke liye naam, role, kya dikhta hai, aur user kya karta hai.
 
 - Role: buyer
 - UI: search box, recent searches, voice, photo search results, filters, sort, grid/list, item aur store results.
-- Flow: user type karta hai, bolta hai, ya photo deta hai. Results tap karke item kholta hai.
+- Flow: user type karta hai, bolta hai, ya photo deta hai. Results tap karke item kholta hai. Search submit par, flag on ho to, demand event save ho sakta hai. Type karte waqt pause par nahi. Search results par likha hai ki submitted search nearby stores se anonymous share ho sakti hai.
 
 #### Deal Area Map
 
@@ -291,7 +298,7 @@ Har screen ke liye naam, role, kya dikhta hai, aur user kya karta hai.
 
 - Role: buyer, individual seller, store seller
 - UI: all/unread, category chips, notification cards, mark read, delete, call back.
-- Flow: user alert tap karta hai, related chat, item, ya screen khulti hai.
+- Flow: user alert tap karta hai, related chat, item, shop, listings, ya live demand board khulti hai.
 
 #### Seller Profile
 
@@ -374,8 +381,8 @@ Har screen ke liye naam, role, kya dikhta hai, aur user kya karta hai.
 #### Settings
 
 - Role: buyer, individual seller, store seller
-- UI: account rows, notifications, daily updates, language, dark mode, currency, support, legal, logout, logout all devices.
-- Flow: user preference badalta hai ya related screen kholta hai.
+- UI: account rows, notifications, daily updates, Messages and calls, Offers, Price drops, Listing status, Shop updates, Tips and summaries, lock-screen chat preview, language, dark mode, currency, support, legal, logout, logout all devices.
+- Flow: user preference badalta hai ya related screen kholta hai. Type switch band hone par us type ka push nahi jata jab `pushRules` on ho.
 
 #### Edit Profile
 
@@ -383,11 +390,17 @@ Har screen ke liye naam, role, kya dikhta hai, aur user kya karta hai.
 - UI: photo, naam, bio, location.
 - Flow: user details badalta hai aur save karta hai. Shop account Edit Shop par jata hai.
 
+#### Accounts on this phone
+
+- Role: buyer, seller
+- UI: saved accounts, Show my QR, Scan account QR, signed-in device count.
+- Flow: account wala user apne phone par QR dikhata hai. Doosra phone scan karta hai. Scan ke baad dono accounts us phone par rehte hain aur switch ho sakte hain. QR 3 minute mein expire hota hai aur ek hi baar chalta hai.
+
 #### Privacy
 
 - Role: buyer, seller
 - UI: phone/location visibility, blocked users, reports, signed-in devices, data download, delete account, legal links.
-- Flow: user privacy set karta hai, device sign out karta hai, data nikalta hai, ya account delete karta hai.
+- Flow: user privacy set karta hai. Signed-in devices list mein current account ke login devices dikhte hain, aur doosre device ko yahin se sign out kar sakta hai. Data nikalta hai, ya account delete karta hai.
 
 #### Language Select
 
@@ -459,7 +472,7 @@ Har screen ke liye naam, role, kya dikhta hai, aur user kya karta hai.
 
 - Role: buyer, seller
 - UI: Privacy Policy.
-- Flow: user privacy policy padhta hai.
+- Flow: user privacy policy padhta hai. Policy mein likha hai ki submitted search nearby stores se anonymous share ho sakti hai, aur store ko naam, phone, exact location, ya user ID nahi milti.
 
 #### Tester Mode
 
@@ -622,6 +635,7 @@ Store seller shop banata hai, kai items post karta hai, drafts, stock, QR, aur s
 - **IMPLEMENTED** — Store share link — listing ka short link share ho sakta hai.
 - **IMPLEMENTED** — Storefront QR — store QR dikha aur download kar sakte hain.
 - **IMPLEMENTED** — Storefront banner PDF — counter banner PDF download kar sakte hain.
+- **IMPLEMENTED** — WhatsApp status poster — flag `statusPoster` default off. Seller aur agent 1080×1920 poster bana sakte hain: public naam, logo, store QR, aur mukhya items. Phone poster par nahi aata. Share sheet aur gallery save dono hain.
 - **IMPLEMENTED** — Check-in QR — store check-in QR dikha sakte hain.
 - **IMPLEMENTED** — Check-in stats — store visitors aur check-in counts dekh sakte hain.
 
@@ -635,6 +649,8 @@ Store seller shop banata hai, kai items post karta hai, drafts, stock, QR, aur s
 - **IMPLEMENTED** — Item breakdown — kaun sa item kitne views aur calls laya, ye dikhta hai.
 - **IMPLEMENTED** — Sales report PDF — month report PDF download ho sakti hai.
 - **IMPLEMENTED** — Sales report Excel — month report Excel download ho sakti hai.
+- **IMPLEMENTED** — Live demand matching — server nearby demand ko store ke active listings se GREEN, YELLOW, ya RED classify karta hai.
+- **IMPLEMENTED** — Live Demand board — store dashboard se real-time list. Card par item, category, lagbhag distance, time, aur text label (In stock / Similar item / Not in shop). RED par is hafte kitne logon ne khoja, aur Add this item. GREEN/YELLOW par Yes, come over. Kam live activity par pichhle 7 din ki asli searches Past mark ke saath. Fake data nahi. Store demand alerts mute kar sakta hai.
 
 ### Store profile actions
 
@@ -706,8 +722,8 @@ Store seller shop banata hai, kai items post karta hai, drafts, stock, QR, aur s
 #### Shop Storefront QR
 
 - Role: store seller
-- UI: store QR, A4 poster PDF, QR image, share link.
-- Flow: seller QR download karta hai, counter par lagata hai.
+- UI: store QR, A4 poster PDF, QR image, share link, WhatsApp status poster jab flag on ho.
+- Flow: seller QR download karta hai, counter par lagata hai. Flag on ho to status poster design aur bhasha chun kar share ya gallery mein save karta hai.
 
 #### Shop Check-in QR
 
@@ -732,18 +748,30 @@ Field agent ek normal KinBech user rehta hai. Super Admin us account ko agent ba
 - **IMPLEMENTED** — Meri report — din aur hafte ke visit aankde.
 - **IMPLEMENTED** — GPS flag — submit par dukaan se lagbhag 200 meter door ho to flag lagta hai, visit block nahi hoti.
 - **IMPLEMENTED** — onboardedBy — pehli onboard visit ke baad ye field nahi badalti. Dobara visit alag visit ginti hai.
+- **IMPLEMENTED** — Visit se chat aur call — agent visit screen se dukandar ke KinBech account par in-app chat ya call kar sakta hai. WhatsApp zaroori nahi.
+- **IMPLEMENTED** — Adhuri visit reminder — visit draft reh jaye to agle Nepal din agent ko notification jati hai.
+- **IMPLEMENTED** — Training modules — naya agent pehle chhota test deta hai. Pass hone ke baad hi visit flow khulta hai.
+- **IMPLEMENTED** — Visit streak — agent home par daily streak dikhti hai. Lagatar 5 din visit submit ho to extra incentive flag aur bonus points milte hain.
+- **IMPLEMENTED** — Flagged photo feedback — Super Admin photo flag kare to agent home aur visit par note dikhta hai.
+- **IMPLEMENTED** — Rate list photo — flag `rateListEnabled` default off. Dukaan link hone ke baad agent rate list ki photo se store drafts banata hai. Shaky line par check tag lagta hai, rate andaza se nahi bharta. Live listing agent ke account se nahi banti.
 
 #### Agent Home
 
 - Role: field agent
-- UI: aaj ke counts, duty, drafts, due visits, marketplace switch.
-- Flow: agent aaj ka kaam dekhta hai, draft visit kholta hai.
+- UI: aaj ke counts, duty, drafts, due visits, streak, month rank, flagged photos, training banner, marketplace switch, Scan account QR.
+- Flow: agent aaj ka kaam dekhta hai, draft visit kholta hai. Training pass na ho to visit nahi khulti, pehle training screen aati hai. Onboarding ke dauran Scan account QR se dukandar ke phone ka QR scan karke uska account is phone par add aur switch kar sakta hai. Agent mode on hone par bhi Accounts, Account QR, Scan account QR, aur Training khule rehte hain.
+
+#### Training
+
+- Role: field agent
+- UI: 5 chhote sawal, score, pass ya retry.
+- Flow: naya agent test deta hai. 4 sahi jawab par training pass hoti hai aur visit flow khul jata hai. Fail par dubara de sakta hai.
 
 #### Visit
 
 - Role: field agent
-- UI: progress bar, checklist, photos, interest, next visit date.
-- Flow: agent GPS se visit shuru karta hai, steps bharta hai, submit karta hai.
+- UI: progress bar, checklist, photos, interest, next visit date, Scan account QR, Chat, Call, Rate list photo jab flag on ho, WhatsApp status poster jab flag on ho.
+- Flow: agent GPS se visit shuru karta hai, steps bharta hai, submit karta hai. Visit screen se Scan account QR khul sakta hai. Dukandar ka KinBech account mil jaye to Chat aur Call se seedha baat ho sakti hai. Account na ho to app batati hai. Rate list flag on ho aur shop link ho to photo AI se drafts banti hain. Agent shopkeeper account par switch karke Shop Drafts mein check karta hai, item photo jodta hai, aur Publish all ready drafts se live karta hai. Net na ho to rate list photo phone par rehti hai. Status poster flag on ho aur shop link ho to agent usi dukaan ka public poster bana sakta hai.
 
 ---
 
@@ -753,6 +781,7 @@ AI listing fill, search, voice, price, aur photo safety mein madad karta hai.
 
 - **IMPLEMENTED** — AI listing fill — photo dekhkar title, description, category, condition, brand, aur price hint banata hai.
 - **IMPLEMENTED** — AI draft fill — store draft photos se form background mein bharta hai.
+- **IMPLEMENTED** — Rate list read — field agent ki rate list photo se naam aur likha hua rate nikalta hai. Andaza wala rate nahi bharta. AI usage admin request log mein `rate-list` dikhta hai.
 - **IMPLEMENTED** — Barcode product read — draft photo ke barcode se product naam aur details mil sakti hain.
 - **IMPLEMENTED** — AI price suggestion — similar items aur AI se NPR price suggest hoti hai.
 - **IMPLEMENTED** — Used-item price hint — individual seller ke used item ke liye price hint milti hai.
@@ -950,9 +979,12 @@ Super Admin website admin panel ke saare pages khol sakta hai. Isme do kaam sirf
 - **IMPLEMENTED** — Security and live activity — live users aur security dekh sakte hain.
 - **IMPLEMENTED** — Error log — app errors dekh sakte hain.
 - **IMPLEMENTED** — Test accounts — tester accounts manage ho sakte hain.
-- **IMPLEMENTED** — Field agents — Super Admin agent banata, band karta, market plan, assignment, matrix, onboarded shops, follow-up, visit proof, aur CSV export dekhta hai. Admin aur moderator report dekh sakte hain.
+- **IMPLEMENTED** — Field agents — Super Admin agent banata, band karta, market plan, assignment, matrix, onboarded shops, follow-up, visit proof, daily route map, performance dashboard, monthly ranking, photo review, geo-fence alerts, training progress, rate list photo flag, aur CSV export dekhta hai. Admin aur moderator report dekh sakte hain.
 - **IMPLEMENTED** — Check-in rewards, leaderboard, meetup spots, call accounts — ye admin se manage hote hain.
 - **IMPLEMENTED** — Platform settings — admin settings change kar sakta hai.
+- **IMPLEMENTED** — WhatsApp status poster settings — Super Admin poster flag aur poster par kitne items dikhen, ye Settings se badalta hai. Default off, 3 items.
+- **IMPLEMENTED** — Live demand settings — Super Admin Settings se live demand flag, radius, notify count, cooldown, aur daily limit badal sakta hai. Default off.
+- **IMPLEMENTED** — Push rules settings — Super Admin Settings se `pushRules` flag on ya off kar sakta hai. Default off. Flag off rehne par purana push behaviour same rehta hai.
 - **IMPLEMENTED** — Admin activity log — admin panel ke changes, time, aur IP dekh sakte hain.
 - **IMPLEMENTED** — Two-step verification — admin apni security set kar sakta hai.
 - **IMPLEMENTED** — Change password — pehli login ya reset ke baad naya password set hota hai.
@@ -993,7 +1025,7 @@ Super Admin website admin panel ke saare pages khol sakta hai. Isme do kaam sirf
 | Push Notifications | `/admin/push-notifications` | Custom push bhejna aur history dekhna |
 | Shop Verification | `/admin/shop-verification` | Documents check karke badge dena ya hataana |
 | All Shops | `/admin/shops` | Shop dekhna, approve, reject, suspend |
-| Field Agents | `/admin/field-agents` | Agent banana, band karna, market plan, assignment, visits, GPS, photos, follow-up, CSV |
+| Field Agents | `/admin/field-agents` | Agent banana, band karna, market plan, assignment, visits, GPS, photos, follow-up, CSV, daily route, performance, ranking, photo review, geo-fence, training |
 | Users and Sellers | `/admin/users` | Users dhoondhna, suspend, reinstate |
 | User Detail | `/admin/users/:userId` | Ek user ka poora record aur actions |
 | Test Accounts | `/admin/testers` | Tester banana, wapas public karna, delete |
@@ -1122,8 +1154,8 @@ Har page ke liye naam, Super Admin ko kya dikhta hai, aur kya action milta hai.
 #### Push Notifications (`/admin/push-notifications`)
 
 - Role: Super Admin
-- Shows: audience counts, title, body, optional picture, notification type, send history, interest alert stats aur rules.
-- **IMPLEMENTED** — Push Notifications — Super Admin ek user, sab users, buyers, sellers, ya shops ko custom push bhej sakta hai, pehle bheje push dekh sakta hai, aur automatic new-listing interest alerts ke rules set kar sakta hai.
+- Shows: audience counts, title, body, optional picture, notification type, send history, interest alert stats aur rules, push-rule sent/opened/muted counts.
+- **IMPLEMENTED** — Push Notifications — Super Admin ek user, sab users, buyers, sellers, ya shops ko custom push bhej sakta hai, pehle bheje push dekh sakta hai, automatic new-listing interest alerts ke rules set kar sakta hai, aur push rules flag on/off kar sakta hai. Flag default off hai.
 
 #### Shop Verification (`/admin/shop-verification`)
 
@@ -1176,7 +1208,7 @@ Har page ke liye naam, Super Admin ko kya dikhta hai, aur kya action milta hai.
 #### Settings and Roles (`/admin/settings`)
 
 - Role: Super Admin, admin. Admin accounts manage karna sirf Super Admin.
-- Shows: admin list aur roles, daily post limits, referral rewards, boost prices, listing expiry, minimum price, currency, support email, role access.
+- Shows: admin list aur roles, daily post limits, referral rewards, boost prices, listing expiry, minimum price, currency, support email, role access, live demand, status poster, push rules.
 - **IMPLEMENTED** — Settings and Roles — Super Admin platform rules save kar sakta hai. Super Admin naya admin bana sakta hai, role badal sakta hai, two-step reset kar sakta hai, aur admin access hata sakta hai.
 
 #### AI Accounts (`/admin/ai-models`)
@@ -1312,15 +1344,24 @@ Har page ke liye naam, Super Admin ko kya dikhta hai, aur kya action milta hai.
 #### Field Agents (`/admin/field-agents`)
 
 - Role: Super Admin; admin aur moderator report dekh sakte hain
-- Shows: agents, aaj/hafte ke visits, market plan, coverage, matrix, onboarded shops, follow-up, visit steps, photos, GPS, timeline.
+- Shows: agents, aaj/hafte ke visits, market plan, coverage, matrix, onboarded shops, follow-up, visit steps, photos, GPS, timeline, daily route map, performance, ranking, photo review, geo-fence alerts, training.
 - **IMPLEMENTED** — Field Agents — Super Admin agent bana sakta hai, kaam assign kar sakta hai, aur har visit ka proof dekh sakta hai.
+- **IMPLEMENTED** — Route — Super Admin ek agent ke assigned targets map par dekhta hai. Pins nearest-stop order mein judte hain.
+- **IMPLEMENTED** — Performance — har agent ke visits, completion rate, aur average visit time dikhte hain.
+- **IMPLEMENTED** — Ranking — mahine ka leaderboard aur top performer badge Field Agents page aur Super Admin dashboard par dikhta hai.
+- **IMPLEMENTED** — Photo review — Super Admin random visit photo approve ya flag karta hai. Queue pending photos dikhati hai.
+- **IMPLEMENTED** — Geo-fence alerts — agent assigned area se bahar visit shuru kare to Super Admin ko turant notification aur stored alert milta hai.
+- **IMPLEMENTED** — Training progress — admin har agent ka training pass, score, aur attempts dekh sakta hai.
+- **IMPLEMENTED** — Rate list photos — Super Admin Field Agents page se ye flag on/off karta hai. Default off hai.
 
 #### Admin Field Agents (mobile)
 
 - Role: Super Admin, admin, moderator
-- UI: agent list, on/off, market plan, onboarded shops, follow-up, visit steps aur photos.
-- Flow: admin phone par agent report kholta hai aur visit proof dekhta hai.
+- UI: agent list, on/off, ranking, photo review, geo-fence alerts, market plan, daily route order, performance, onboarded shops, follow-up, visit steps aur photos, streak aur training.
+- Flow: admin phone par agent report kholta hai aur visit proof dekhta hai. Route tab assigned stops ka order dikhata hai aur Maps khol sakta hai. Dashboard par top ranking aur open geo-fence alerts dikhte hain.
 - **IMPLEMENTED** — Admin Field Agents — Super Admin phone par agents aur unki visits dekh sakta hai.
+- **IMPLEMENTED** — Mobile route aur performance — Super Admin phone par daily stop order aur visits, completion, average time dekh sakta hai.
+- **IMPLEMENTED** — Mobile ranking, photo review, alerts — Super Admin phone par leaderboard, random photo approve/flag, aur geo-fence alerts dekh sakta hai.
 
 ---
 
@@ -1329,9 +1370,13 @@ Har page ke liye naam, Super Admin ko kya dikhta hai, aur kya action milta hai.
 Backend account, listing, chat, shop, AI, moderation, aur admin kaam chalata hai.
 
 - **IMPLEMENTED** — Account API — login, profile, wallet, addresses, referral, support.
+- **IMPLEMENTED** — Account link QR API — signed-in user one-time QR banata hai, doosra signed-in phone scan karke us account ka naya device session leta hai. Session list aur device revoke pehle se `/auth/sessions` par hai.
 - **IMPLEMENTED** — Listing API — browse, search, create, edit, delete, views, stock, schedule.
+- **IMPLEMENTED** — Demand event API — `POST /listings/demand` submitted search save karta hai jab `liveDemand` on ho. `/listings/search` demand nahi banata. Same buyer aur query 24 ghante mein ek event. Location lagbhag 1 km par round hoti hai.
+- **IMPLEMENTED** — Demand matching — naya demand event radius ke andar active shops ko GREEN, YELLOW, ya RED match karta hai. Shop aur listing coordinates, haversine distance, aur listing stock use hote hain. Buyer ko match list nahi milti.
+- **IMPLEMENTED** — Demand notify aur board API — 3 nearest GREEN stores ko push aur in-app alert. Shop owner Socket.IO room `shop:<id>` live card bhejta hai. `GET /shops/mine/demand` store board, mute, aur come-over reply. Store payload mein buyer identity nahi.
 - **IMPLEMENTED** — Chat API — messages, offers, meetup, calls.
-- **IMPLEMENTED** — Shop API — shop profile, analytics, sales report, storefront QR.
+- **IMPLEMENTED** — Shop API — shop profile, analytics, sales report, storefront QR, WhatsApp status poster.
 - **IMPLEMENTED** — Wishlist, notifications, reports, reviews APIs.
 - **IMPLEMENTED** — Media upload API — photos aur video upload.
 - **IMPLEMENTED** — AI API — listing suggest, image search, voice search, voice sell.
@@ -1343,12 +1388,13 @@ Backend account, listing, chat, shop, AI, moderation, aur admin kaam chalata hai
 - **IMPLEMENTED** — Shop daily analytics — store views, calls, chats, sales save hote hain.
 - **IMPLEMENTED** — Sales report files — owner PDF aur Excel download kar sakta hai.
 - **IMPLEMENTED** — Push notifications — phone par alerts ja sakte hain.
+- **IMPLEMENTED** — Push rules — `pushRules` default off. On hone par `sendUserPush` ek send gate se guzarta hai: essential alerts daily light limit mein nahi ginte, light alerts Nepal din mein 3 tak aur ek type ek baar, same item ya chat 6 ghante mein purani notification update hoti hai, quiet hours 21:00–07:00 Nepal time mein calls aur chat ke alawa alerts 07:00 tak rukte hain, aur 3 ignored light alerts ke baad woh type hafte mein ek baar. Shop summary lagbhag 19:00, individual seller summary lagbhag 09:00.
 - **IMPLEMENTED** — Realtime updates — chat aur live activity turant update hoti hai.
 - **IMPLEMENTED** — Moderation checks — restricted words, photo safety, duplicate checks.
 - **IMPLEMENTED** — Tester data separation — tester listings public users ko nahi dikhti.
 - **IMPLEMENTED** — Admin scopes — admin kaam permission ke hisaab se hota hai.
 - **IMPLEMENTED** — Admin activity log — admin actions save hote hain.
-- **IMPLEMENTED** — Field agent API — agents, targets, visits, steps, submit, day-7/day-14 checks, GPS flag, aur CSV export.
+- **IMPLEMENTED** — Field agent API — agents, targets, visits, steps, submit, day-7/day-14 checks, GPS flag, CSV export, daily route order, performance numbers, adhuri visit ka next-day reminder, training test, streak, monthly ranking, photo review, geo-fence alerts, aur rate list photo read.
 
 ---
 
@@ -1394,15 +1440,15 @@ Is section se jaldi scan karo. Har line pehle se documented hai. Detail usi role
 | Screen or area | Role | Key features |
 |---|---|---|
 | Home | Buyer | Nearby feed, location, search, photo search, collections, flash deals, map |
-| Explore | Buyer | Products, sellers, filters, categories |
-| Search Results | Buyer | Text, voice, photo, recent searches, sort |
+| Explore | Buyer | Products, sellers, filters, categories, submitted-search demand event jab flag on ho |
+| Search Results | Buyer | Text, voice, photo, recent searches, sort, anonymous demand notice, store come-over reply |
 | Deal Area Map | Buyer | Map, radius, save area, safe meetup spots |
 | Item Detail | Buyer | Photos, chat, call, wishlist, share, report |
 | Wishlist, Recently Viewed, My Purchases | Buyer | Saved items aur deal history |
 | Chat and Call | Buyer | Messages, offers, meetup, voice note, in-app call |
 | Profiles | Buyer | Seller, shop, follow, showroom, QR |
 | Check-in, Leaderboard, Badges | Buyer | Store check-in, ranks, badges |
-| Account | Buyer | Google sign-in, wallet, privacy, devices, delete account |
+| Account | Buyer | Google sign-in, wallet, privacy, devices, QR se multiple accounts, delete account, notification type switches |
 
 ### Individual Seller scan
 
@@ -1420,21 +1466,21 @@ Is section se jaldi scan karo. Har line pehle se documented hai. Detail usi role
 | Create / Edit Shop | Store seller | Shop details, verification, watermark |
 | Shop Post Listing | Store seller | Price, stock, SKU, brand, variants, schedule |
 | Shop Drafts and Bulk Import | Store seller | Offline drafts, barcode, CSV/Excel, publish |
-| Dashboard and Sales Report | Store seller | Today stats, month report, PDF, Excel |
-| Storefront QR and Check-in QR | Store seller | Share, poster, visitor check-in |
+| Dashboard and Sales Report | Store seller | Today stats, month report, PDF, Excel, Live Demand board, mute, come-over reply |
+| Storefront QR and Check-in QR | Store seller | Share, poster, WhatsApp status poster, visitor check-in |
 
 ### Field Agent scan
 
 | Screen or area | Role | Key features |
 |---|---|---|
-| Agent Home, Targets, Visit | Field agent | Duty, walk-in shop, GPS visit, checklist, offline sync |
+| Agent Home, Targets, Visit, Training | Field agent | Duty, walk-in shop, GPS visit, checklist, offline sync, QR se dukandar account add, in-app chat aur call, streak, training test, flagged photo feedback, rate list photo drafts |
 | My shops and Report | Field agent | Raw/complete tags, A-Z timeline, day and week counts |
 
 ### AI scan
 
 | Feature | Role | Status |
 |---|---|---|
-| Listing fill, draft fill, barcode, price hint | Seller | **IMPLEMENTED** |
+| Listing fill, draft fill, barcode, price hint, agent rate list | Seller, field agent | **IMPLEMENTED** |
 | Image search, voice search, voice sell | Buyer, seller | **IMPLEMENTED** |
 | Photo safety, copied photo, price review | App | **IMPLEMENTED** |
 | Admin AI accounts | Super Admin | **IMPLEMENTED** |
@@ -1458,22 +1504,22 @@ Is section se jaldi scan karo. Har line pehle se documented hai. Detail usi role
 | Shops and Shop Verification | Super Admin | Verify, suspend, tax IDs |
 | Reports, Scam, Reviews, Trust, Fraud | Super Admin | Safety actions |
 | Support, Contact, Announcements | Super Admin | Reply, message, call, announce |
-| Push Notifications | Super Admin | Custom push aur history |
+| Push Notifications | Super Admin | Custom push, history, interest alerts, push-rule counts |
 | Plans, Check-in, Leaderboard | Super Admin | Payments, rewards, badges |
-| Settings and Roles | Super Admin | Platform rules aur admin accounts |
+| Settings and Roles | Super Admin | Platform rules, live demand flag default off, pushRules flag default off, aur admin accounts |
 | AI, Calls, Errors, Activity, Security | Super Admin | Setup, logs, two-step |
-| Field Agents | Super Admin | Agents, market plan, visits, GPS, photos, CSV |
+| Field Agents | Super Admin | Agents, market plan, visits, GPS, photos, CSV, daily route, performance, ranking, photo review, geo-fence, training, rate list flag |
 | Mobile admin tabs and screens | Super Admin | In-app review, users, shops, payments, field agents |
 
 ### Backend scan
 
 | Area | Status | What is saved or served |
 |---|---|---|
-| Account, listing, chat, shop | **IMPLEMENTED** | Login, posts, messages, analytics |
+| Account, listing, chat, shop | **IMPLEMENTED** | Login, posts, messages, analytics, demand events, matching, store alerts, live demand board |
 | AI, media, map, categories | **IMPLEMENTED** | Suggest, upload, nearby, categories |
-| Push, realtime, moderation | **IMPLEMENTED** | Alerts, live updates, safety checks |
+| Push, realtime, moderation | **IMPLEMENTED** | Alerts, live updates, safety checks, pushRules send gate default off |
 | Admin scopes and activity log | **IMPLEMENTED** | Permission ke hisaab se admin kaam |
-| Field agents and shop onboarding | **IMPLEMENTED** | Visits, targets, GPS flag, day-7/14 activity |
+| Field agents and shop onboarding | **IMPLEMENTED** | Visits, targets, GPS flag, day-7/14 activity, daily route, performance, next-day reminder, ranking, streak, photo review, geo-fence, training, rate list drafts |
 
 ### Languages scan
 
@@ -1490,6 +1536,7 @@ Is section se jaldi scan karo. Har line pehle se documented hai. Detail usi role
 |---|---|
 | Journal / diary feature | **NOT IMPLEMENTED** |
 | Recently viewed, recent searches, purchases, wallet, check-ins, invites, notifications | **IMPLEMENTED** |
+| Push send log — type, user, item, sent, opened, muted | **IMPLEMENTED** |
 | Admin activity, push history, AI request log | **IMPLEMENTED** |
 
 Naya idea aaye to pehle ye file padho. Feature checklist, screen list, Super Admin pages, aur Journal section dekho. Agar feature **IMPLEMENTED** hai, use skip karo. Journal ko **NOT IMPLEMENTED** placeholder maano. Sirf wahi suggest karo jo is file mein nahi hai.

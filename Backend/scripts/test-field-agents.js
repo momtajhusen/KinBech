@@ -13,7 +13,11 @@ const MarketTarget = require('../src/models/MarketTarget');
 const ShopVisit = require('../src/models/ShopVisit');
 const OnboardingEvent = require('../src/models/OnboardingEvent');
 const AgentAssignment = require('../src/models/AgentAssignment');
+const Notification = require('../src/models/Notification');
 const { signUserToken } = require('../src/utils/token');
+const { sendIncompleteVisitReminders } = require('../src/utils/fieldAgents');
+const AgentPhotoReview = require('../src/models/AgentPhotoReview');
+const AgentAlert = require('../src/models/AgentAlert');
 
 const BASE = process.env.TEST_API || 'http://127.0.0.1:5001';
 const stamp = Date.now();
@@ -96,6 +100,19 @@ async function main() {
 
     const homeBfirst = await api('/agent/home', { token: tokenB });
     assert(homeBfirst.status === 200, 'agent B home');
+    assert(homeBfirst.data.training?.passed === false, 'new agent B still needs training');
+
+    const blocked = await api('/agent/visits', {
+      method: 'POST',
+      token: tokenA,
+      body: { startGeo: { lat: 27.7172, lng: 85.324 } },
+    });
+    assert(blocked.status === 403, `training should gate visits, got ${blocked.status}`);
+
+    const answers = [1, 0, 1, 1, 1];
+    const trainA = await api('/agent/training', { method: 'POST', token: tokenA, body: { answers } });
+    const trainB = await api('/agent/training', { method: 'POST', token: tokenB, body: { answers } });
+    assert(trainA.data.passed && trainB.data.passed, 'training pass unlocks agents');
 
     const walk = await api('/agent/targets', {
       method: 'POST',
@@ -265,6 +282,77 @@ async function main() {
     assert(adminVisit.data.visit.startGeo?.lat, 'admin sees GPS');
     assert(adminVisit.data.visit.shopkeeperPhone, 'admin sees shopkeeper phone');
 
+    const near = await api('/admin/market-targets', {
+      method: 'POST',
+      token: tokenAdmin,
+      body: { name: `Near ${stamp}`, category: 'Kirana', area: 'Asan', assignedTo: String(agentA._id), lat: 27.71, lng: 85.32 },
+    });
+    const far = await api('/admin/market-targets', {
+      method: 'POST',
+      token: tokenAdmin,
+      body: { name: `Far ${stamp}`, category: 'Kirana', area: 'Asan', assignedTo: String(agentA._id), lat: 27.75, lng: 85.36 },
+    });
+    assert(near.status === 201 && far.status === 201, 'route targets created');
+    const route = await api(`/admin/agent-routes?agentId=${agentA._id}`, { token: tokenAdmin });
+    assert(route.status === 200, `route: ${route.data.message}`);
+    assert((route.data.route || []).length >= 2, 'route has mapped stops');
+    assert(route.data.route[0].order === 1, 'route starts at stop 1');
+
+    const performance = await api('/admin/agent-performance', { token: tokenAdmin });
+    assert(performance.status === 200, 'performance board');
+    const row = (performance.data.agents || []).find((agent) => agent.userId === String(agentA._id));
+    assert(row && row.visits >= 2, 'performance counts visits');
+    assert(row.completionRate > 0, 'performance completion rate');
+    assert(row.avgMinutes >= 0, 'performance average time');
+
+    const opened = await api(`/agent/visits/${visitId}`, { token: tokenA });
+    assert(opened.data.contact?.userId === String(owner._id), 'visit contact is shop owner');
+
+    const homeA = await api('/agent/home', { token: tokenA });
+    assert((homeA.data.streak?.current || 0) >= 1, 'submit records a visit streak');
+    const board = await api('/admin/agent-leaderboard', { token: tokenAdmin });
+    assert(board.status === 200 && (board.data.agents || []).some((agent) => agent.userId === String(agentA._id)), 'leaderboard lists agent A');
+
+    const pendingPhotos = await api('/admin/agent-photo-reviews?status=pending', { token: tokenAdmin });
+    assert((pendingPhotos.data.reviews || []).length >= 1, 'submitted visit photos enter review queue');
+    const randomPhoto = await api('/admin/agent-photo-reviews/random', { token: tokenAdmin });
+    assert(randomPhoto.data.review?.id, 'random photo review');
+    const flagged = await api(`/admin/agent-photo-reviews/${randomPhoto.data.review.id}`, {
+      method: 'PATCH',
+      token: tokenAdmin,
+      body: { status: 'flagged', note: 'Blurry banner' },
+    });
+    assert(flagged.data.review?.status === 'flagged', 'admin can flag a photo');
+    const flaggedHome = await api('/agent/home', { token: tokenA });
+    assert((flaggedHome.data.flaggedPhotos || []).some((photo) => photo.note === 'Blurry banner'), 'agent sees flagged photo feedback');
+
+    const farVisit = await api('/agent/visits', {
+      method: 'POST',
+      token: tokenA,
+      body: { targetId: far.data.target.id, startGeo: { lat: 28.4, lng: 84.0 } },
+    });
+    assert(farVisit.status === 201, `far visit starts: ${farVisit.data.message}`);
+    const alerts = await api('/admin/agent-alerts', { token: tokenAdmin });
+    assert((alerts.data.alerts || []).some((alert) => alert.visitId === farVisit.data.visit.id), 'geo-fence alert stored');
+
+    const draft = await api('/agent/visits', {
+      method: 'POST',
+      token: tokenB,
+      body: { shopId: String(shop._id), startGeo: { lat: 27.7172, lng: 85.324 } },
+    });
+    assert(draft.status === 201, `draft visit: ${draft.data.message}`);
+    await ShopVisit.updateOne(
+      { _id: draft.data.visit.id },
+      { $set: { startedAt: new Date(Date.now() - 26 * 60 * 60 * 1000), incompleteReminderAt: null } }
+    );
+    const reminded = await sendIncompleteVisitReminders();
+    assert(reminded.sent >= 1, 'next-day reminder sent');
+    const note = await Notification.findOne({ user: agentB._id, route: 'AgentVisit' }).lean();
+    assert(note, 'agent received incomplete visit notification');
+    const again = await sendIncompleteVisitReminders();
+    const notes = await Notification.countDocuments({ user: agentB._id, route: 'AgentVisit' });
+    assert(notes === 1, `reminder stays once, got ${notes} after ${again.sent}`);
+
     console.log('field-agent checks passed');
   } finally {
     await Listing.deleteMany({ shopId: shop._id });
@@ -272,6 +360,9 @@ async function main() {
     await MarketTarget.deleteMany({ $or: [{ createdBy: { $in: [agentA._id, admin._id] } }, { assignedTo: { $in: [agentA._id, agentB._id] } }] });
     await OnboardingEvent.deleteMany({ $or: [{ by: { $in: [agentA._id, agentB._id, admin._id] } }, { shop: shop._id }] });
     await AgentAssignment.deleteMany({ agent: { $in: [agentA._id, agentB._id] } });
+    await Notification.deleteMany({ user: { $in: [agentA._id, agentB._id] } });
+    await AgentPhotoReview.deleteMany({ agent: { $in: [agentA._id, agentB._id] } });
+    await AgentAlert.deleteMany({ agent: { $in: [agentA._id, agentB._id] } });
     await AgentProfile.deleteMany({ user: { $in: [agentA._id, agentB._id] } });
     await Shop.deleteOne({ _id: shop._id });
     await User.deleteMany({ _id: { $in: created.users } });

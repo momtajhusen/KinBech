@@ -699,6 +699,184 @@ const Settings = () => {
 
           <div className="card">
             <div className="card-header">
+              <h3>Live demand board</h3>
+            </div>
+            <div className="settings-form">
+              <p className="form-hint">Off by default. When on, a submitted buyer search can be stored as anonymous demand for nearby stores. Typing in the search box does not create demand.</p>
+              <div className="form-group">
+                <label>Live demand</label>
+                <select
+                  className="form-select"
+                  value={platformSettings.liveDemand?.enabled ? 'on' : 'off'}
+                  onChange={(e) => setPlatformSettings((prev) => ({
+                    ...prev,
+                    liveDemand: { ...(prev.liveDemand || {}), enabled: e.target.value === 'on' },
+                  }))}
+                >
+                  <option value="off">Off</option>
+                  <option value="on">On</option>
+                </select>
+              </div>
+              <div className="form-group">
+                <label>Store radius (km)</label>
+                <input
+                  type="number"
+                  className="form-input"
+                  min="1"
+                  max="50"
+                  value={platformSettings.liveDemand?.radiusKm ?? 5}
+                  onChange={(e) => setPlatformSettings((prev) => ({
+                    ...prev,
+                    liveDemand: { ...(prev.liveDemand || {}), radiusKm: Number(e.target.value) },
+                  }))}
+                />
+              </div>
+              <div className="form-group">
+                <label>Nearest in-stock stores to notify</label>
+                <input
+                  type="number"
+                  className="form-input"
+                  min="1"
+                  max="10"
+                  value={platformSettings.liveDemand?.notifyCount ?? 3}
+                  onChange={(e) => setPlatformSettings((prev) => ({
+                    ...prev,
+                    liveDemand: { ...(prev.liveDemand || {}), notifyCount: Number(e.target.value) },
+                  }))}
+                />
+              </div>
+              <div className="form-group">
+                <label>Per-store cooldown (minutes)</label>
+                <input
+                  type="number"
+                  className="form-input"
+                  min="0"
+                  max="1440"
+                  value={platformSettings.liveDemand?.cooldownMinutes ?? 30}
+                  onChange={(e) => setPlatformSettings((prev) => ({
+                    ...prev,
+                    liveDemand: { ...(prev.liveDemand || {}), cooldownMinutes: Number(e.target.value) },
+                  }))}
+                />
+              </div>
+              <div className="form-group">
+                <label>Per-store daily notify limit</label>
+                <input
+                  type="number"
+                  className="form-input"
+                  min="1"
+                  max="100"
+                  value={platformSettings.liveDemand?.dailyLimit ?? 10}
+                  onChange={(e) => setPlatformSettings((prev) => ({
+                    ...prev,
+                    liveDemand: { ...(prev.liveDemand || {}), dailyLimit: Number(e.target.value) },
+                  }))}
+                />
+              </div>
+              <div className="form-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={async () => {
+                    const response = await api.put('/auth/admin/settings', { liveDemand: platformSettings.liveDemand });
+                    if (response.data.settings) setPlatformSettings(response.data.settings);
+                    toast.success('Live demand settings saved');
+                  }}
+                >
+                  Save live demand settings
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="card">
+            <div className="card-header">
+              <h3>WhatsApp status poster</h3>
+            </div>
+            <div className="settings-form">
+              <p className="form-hint">Off by default. Sellers and field agents can make a 1080×1920 poster with the public shop name, logo, store QR, and main items. Phone numbers stay off the poster.</p>
+              <div className="form-group">
+                <label>Poster feature</label>
+                <select
+                  className="form-select"
+                  value={platformSettings.statusPoster?.enabled ? 'on' : 'off'}
+                  onChange={(e) => setPlatformSettings((prev) => ({
+                    ...prev,
+                    statusPoster: { ...(prev.statusPoster || {}), enabled: e.target.value === 'on' },
+                  }))}
+                >
+                  <option value="off">Off</option>
+                  <option value="on">On</option>
+                </select>
+              </div>
+              <div className="form-group">
+                <label>Items on the poster</label>
+                <input
+                  type="number"
+                  className="form-input"
+                  min="1"
+                  max="6"
+                  value={platformSettings.statusPoster?.itemCount ?? 3}
+                  onChange={(e) => setPlatformSettings((prev) => ({
+                    ...prev,
+                    statusPoster: { ...(prev.statusPoster || {}), itemCount: Number(e.target.value) },
+                  }))}
+                />
+              </div>
+              <div className="form-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={async () => {
+                    const response = await api.put('/auth/admin/settings', { statusPoster: platformSettings.statusPoster });
+                    if (response.data.settings) setPlatformSettings(response.data.settings);
+                    toast.success('Status poster settings saved');
+                  }}
+                >
+                  Save poster settings
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="card">
+            <div className="card-header">
+              <h3>Push notification rules</h3>
+            </div>
+            <div className="settings-form">
+              <p className="form-hint">Off by default. When on, light alerts are capped, quiet hours hold non-urgent pushes until 07:00 Nepal time, and phones draw the notification from a data message.</p>
+              <div className="form-group">
+                <label>Push rules</label>
+                <select
+                  className="form-select"
+                  value={platformSettings.pushRules?.enabled ? 'on' : 'off'}
+                  onChange={(e) => setPlatformSettings((prev) => ({
+                    ...prev,
+                    pushRules: { ...(prev.pushRules || {}), enabled: e.target.value === 'on' },
+                  }))}
+                >
+                  <option value="off">Off</option>
+                  <option value="on">On</option>
+                </select>
+              </div>
+              <div className="form-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={async () => {
+                    const response = await api.put('/auth/admin/settings', { pushRules: platformSettings.pushRules });
+                    if (response.data.settings) setPlatformSettings(response.data.settings);
+                    toast.success('Push rules saved');
+                  }}
+                >
+                  Save push rules
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="card">
+            <div className="card-header">
               <h3>Platform Settings</h3>
             </div>
             <div className="settings-form">

@@ -182,6 +182,15 @@ export default function SettingsScreen({ navigation }) {
   const { language } = useLanguage();
   const [notifications, setNotifications] = useState(true);
   const [dailyDigest, setDailyDigest] = useState(true);
+  const [notifyPrefs, setNotifyPrefs] = useState({
+    notifyMessages: true,
+    notifyOffers: true,
+    notifyPriceDrops: true,
+    notifyListingStatus: true,
+    notifyShopUpdates: true,
+    notifyTips: true,
+    lockScreenPreview: false,
+  });
   const [currency, setCurrency] = useState('NPR (₨)');
   const [loading, setLoading] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
@@ -222,6 +231,15 @@ export default function SettingsScreen({ navigation }) {
     if (user?.preferences) {
       setNotifications(user.preferences.notifications ?? true);
       setDailyDigest(user.preferences.dailyDigest ?? true);
+      setNotifyPrefs({
+        notifyMessages: user.preferences.notifyMessages !== false,
+        notifyOffers: user.preferences.notifyOffers !== false,
+        notifyPriceDrops: user.preferences.notifyPriceDrops !== false,
+        notifyListingStatus: user.preferences.notifyListingStatus !== false,
+        notifyShopUpdates: user.preferences.notifyShopUpdates !== false,
+        notifyTips: user.preferences.notifyTips !== false,
+        lockScreenPreview: user.preferences.lockScreenPreview === true,
+      });
       setCurrency(user.preferences.currency || 'NPR (₨)');
     }
   }, [user]);
@@ -322,6 +340,34 @@ export default function SettingsScreen({ navigation }) {
               />
             }
           />
+          {[
+            ['notifyMessages', 'settings.notifyMessages'],
+            ['notifyOffers', 'settings.notifyOffers'],
+            ['notifyPriceDrops', 'settings.notifyPriceDrops'],
+            ['notifyListingStatus', 'settings.notifyListingStatus'],
+            ['notifyShopUpdates', 'settings.notifyShopUpdates'],
+            ['notifyTips', 'settings.notifyTips'],
+            ['lockScreenPreview', 'settings.lockScreenPreview'],
+          ].map(([key, label]) => (
+            <Row
+              key={key}
+              icon="options-outline"
+              label={t(label)}
+              showBorder
+              right={
+                <Switch
+                  value={Boolean(notifyPrefs[key])}
+                  onValueChange={(value) => {
+                    setNotifyPrefs((prev) => ({ ...prev, [key]: value }));
+                    updatePreferences({ [key]: value });
+                  }}
+                  disabled={loading || !notifications}
+                  trackColor={{ false: colors.border, true: colors.primary }}
+                  thumbColor={colors.surface}
+                />
+              }
+            />
+          ))}
           <Row
             icon="globe-outline"
             label={t('settings.language')}

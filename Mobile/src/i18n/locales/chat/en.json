@@ -350,7 +350,12 @@
     "alertsChannel": "KinBech alerts",
     "digestChannel": "Daily updates",
     "digestChannelDescription": "Your daily summary, nearby finds and listing tips",
-    "newMessage": "New message"
+    "newMessage": "New message",
+    "reply": "Reply",
+    "accept": "Accept",
+    "counter": "Counter",
+    "viewItem": "View item",
+    "comeOver": "Yes, come over"
   },
   "rateReview": {
     "tags": {

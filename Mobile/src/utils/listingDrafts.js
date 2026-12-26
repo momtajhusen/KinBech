@@ -169,6 +169,62 @@ export async function enqueueImportedDrafts({ items, shopId }) {
   return created;
 }
 
+/** Rate-list lines become local store drafts. A shaky line keeps an empty rate and a check tag. */
+export async function enqueueRateListDrafts({ lines, shopId }) {
+  const items = (Array.isArray(lines) ? lines : []).map((line) => {
+    const unit = String(line.unit || '').trim();
+    const raw = String(line.raw || '').trim();
+    const description = [unit ? `Unit: ${unit}` : '', raw ? `Rate list: ${raw}` : ''].filter(Boolean).join('\n');
+    return {
+      title: String(line.name || raw || '').trim(),
+      description,
+      price: line.check ? '' : line.rate,
+      stock: line.stock || '',
+      checkNeeded: Boolean(line.check),
+      checkReason: String(line.reason || ''),
+    };
+  }).filter((item) => item.title);
+  await loadListingDrafts();
+  const created = [];
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index];
+    const id = `draft-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`;
+    created.push({
+      id,
+      shopId: shopId || null,
+      photoUris: [],
+      status: 'ready',
+      error: '',
+      imported: true,
+      rateList: true,
+      checkNeeded: item.checkNeeded,
+      checkReason: item.checkReason,
+      form: {
+        title: item.title,
+        description: item.description,
+        specs: '',
+        searchWords: [],
+        category: '',
+        condition: 'New',
+        price: String(item.price || '').replace(/[^\d]/g, ''),
+        stock: String(item.stock || '').replace(/[^\d]/g, ''),
+        brand: '',
+        sku: '',
+        scheduledAt: '',
+      },
+      photoKeys: [],
+      imageFlag: null,
+      photosReady: true,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+  }
+  if (!created.length) return [];
+  drafts = [...created, ...drafts];
+  await persist();
+  return created;
+}
+
 /** Puts the same go-live time on the given store drafts. Empty time clears the schedule. */
 export async function applyScheduleToDrafts(ids, scheduledAt) {
   await loadListingDrafts();

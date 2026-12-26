@@ -10,6 +10,7 @@ const EVENT_TYPES = [
   'day7_check',
   'day14_check',
   'followup_due',
+  'incomplete_reminder',
 ];
 
 /** One line of a shop's onboarding story. Agent and Super Admin both read this timeline. */

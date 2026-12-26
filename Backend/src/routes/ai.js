@@ -635,6 +635,7 @@ function coolingUntil(name) {
 
 const PURPOSE_LABELS = {
   listing: 'Listing photo fill',
+  'rate-list': 'Agent rate list',
   'shop-categories': 'Shop categories',
   voice: 'Voice helper',
   'category-fix': 'Daily category check',

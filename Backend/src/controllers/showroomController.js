@@ -276,6 +276,7 @@ async function notifyShowroomFollowers(listing) {
           body,
           icon: 'storefront-outline',
           route: 'Showroom',
+          params: { sellerId: String(sellerId) },
           relatedListing: listing._id,
         }).catch(() => null);
         await sendUserPush({
@@ -287,8 +288,11 @@ async function notifyShowroomFollowers(listing) {
             route: 'Showroom',
             sellerId: String(sellerId),
             listingId: String(listing._id),
+            shopName,
             notificationId: note ? String(note._id) : '',
           },
+          image: listing.photos?.[0] || '',
+          tag: `shop-${sellerId}`,
         }).catch(() => {});
       })
     );

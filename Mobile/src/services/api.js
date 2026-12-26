@@ -638,6 +638,13 @@ export const api = {
       skipAuthRefresh: true,
     }),
   getSessions: () => request('/auth/sessions'),
+  createAccountLinkQr: () => request('/auth/account-link/qr', { method: 'POST' }),
+  claimAccountLink: (code) =>
+    request('/auth/account-link/claim', {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+      keepRefreshToken: true,
+    }),
   exportMyData: () => request('/auth/me/export', { timeoutMs: 30000 }),
   deleteAccount: () =>
     request('/auth/me/delete', { method: 'POST', body: JSON.stringify({ confirm: 'DELETE' }) }),
@@ -683,6 +690,8 @@ export const api = {
     request('/listings/duplicate-check', { method: 'POST', body: JSON.stringify(payload), timeoutMs: 25000 }),
   searchListings: (params = {}, options = {}) =>
     request(`/listings/search${toQuery(withListingPagination(params))}`, options),
+  recordDemand: (payload) =>
+    request('/listings/demand', { method: 'POST', body: JSON.stringify(payload) }),
   getSearchSuggestions: (q) => request(`/listings/suggestions${toQuery({ q })}`),
   getCategoryCounts: (params = {}) =>
     request(`/listings/category-counts${toQuery(params)}`),
@@ -916,6 +925,9 @@ export const api = {
   createShop: (payload) =>
     request('/shops', { method: 'POST', body: JSON.stringify(payload) }),
   getMyShop: () => request('/shops/mine'),
+  getMyDemandBoard: () => request('/shops/mine/demand'),
+  setDemandMute: (muted) => request('/shops/mine/demand-mute', { method: 'PUT', body: JSON.stringify({ muted: Boolean(muted) }) }),
+  replyDemandComeOver: (matchId) => request(`/shops/mine/demand/${matchId}/come-over`, { method: 'POST' }),
   getMyShopCategories: () => request('/shops/mine/categories', { timeoutMs: 60000 }),
   getMyShopAnalytics: (period = '30d') => request(`/shops/mine/analytics${toQuery({ period })}`),
   getMyShopSalesReport: (month) => request(`/shops/mine/sales-report${toQuery({ month })}`),
@@ -972,6 +984,9 @@ export const api = {
     request(`/auth/admin/testers/${userId}/restore`, { method: 'POST', timeoutMs: 30000 }),
   adminDeleteTester: (userId) => request(`/auth/admin/testers/${userId}`, { method: 'DELETE', timeoutMs: 30000 }),
   agentHome: () => request('/agent/home'),
+  agentTraining: () => request('/agent/training'),
+  submitAgentTraining: (payload) => request('/agent/training', { method: 'POST', body: JSON.stringify(payload) }),
+  agentFlaggedPhotos: () => request('/agent/flagged-photos'),
   agentTargets: () => request('/agent/targets'),
   createAgentTarget: (payload) => request('/agent/targets', { method: 'POST', body: JSON.stringify(payload) }),
   claimAgentTarget: (id) => request(`/agent/targets/${id}/claim`, { method: 'POST' }),
@@ -980,6 +995,8 @@ export const api = {
   agentShop: (id) => request(`/agent/shops/${id}`),
   startAgentVisit: (payload) => request('/agent/visits', { method: 'POST', body: JSON.stringify(payload) }),
   getAgentVisit: (id) => request(`/agent/visits/${id}`),
+  readAgentRateList: (id, payload) =>
+    request(`/agent/visits/${id}/rate-list`, { method: 'POST', body: JSON.stringify(payload), timeoutMs: 90000 }),
   patchAgentVisit: (id, payload) => request(`/agent/visits/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
   patchAgentVisitStep: (id, key, payload) =>
     request(`/agent/visits/${id}/steps/${encodeURIComponent(key)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
@@ -1001,6 +1018,15 @@ export const api = {
   adminOnboardedShops: (params = {}) => request(`/admin/onboarded-shops${toQuery(params)}`),
   adminFollowUps: () => request('/admin/follow-ups'),
   adminAgentMatrix: () => request('/admin/agent-matrix'),
+  adminAgentRoutes: (agentId) => request(`/admin/agent-routes?agentId=${encodeURIComponent(agentId)}`),
+  adminAgentPerformance: () => request('/admin/agent-performance'),
+  adminAgentLeaderboard: () => request('/admin/agent-leaderboard'),
+  adminAgentPhotoReviews: (params = {}) => request(`/admin/agent-photo-reviews${toQuery(params)}`),
+  adminRandomAgentPhoto: () => request('/admin/agent-photo-reviews/random'),
+  adminReviewAgentPhoto: (id, payload) =>
+    request(`/admin/agent-photo-reviews/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  adminAgentAlerts: (params = {}) => request(`/admin/agent-alerts${toQuery(params)}`),
+  adminAckAgentAlert: (id) => request(`/admin/agent-alerts/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'acknowledged' }) }),
   adminAgentAssignments: () => request('/admin/agent-assignments'),
   adminCreateAssignment: (payload) => request('/admin/agent-assignments', { method: 'POST', body: JSON.stringify(payload) }),
   adminShopOnboarding: (shopId) => request(`/admin/shops/${shopId}/onboarding`),

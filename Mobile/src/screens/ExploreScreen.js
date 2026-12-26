@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { navigateToTab, openItemDetail, ROUTES, TABS } from '../navigation/helpers';
 import { api, getAuthToken } from '../services/api';
+import { recordSubmittedDemand } from '../utils/demandSearch';
 import { useRequireLogin } from '../components/LoginPrompt';
 import {
   attachDistanceToCard,
@@ -1409,6 +1410,8 @@ export default function ExploreScreen({ navigation, route }) {
     const heard = String(turn?.heard || '').replace(/\s+/g, ' ').trim();
     const q = String(search.english || items.join(' and ') || search.category || heard).replace(/\s+/g, ' ').trim();
     voiceAltsRef.current = null;
+    const coords = userCoordsRef.current;
+    recordSubmittedDemand(q, { category: search.category, lat: coords?.lat, lng: coords?.lng });
 
     skipEnter.current = true;
     setTargetTab('products');
@@ -1608,7 +1611,11 @@ export default function ExploreScreen({ navigation, route }) {
             placeholder={t('exploreScreen.searchPlaceholder')}
             value={searchText}
             onChangeText={setSearchText}
-            onSubmitEditing={() => applySearch(searchText)}
+            onSubmitEditing={() => {
+              applySearch(searchText);
+              const coords = userCoordsRef.current;
+              recordSubmittedDemand(searchText, { lat: coords?.lat, lng: coords?.lng });
+            }}
             onClear={clearSearch}
             onFocus={() => setSearchFocused(true)}
             onBlur={() => setSearchFocused(false)}

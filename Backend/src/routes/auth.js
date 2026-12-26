@@ -45,6 +45,7 @@ const { getTesters, makeTester, deleteTester, restoreTester } = require('../cont
 const { getUserDirectory } = require('../controllers/adminUserDirectoryController');
 const { getNavCounts } = require('../controllers/adminNavController');
 const { reportPresence, getLiveUsers } = require('../controllers/presenceController');
+const { createAccountLinkQr, claimAccountLink } = require('../controllers/accountLinkController');
 const { requireAuth, requireAdmin, requireScope, optionalAuth } = require('../middleware/auth');
 const {
   otpSendIpLimiter,
@@ -79,6 +80,8 @@ router.post('/integrity/nonce', requireAuth, twoFactorLimiter, integrityNonce);
 router.post('/integrity/verify', requireAuth, twoFactorLimiter, integrityVerify);
 router.get('/sessions', requireAuth, getMySessions);
 router.delete('/sessions/:sessionId', requireAuth, revokeMySession);
+router.post('/account-link/qr', requireAuth, createAccountLinkQr);
+router.post('/account-link/claim', requireAuth, twoFactorLimiter, claimAccountLink);
 router.patch('/me', requireAuth, updateMe);
 router.get('/me/seller-mode', requireAuth, getSellerMode);
 router.get('/me/export', requireAuth, dataExportLimiter, exportMyData);

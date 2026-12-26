@@ -1,11 +1,16 @@
 const User = require('../models/User');
+const Shop = require('../models/Shop');
 
 const ADMIN_ROLES = ['admin', 'super_admin', 'moderator', 'support'];
 const ADMIN_ROOM = 'admins';
 
 let io = null;
 
-/** Verify the admin JWT sent in the Socket.IO handshake. */
+function shopRoom(shopId) {
+  return `shop:${String(shopId)}`;
+}
+
+/** Verify the JWT sent in the Socket.IO handshake. Admins and shop owners may connect. */
 async function authenticateSocket(socket, next) {
   try {
     const handshake = socket.handshake.auth || {};
@@ -25,12 +30,22 @@ async function authenticateSocket(socket, next) {
     }
 
     const { user } = session;
-    if (!ADMIN_ROLES.includes(user.role) || user.status === 'suspended' || user.mustChangePassword) {
-      return next(new Error('Admin access required'));
+    if (user.status === 'suspended' || user.mustChangePassword) {
+      return next(new Error('Invalid or expired token'));
     }
 
-    socket.data.adminId = String(user._id);
+    const isAdmin = ADMIN_ROLES.includes(user.role);
+    const shop = isAdmin
+      ? null
+      : await Shop.findOne({ owner: user._id, status: 'active' }).select('_id').lean();
+    if (!isAdmin && !shop) {
+      return next(new Error('Admin or shop access required'));
+    }
+
+    socket.data.userId = String(user._id);
     socket.data.adminName = user.name || 'Admin';
+    socket.data.isAdmin = isAdmin;
+    socket.data.shopId = shop ? String(shop._id) : '';
     return next();
   } catch (_error) {
     return next(new Error('Invalid or expired token'));
@@ -59,18 +74,24 @@ function initRealtime(httpServer) {
   io.use(authenticateSocket);
 
   io.on('connection', (socket) => {
-    socket.join(ADMIN_ROOM);
-    socket.emit('realtime:ready', {
-      admin: socket.data.adminName,
-      connectedAt: new Date().toISOString(),
-    });
+    if (socket.data.isAdmin) {
+      socket.join(ADMIN_ROOM);
+      socket.emit('realtime:ready', {
+        admin: socket.data.adminName,
+        connectedAt: new Date().toISOString(),
+      });
+    }
+    if (socket.data.shopId) {
+      socket.join(shopRoom(socket.data.shopId));
+      socket.emit('demand:ready', { shopId: socket.data.shopId });
+    }
 
     socket.on('disconnect', () => {
       /* room membership is cleaned up automatically */
     });
   });
 
-  console.log('⚡ Realtime (Socket.IO) attached for admin live activity');
+  console.log('⚡ Realtime (Socket.IO) attached for admin live activity and shop demand');
   return io;
 }
 
@@ -103,10 +124,18 @@ function emitPulse(pulse) {
   io.to(ADMIN_ROOM).emit('pulse:update', pulse);
 }
 
+/** Safe demand card for one shop owner. Never includes buyer identity. */
+function emitShopDemand(shopId, card) {
+  if (!io || !shopId || !card) return;
+  io.to(shopRoom(shopId)).emit('demand:new', card);
+}
+
 module.exports = {
   initRealtime,
   getIo,
   emitActivity,
   emitPulse,
+  emitShopDemand,
+  shopRoom,
   ADMIN_ROOM,
 };

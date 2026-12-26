@@ -1,6 +1,8 @@
 const MarketTarget = require('../models/MarketTarget');
 const ShopVisit = require('../models/ShopVisit');
 const Shop = require('../models/Shop');
+const User = require('../models/User');
+const { normalizePhone } = require('../utils/phone');
 const {
   VISIT_STEPS,
   STEP_KEYS,
@@ -18,11 +20,72 @@ const {
   loadTimeline,
   agentDashboard,
   requireActiveAgent,
+  getFieldAgentSettings,
 } = require('../utils/fieldAgents');
+const { MAX_PHOTOS, readRateListPhoto } = require('../utils/rateList');
+const { reserveAiCall, refundAiCall } = require('../utils/aiQuota');
+const {
+  publicTraining,
+  submitTraining,
+  supervisionHome,
+  requireTrainedAgent,
+  checkVisitFence,
+  recordStreak,
+  queueVisitPhotos,
+  flaggedPhotosForAgent,
+} = require('../utils/agentSupervision');
+const AgentPhotoReview = require('../models/AgentPhotoReview');
 
 function fail(res, error) {
   if (error.status) return res.status(error.status).json({ message: error.message, code: error.code });
   throw error;
+}
+
+async function findUserByPhone(phone) {
+  const raw = String(phone || '').trim();
+  if (!raw) return null;
+  const normalized = normalizePhone(raw);
+  const local = normalized.startsWith('+977') ? normalized.slice(4) : '';
+  const phones = [...new Set([raw, normalized, local].filter(Boolean))];
+  return User.findOne({ phone: { $in: phones }, role: 'user', status: { $ne: 'suspended' } })
+    .select('_id name phone avatarUrl')
+    .lean();
+}
+
+async function visitContact(visit, shop) {
+  let user = null;
+  if (shop?.owner) {
+    user = await User.findById(shop.owner).select('_id name phone avatarUrl role status').lean();
+    if (user && (user.role !== 'user' || user.status === 'suspended')) user = null;
+  }
+  if (!user) user = await findUserByPhone(visit.shopkeeperPhone || shop?.phone);
+  if (!user) {
+    return {
+      userId: null,
+      name: visit.shopkeeperName || shop?.name || '',
+      phone: visit.shopkeeperPhone || shop?.phone || '',
+      image: '',
+      canChat: false,
+    };
+  }
+  return {
+    userId: String(user._id),
+    name: user.name || visit.shopkeeperName || shop?.name || '',
+    phone: user.phone || visit.shopkeeperPhone || '',
+    image: user.avatarUrl || '',
+    canChat: true,
+  };
+}
+
+async function stampTargetPoint(target, shop, startGeo) {
+  if (!target || target.lat != null) return;
+  const point =
+    (shop?.coordinates?.lat != null && shop?.coordinates?.lng != null
+      ? { lat: shop.coordinates.lat, lng: shop.coordinates.lng }
+      : null) || (startGeo?.lat != null ? { lat: startGeo.lat, lng: startGeo.lng } : null);
+  if (!point) return;
+  target.lat = point.lat;
+  target.lng = point.lng;
 }
 
 async function withAgent(req, res, next, work) {
@@ -33,6 +96,13 @@ async function withAgent(req, res, next, work) {
     if (error.status) return fail(res, error);
     return next(error);
   }
+}
+
+async function withVisitAgent(req, res, next, work) {
+  return withAgent(req, res, next, async (ctx) => {
+    await requireTrainedAgent(req.user);
+    return work(ctx);
+  });
 }
 
 async function ownVisit(req) {
@@ -47,7 +117,10 @@ async function ownVisit(req) {
 
 async function getAgentHome(req, res, next) {
   return withAgent(req, res, next, async () => {
-    res.json(await agentDashboard(req.user._id));
+    const dash = await agentDashboard(req.user._id);
+    const extra = await supervisionHome(req.user._id);
+    const settings = await getFieldAgentSettings();
+    res.json({ ...dash, ...extra, rateListEnabled: settings.rateListEnabled === true });
   });
 }
 
@@ -64,7 +137,7 @@ async function listAgentTargets(req, res, next) {
 }
 
 async function createWalkInTarget(req, res, next) {
-  return withAgent(req, res, next, async () => {
+  return withVisitAgent(req, res, next, async () => {
     const category = String(req.body.category || '').trim();
     if (!category) return res.status(400).json({ message: 'Category is required' });
     const target = await MarketTarget.create({
@@ -95,7 +168,7 @@ async function createWalkInTarget(req, res, next) {
 }
 
 async function claimTarget(req, res, next) {
-  return withAgent(req, res, next, async () => {
+  return withVisitAgent(req, res, next, async () => {
     const target = await MarketTarget.findById(req.params.id);
     if (!target) return res.status(404).json({ message: 'Target not found' });
     if (target.assignedTo && String(target.assignedTo) !== String(req.user._id)) {
@@ -141,7 +214,7 @@ async function lookupShop(req, res, next) {
 }
 
 async function startVisit(req, res, next) {
-  return withAgent(req, res, next, async () => {
+  return withVisitAgent(req, res, next, async () => {
     const startGeo = geoOf(req.body.startGeo || req.body.geo);
     if (startGeo.lat == null) return res.status(400).json({ message: 'GPS is required to start a visit' });
 
@@ -150,7 +223,11 @@ async function startVisit(req, res, next) {
       if (existing) {
         await refreshAutoSteps(existing);
         await existing.save();
-        return res.json({ visit: publicVisit(existing, { includePrivate: true }) });
+        const existingShop = existing.shop ? await Shop.findById(existing.shop).lean() : null;
+        return res.json({
+          visit: publicVisit(existing, { includePrivate: true }),
+          contact: await visitContact(existing, existingShop),
+        });
       }
     }
 
@@ -192,7 +269,11 @@ async function startVisit(req, res, next) {
     if (target && !['onboarded', 'refused', 'not_interested'].includes(target.status)) {
       target.status = 'visited';
       if (shop && !target.shop) target.shop = shop._id;
+      await stampTargetPoint(target, shop, startGeo);
       await target.save();
+    } else if (target) {
+      await stampTargetPoint(target, shop, startGeo);
+      if (target.isModified()) await target.save();
     }
 
     await recordEvent({
@@ -203,20 +284,39 @@ async function startVisit(req, res, next) {
       by: req.user,
       data: { startGeo, startedAt: visit.startedAt },
     });
+    await checkVisitFence({ agent: req.user, visit, geo: startGeo, shop, target });
 
-    res.status(201).json({ visit: publicVisit(visit, { includePrivate: true }), steps: VISIT_STEPS });
+    res.status(201).json({
+      visit: publicVisit(visit, { includePrivate: true }),
+      steps: VISIT_STEPS,
+      contact: await visitContact(visit, shop),
+    });
   });
 }
 
 async function getVisit(req, res, next) {
-  return withAgent(req, res, next, async () => {
+  return withVisitAgent(req, res, next, async () => {
     const visit = await ownVisit(req);
     await refreshAutoSteps(visit);
     await visit.save();
-    const shop = visit.shop ? await Shop.findById(visit.shop).select('name category logo address location openingHours phone coordinates').lean() : null;
+    const shop = visit.shop
+      ? await Shop.findById(visit.shop).select('name category logo address location openingHours phone coordinates owner area').lean()
+      : null;
+    if (visit.status === 'draft') {
+      await checkVisitFence({ agent: req.user, visit, geo: visit.startGeo, shop, target: visit.target ? await MarketTarget.findById(visit.target).lean() : null });
+    }
+    const photoReviews = await AgentPhotoReview.find({ visit: visit._id }).lean();
     res.json({
       visit: publicVisit(visit, { includePrivate: true }),
       steps: VISIT_STEPS,
+      contact: await visitContact(visit, shop),
+      photoReviews: photoReviews.map((row) => ({
+        id: String(row._id),
+        stepKey: row.stepKey,
+        photoUrl: row.photoUrl,
+        status: row.status,
+        note: row.note || '',
+      })),
       shop: shop
         ? {
             id: String(shop._id),
@@ -225,15 +325,90 @@ async function getVisit(req, res, next) {
             logo: shop.logo,
             address: shop.address || shop.location || '',
             openingHours: shop.openingHours,
+            ownerId: shop.owner ? String(shop.owner) : null,
             itemCount: visit.itemCount,
           }
         : null,
+      rateListEnabled: (await getFieldAgentSettings()).rateListEnabled === true,
+      statusPosterEnabled: (await require('../utils/platformSettings').getPlatformSettings()).statusPoster?.enabled === true,
+    });
+  });
+}
+
+async function downloadVisitStatusPoster(req, res, next) {
+  return withVisitAgent(req, res, next, async () => {
+    const visit = await ownVisit(req);
+    if (!visit.shop) return res.status(400).json({ message: 'Link the KinBech shop before making a status poster.', code: 'SHOP_REQUIRED' });
+    const shop = await Shop.findById(visit.shop);
+    if (!shop) return res.status(404).json({ message: 'Shop not found' });
+    const { sendStatusPoster } = require('./shopStorefrontController');
+    return sendStatusPoster(req, res, shop);
+  });
+}
+
+async function readVisitRateList(req, res, next) {
+  return withVisitAgent(req, res, next, async () => {
+    const settings = await getFieldAgentSettings();
+    if (!settings.rateListEnabled) {
+      return res.status(403).json({ message: 'Rate list photos are turned off.', code: 'RATE_LIST_DISABLED' });
+    }
+    const visit = await ownVisit(req);
+    if (visit.status === 'submitted') return res.status(400).json({ message: 'This visit is already submitted' });
+    if (!visit.shop) return res.status(400).json({ message: 'Link the KinBech shop before reading a rate list.', code: 'SHOP_REQUIRED' });
+
+    const photos = Array.isArray(req.body?.photos) ? req.body.photos.slice(0, MAX_PHOTOS) : [];
+    if (!photos.length) return res.status(400).json({ message: 'Add at least one rate list photo.' });
+
+    const prepared = [];
+    for (const photo of photos) {
+      let data = String(photo?.data || photo?.image || '').replace(/\s/g, '');
+      const mimeType = String(photo?.mimeType || 'image/jpeg').toLowerCase();
+      if (data.startsWith('data:')) data = data.split(',')[1] || '';
+      if (!data) return res.status(400).json({ message: 'Invalid image data' });
+      if (data.length > 8 * 1024 * 1024) return res.status(413).json({ message: 'Image too large for AI analysis' });
+      prepared.push({ data, mimeType });
+    }
+
+    const lines = [];
+    const photosOut = [];
+    let model = '';
+    for (let index = 0; index < prepared.length; index += 1) {
+      const quota = await reserveAiCall(req.user._id);
+      if (!quota.ok) {
+        res.setHeader('Retry-After', String(quota.body.retryAfter));
+        return res.status(quota.status).json(quota.body);
+      }
+      try {
+        const read = await readRateListPhoto({
+          data: prepared[index].data,
+          mimeType: prepared[index].mimeType,
+          userId: String(req.user._id),
+          photoIndex: index,
+        });
+        model = read.model || model;
+        photosOut.push({ photoIndex: index, truncated: read.truncated, photoIssue: read.photoIssue || '' });
+        lines.push(...read.lines);
+      } catch (error) {
+        await refundAiCall(req.user._id, quota.day);
+        const status = error.status === 429 || error.status === 503 ? error.status : 502;
+        return res.status(status).json({ message: error.message || 'Could not read the rate list' });
+      }
+    }
+
+    res.json({
+      shopId: String(visit.shop),
+      visitId: String(visit._id),
+      lines,
+      ready: lines.filter((line) => !line.check),
+      check: lines.filter((line) => line.check),
+      photos: photosOut,
+      model,
     });
   });
 }
 
 async function patchVisit(req, res, next) {
-  return withAgent(req, res, next, async () => {
+  return withVisitAgent(req, res, next, async () => {
     const visit = await ownVisit(req);
     if (visit.status === 'submitted') return res.status(400).json({ message: 'This visit is already submitted' });
 
@@ -243,8 +418,9 @@ async function patchVisit(req, res, next) {
       visit.shop = shop._id;
       if (visit.target) {
         const target = await MarketTarget.findById(visit.target);
-        if (target && !target.shop) {
-          target.shop = shop._id;
+        if (target) {
+          if (!target.shop) target.shop = shop._id;
+          await stampTargetPoint(target, shop, visit.startGeo);
           await target.save();
         }
       }
@@ -269,12 +445,22 @@ async function patchVisit(req, res, next) {
 
     await refreshAutoSteps(visit);
     await visit.save();
-    res.json({ visit: publicVisit(visit, { includePrivate: true }) });
+    const shop = visit.shop ? await Shop.findById(visit.shop).lean() : null;
+    if (req.body.endGeo) {
+      await checkVisitFence({
+        agent: req.user,
+        visit,
+        geo: visit.endGeo,
+        shop,
+        target: visit.target ? await MarketTarget.findById(visit.target).lean() : null,
+      });
+    }
+    res.json({ visit: publicVisit(visit, { includePrivate: true }), contact: await visitContact(visit, shop) });
   });
 }
 
 async function patchVisitStep(req, res, next) {
-  return withAgent(req, res, next, async () => {
+  return withVisitAgent(req, res, next, async () => {
     const visit = await ownVisit(req);
     if (visit.status === 'submitted') return res.status(400).json({ message: 'This visit is already submitted' });
     const key = String(req.params.key || '');
@@ -307,7 +493,7 @@ async function patchVisitStep(req, res, next) {
 }
 
 async function submitVisit(req, res, next) {
-  return withAgent(req, res, next, async ({ settings }) => {
+  return withVisitAgent(req, res, next, async ({ settings }) => {
     const visit = await ownVisit(req);
     if (visit.status === 'submitted') {
       return res.json({ visit: publicVisit(visit, { includePrivate: true }) });
@@ -409,11 +595,21 @@ async function submitVisit(req, res, next) {
         endGeo: visit.endGeo,
       },
     });
+    await queueVisitPhotos(visit);
+    const streak = await recordStreak(req.user._id);
+    await checkVisitFence({
+      agent: req.user,
+      visit,
+      geo: visit.endGeo?.lat != null ? visit.endGeo : visit.startGeo,
+      shop,
+      target: visit.target ? await MarketTarget.findById(visit.target).lean() : null,
+    });
 
     res.json({
       visit: publicVisit(visit, { includePrivate: true }),
       complete: Boolean(visit.shop) && shopIsComplete(visit, settings),
       gpsFar: visit.gpsFar,
+      streak,
     });
   });
 }
@@ -450,6 +646,30 @@ async function getAgentShop(req, res, next) {
   });
 }
 
+async function getTraining(req, res, next) {
+  return withAgent(req, res, next, async ({ profile }) => {
+    res.json({
+      ...publicTraining(),
+      passed: profile.trainingPassed !== false,
+      score: profile.trainingScore || 0,
+      attempts: profile.trainingAttempts || 0,
+    });
+  });
+}
+
+async function postTraining(req, res, next) {
+  return withAgent(req, res, next, async ({ profile }) => {
+    const result = await submitTraining(profile, req.body.answers);
+    res.json(result);
+  });
+}
+
+async function getFlaggedPhotos(req, res, next) {
+  return withAgent(req, res, next, async () => {
+    res.json({ photos: await flaggedPhotosForAgent(req.user._id) });
+  });
+}
+
 async function getAgentReport(req, res, next) {
   return withAgent(req, res, next, async () => {
     const dash = await agentDashboard(req.user._id);
@@ -478,4 +698,9 @@ module.exports = {
   getAgentShop,
   getAgentReport,
   syncVisit,
+  getTraining,
+  postTraining,
+  getFlaggedPhotos,
+  readVisitRateList,
+  downloadVisitStatusPoster,
 };

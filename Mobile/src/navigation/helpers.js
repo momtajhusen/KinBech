@@ -65,11 +65,16 @@ export const ROUTES = {
   SAFE_MEETUP_SPOTS: 'SafeMeetupSpots',
   BADGES: 'Badges',
   SHOP_DASHBOARD: 'ShopDashboard',
+  LIVE_DEMAND: 'LiveDemand',
+  DEMAND_REPLY: 'DemandReply',
   SELLER_DASHBOARD: 'SellerDashboard',
   SALES_REPORT: 'SalesReport',
   SHOP_BULK_IMPORT: 'ShopBulkImport',
   SHOP_STOREFRONT_QR: 'ShopStorefrontQr',
   SCAN_STORE_QR: 'ScanStoreQr',
+  ACCOUNTS: 'Accounts',
+  ACCOUNT_QR: 'AccountQr',
+  SCAN_ACCOUNT_QR: 'ScanAccountQr',
   SHOP_DRAFTS: 'ShopDrafts',
 };
 

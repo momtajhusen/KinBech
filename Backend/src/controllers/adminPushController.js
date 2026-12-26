@@ -96,6 +96,22 @@ async function saveInAppCopies(users, { title, body, notificationType, sentBy, p
 }
 
 async function pushToMany(users, { title, body, imageUrl, notificationType }) {
+  const { pushRulesEnabled } = require('../utils/pushRules');
+  if (await pushRulesEnabled()) {
+    const targets = users.filter((user) => tokensOf(user).length && user.preferences?.notifications !== false);
+    const reached = new Set();
+    for (const user of targets) {
+      const sent = await sendUserPush({
+        userId: user._id,
+        title,
+        body,
+        image: imageUrl,
+        data: { type: 'admin_push', notificationType, ...(imageUrl ? { bigPicture: imageUrl } : {}) },
+      }).catch(() => false);
+      if (sent) reached.add(String(user._id));
+    }
+    return { withToken: targets.length, delivered: reached.size, failed: targets.length - reached.size, pushedIds: reached };
+  }
   const messaging = messagingClient();
   if (!messaging) {
     const error = new Error('Push is not configured on the server (FIREBASE_SERVICE_ACCOUNT_JSON is missing).');

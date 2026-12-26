@@ -31,7 +31,7 @@ function localFile(rel) {
   return stat.isFile() ? file : null;
 }
 
-const THUMB_WIDTHS = new Set([200, 400]);
+const THUMB_WIDTHS = new Set([200, 400, 512]);
 const THUMB_SOURCE = /\.(jpe?g|png|webp)$/i;
 const THUMB_CACHE = 'public, max-age=31536000, immutable';
 

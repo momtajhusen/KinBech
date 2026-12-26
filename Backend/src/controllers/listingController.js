@@ -1735,7 +1735,9 @@ async function notifyReviewResult(listing) {
       route: note.route,
       listingTitle: listing.title,
       listingImage: listing.photos?.[0] || '',
+      listingId: String(listing._id),
     },
+    image: listing.photos?.[0] || '',
   }).catch(() => {});
 }
 

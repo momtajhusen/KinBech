@@ -427,6 +427,7 @@ export default function ShopDashboardScreen({ navigation }) {
     { key: 'list', icon: 'albums-outline', label: t('shopDashboard.actionListings'), onPress: () => navigation.navigate(ROUTES.MY_LISTINGS) },
     { key: 'qr', icon: 'qr-code-outline', label: t('shopDashboard.actionStoreQr'), onPress: () => navigation.navigate(ROUTES.SHOP_STOREFRONT_QR) },
     { key: 'view', icon: 'storefront-outline', label: t('shopDashboard.actionViewStore'), onPress: () => navigation.navigate(ROUTES.SHOP_PROFILE, { shopId: shop?.id }) },
+    { key: 'demand', icon: 'flash-outline', label: t('shopDashboard.actionLiveDemand'), onPress: () => navigation.navigate(ROUTES.LIVE_DEMAND) },
   ];
 
   return (

@@ -45,7 +45,21 @@ export default function AdminFieldAgentDetailScreen({ navigation, route }) {
           </>
         ) : (
           <>
+            <Text style={{ color: colors.text, marginBottom: 8 }}>
+              {t('adminAgents.visits')}: {detail?.agent?.performance?.visits || 0}
+              {' · '}{t('adminAgents.completion')}: {detail?.agent?.performance?.completionRate || 0}%
+              {' · '}{t('adminAgents.avgTime')}: {detail?.agent?.performance?.avgMinutes || 0} min
+            </Text>
+            <Text style={{ color: colors.textMuted, marginBottom: 8 }}>
+              {t('adminAgents.streak')}: {detail?.agent?.streak?.current || 0}
+              {' · '}{detail?.agent?.trainingPassed ? t('adminAgents.trained') : t('adminAgents.needsTraining')}
+              {' · '}{t('adminAgents.points')}: {detail?.agent?.monthPoints || 0}
+              {detail?.agent?.monthBadge === 'top' ? ` · ${t('adminAgents.topBadge')}` : ''}
+            </Text>
             <Text style={{ color: colors.text, fontWeight: '700', marginBottom: 8 }}>{t('agent.duty')}</Text>
+            {(detail?.route?.route || []).map((stop) => (
+              <Text key={stop.id} style={{ color: colors.textMuted }}>{stop.order}. {stop.name} · {stop.area || stop.category}</Text>
+            ))}
             {(detail?.duty || []).map((row) => (
               <Text key={row.id} style={{ color: colors.textMuted }}>{(row.categories || []).join(', ')} · {(row.areas || []).join(', ')}</Text>
             ))}

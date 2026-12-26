@@ -56,6 +56,7 @@ function deliverPush(note) {
       image: note.params?.image || '',
       listingImage: note.params?.listingImage || '',
       listingTitle: note.params?.listingTitle || '',
+      ...(note.params?.offer ? { offer: '1' } : {}),
     },
   }).catch(() => {});
 }
@@ -523,7 +524,7 @@ async function setTyping(req, res, next) {
 }
 
 /** In-app + push alert to the other participant, sent as the seller's shop when it applies. */
-async function notifyChatPartner(chat, sender, text) {
+async function notifyChatPartner(chat, sender, text, { offer = false } = {}) {
   const otherId = (chat.participants || []).find(
     (person) => String(person._id || person) !== String(sender._id)
   );
@@ -545,6 +546,7 @@ async function notifyChatPartner(chat, sender, text) {
       route: 'Chat',
       params: {
         chatId: String(chat._id),
+        offer: offer === true,
         name: senderName,
         image: (asShop ? myShop.logo : sender.avatarUrl) || '',
         listingImage: listingDoc?.photos?.[0] || '',
@@ -1347,7 +1349,7 @@ async function makeOffer(req, res, next) {
 
     const result = await applyOffer(chat, req.user, String(req.body?.action || ''), req.body?.amount);
     if (!result.message) return res.status(result.status).json(result.body);
-    notifyChatPartner(chat, req.user, result.message.text);
+    notifyChatPartner(chat, req.user, result.message.text, { offer: true });
     res.json({ ...result.body, message: presentMessage(result.message, req.user._id) });
   } catch (error) {
     next(error);

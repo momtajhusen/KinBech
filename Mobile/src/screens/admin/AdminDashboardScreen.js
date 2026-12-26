@@ -78,6 +78,8 @@ export default function AdminDashboardScreen({ navigation }) {
   const [trend, setTrend] = useState('listings');
   const [, setTick] = useState(0);
   const [liveNow, setLiveNow] = useState(null);
+  const [agentBoard, setAgentBoard] = useState([]);
+  const [agentAlerts, setAgentAlerts] = useState([]);
 
   const loadLive = useCallback(async () => {
     const res = await api.adminLiveUsers();
@@ -93,7 +95,14 @@ export default function AdminDashboardScreen({ navigation }) {
   );
 
   const load = useCallback(async () => {
-    const [dash, nav] = await Promise.all([api.adminDashboard(), api.adminNavCounts()]);
+    const [dash, nav, board, alerts] = await Promise.all([
+      api.adminDashboard(),
+      api.adminNavCounts(),
+      api.adminAgentLeaderboard(),
+      api.adminAgentAlerts({ status: 'open' }),
+    ]);
+    setAgentBoard(board.data?.agents || []);
+    setAgentAlerts(alerts.data?.alerts || []);
     if (dash.data?.stats) {
       setData(dash.data);
       setError('');
@@ -256,6 +265,17 @@ export default function AdminDashboardScreen({ navigation }) {
                 <Text style={styles.liveBadgeText}>{t('adminDashboard.live')}</Text>
                 <Icon name="chevron-forward" size={13} color={colors.white} />
               </View>
+            </PressableScale>
+
+            <PressableScale onPress={() => navigation.navigate('AdminFieldAgents')} style={{ backgroundColor: colors.surface, borderRadius: 16, padding: 14, marginHorizontal: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.border }}>
+              <Text style={{ color: colors.text, fontWeight: '800', marginBottom: 6 }}>{t('adminAgents.ranking')}</Text>
+              {agentBoard.length ? agentBoard.slice(0, 3).map((agent) => (
+                <Text key={agent.id} style={{ color: colors.textMuted, marginBottom: 4 }}>#{agent.rank} {agent.name} · {agent.points || 0}</Text>
+              )) : <Text style={{ color: colors.textMuted }}>{t('adminAgents.emptyRanking')}</Text>}
+              <Text style={{ color: colors.text, fontWeight: '800', marginTop: 10, marginBottom: 6 }}>{t('adminAgents.alerts')}</Text>
+              {agentAlerts.length ? agentAlerts.slice(0, 3).map((alert) => (
+                <Text key={alert.id} style={{ color: colors.textMuted, marginBottom: 4 }}>{alert.agentName}: {alert.title}</Text>
+              )) : <Text style={{ color: colors.textMuted }}>{t('adminAgents.emptyAlerts')}</Text>}
             </PressableScale>
 
             <View style={styles.kpiGrid}>

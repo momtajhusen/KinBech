@@ -151,7 +151,12 @@ async function notifySeller(userId, fields) {
       userId,
       title: note.title,
       body: note.body,
-      data: { type: note.type, notificationId: String(note._id), route: note.route || '' },
+      data: {
+        type: note.type,
+        notificationId: String(note._id),
+        route: note.route || '',
+        listingId: note.relatedListing ? String(note.relatedListing) : '',
+      },
     }).catch(() => {});
   } catch {
     /* best effort */

@@ -316,6 +316,13 @@ export default function ShopStorefrontQrScreen({ navigation }) {
           )}
         </Pressable>
 
+        {storefront.statusPosterEnabled ? (
+          <Pressable style={styles.secondaryBtn} onPress={() => navigation.navigate('StatusPoster')}>
+            <Icon name="logo-whatsapp" size={16} color={colors.icon} />
+            <Text style={styles.secondaryBtnText}>{t('statusPoster.open')}</Text>
+          </Pressable>
+        ) : null}
+
         <View style={styles.secondaryRow}>
           <Pressable
             style={[styles.secondaryBtn, busy && styles.btnDisabled]}

@@ -15,9 +15,14 @@ export default function AgentTargetsScreen({ navigation }) {
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ name: '', category: '', area: '', phone: '' });
   const [categories, setCategories] = useState([]);
+  const [trained, setTrained] = useState(true);
+  const [error, setError] = useState('');
 
   const load = useCallback(async () => {
-    const [{ data }, cats] = await Promise.all([api.agentTargets(), api.getCategories('shop')]);
+    const [{ data, error: fail }, cats, home] = await Promise.all([api.agentTargets(), api.getCategories('shop'), api.agentHome()]);
+    if (fail) setError(fail);
+    else setError('');
+    setTrained(home.data?.training?.passed !== false);
     setTargets(data?.targets || []);
     const list = cats.data?.categories || cats.data?.shop || [];
     setCategories(Array.isArray(list) ? list.map((item) => item.name || item).filter(Boolean) : []);
@@ -27,7 +32,16 @@ export default function AgentTargetsScreen({ navigation }) {
 
   const input = { borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 10, color: colors.text, marginBottom: 8 };
 
+  const guardTraining = () => {
+    if (trained) return true;
+    Alert.alert(t('agent.trainingRequired'), t('agent.trainingRequiredHint'), [
+      { text: t('agent.trainingTitle'), onPress: () => navigation.navigate('AgentTraining') },
+    ]);
+    return false;
+  };
+
   const addWalkIn = async () => {
+    if (!guardTraining()) return;
     if (!form.category) return Alert.alert(t('agent.addShop'), t('agent.walkIn'));
     const { error } = await api.createAgentTarget(form);
     if (error) return Alert.alert(t('agent.addShop'), error);
@@ -39,7 +53,14 @@ export default function AgentTargetsScreen({ navigation }) {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 12, paddingBottom: 40 }}>
       <Text style={{ fontSize: 24, fontWeight: '800', color: colors.text, marginBottom: 12 }}>{t('agent.targets')}</Text>
-      <PressableScale onPress={() => setAdding((v) => !v)} style={{ backgroundColor: colors.primary, borderRadius: 14, padding: 12, marginBottom: 12 }}>
+      {error ? <Text style={{ color: colors.textMuted, marginBottom: 8 }}>{error}</Text> : null}
+      {!trained ? (
+        <PressableScale onPress={() => navigation.navigate('AgentTraining')} style={{ backgroundColor: colors.surface, borderRadius: 16, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: colors.primary }}>
+          <Text style={{ color: colors.text, fontWeight: '800' }}>{t('agent.trainingRequired')}</Text>
+          <Text style={{ color: colors.textMuted, marginTop: 4 }}>{t('agent.trainingRequiredHint')}</Text>
+        </PressableScale>
+      ) : null}
+      <PressableScale onPress={() => { if (guardTraining()) setAdding((v) => !v); }} style={{ backgroundColor: colors.primary, borderRadius: 14, padding: 12, marginBottom: 12 }}>
         <Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{t('agent.addShop')}</Text>
       </PressableScale>
       {adding ? (
@@ -66,11 +87,11 @@ export default function AgentTargetsScreen({ navigation }) {
           {target.phone ? <Text style={{ color: colors.textMuted }}>{target.phone}</Text> : null}
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
             {!target.assignedTo ? (
-              <PressableScale onPress={async () => { await api.claimAgentTarget(target.id); load(); }}>
+              <PressableScale onPress={async () => { if (!guardTraining()) return; await api.claimAgentTarget(target.id); load(); }}>
                 <Text style={{ color: colors.primary, fontWeight: '700' }}>{t('agent.claim')}</Text>
               </PressableScale>
             ) : null}
-            <PressableScale onPress={() => navigation.navigate('AgentVisit', { targetId: target.id, shopId: target.shop })}>
+            <PressableScale onPress={() => { if (!guardTraining()) return; navigation.navigate('AgentVisit', { targetId: target.id, shopId: target.shop }); }}>
               <Text style={{ color: colors.primary, fontWeight: '700' }}>{t('agent.startVisit')}</Text>
             </PressableScale>
           </View>

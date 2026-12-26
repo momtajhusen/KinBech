@@ -220,13 +220,15 @@ export default function ShopPostListingScreen({ navigation, route, editListing =
     editListing?.shopId && typeof editListing.shopId === 'object' ? editListing.shopId : null
   );
   const [loadingShop, setLoadingShop] = useState(true);
-  const [title, setTitle] = useState(editListing?.title || '');
+  const prefillTitle = !isEdit ? String(route?.params?.prefillTitle || '').trim() : '';
+  const prefillCategory = !isEdit ? String(route?.params?.prefillCategory || '').trim() : '';
+  const [title, setTitle] = useState(editListing?.title || prefillTitle || '');
   const [description, setDescription] = useState(editListing?.description || '');
   const [searchWords, setSearchWords] = useState(
     Array.isArray(editListing?.searchWords) ? editListing.searchWords : []
   );
-  const [category, setCategory] = useState(editListing?.category || 'Mobiles');
-  const categoryTouchedRef = useRef(isEdit);
+  const [category, setCategory] = useState(editListing?.category || prefillCategory || 'Mobiles');
+  const categoryTouchedRef = useRef(isEdit || Boolean(prefillCategory));
   const [condition, setCondition] = useState(editListing?.condition || 'New');
   const [price, setPrice] = useState(editListing?.price != null ? String(editListing.price) : '');
   const priceTextRef = useRef(price);

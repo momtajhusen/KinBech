@@ -31,13 +31,67 @@ const DEAD_TOKEN_CODES = new Set([
 ]);
 
 /** Sends one push to each of the user's phones and reports why it did not go out, instead of failing silently. */
-async function deliverPush({ userId, title, body, data, incomingCall = false, dataOnly = false, image = '', tag = '', channelId = '' }) {
+async function deliverPush({ userId, title, body, data, incomingCall = false, dataOnly = false, image = '', tag = '', channelId = '', heldReplay = false, collapseReplay = false }) {
   const user = await User.findById(userId).select('fcmToken pushDevices preferences').lean();
   const tokens = tokensOf(user);
   if (!tokens.length) return { sent: false, reason: 'no_token' };
   // The in-app notifications switch silences alerts, not calls.
   if (!incomingCall && user.preferences?.notifications === false) {
     return { sent: false, reason: 'notifications_off' };
+  }
+
+  let pendingLog = null;
+  // Flag off keeps the previous payload and timing. The gate only runs when pushRules is on.
+  const rules = require('./pushRules');
+  const rulesOn = !incomingCall || true ? await rules.pushRulesEnabled().catch(() => false) : false;
+  if (!collapseReplay) {
+    const { decidePush, logDecision, collapseInto } = rules;
+    if (rulesOn) {
+      const options = { userId, title, body, data, incomingCall, dataOnly, image, tag, channelId };
+      const decision = await decidePush({ user, options, heldReplay });
+      if (decision.collapse && decision.previous) {
+        const grouped = await collapseInto(decision.previous, options);
+        await logDecision({ userId, options, decision, sent: false });
+        // Same tray slot is updated so the user still sees the latest line, without a second alert.
+        await deliverPush({
+          userId,
+          title: grouped.title,
+          body: grouped.body,
+          data: { ...(data || {}), notificationId: String(decision.previous.notification || data?.notificationId || '') },
+          incomingCall,
+          image,
+          tag: grouped.tag,
+          channelId,
+          collapseReplay: true,
+        }).catch(() => {});
+        return { sent: false, reason: 'collapsed' };
+      }
+      if (decision.hold) {
+        const PushHold = require('../models/PushHold');
+        await PushHold.create({ user: userId, sendAfter: decision.sendAfter, payload: options });
+        await logDecision({ userId, options, decision, sent: false });
+        return { sent: false, reason: 'quiet_hours' };
+      }
+      if (!decision.allow) {
+        await logDecision({ userId, options, decision, sent: false });
+        return { sent: false, reason: decision.reason };
+      }
+      pendingLog = { userId, options, decision };
+    }
+  }
+
+  if (rulesOn && !incomingCall) {
+    const decision = pendingLog?.decision || rules.classifyPush({ title, body, data, incomingCall });
+    const shaped = rules.shapePayload({ userId, title, body, data, incomingCall, dataOnly, image, tag, channelId }, decision, user);
+    title = shaped.title;
+    body = shaped.body;
+    data = shaped.data;
+    dataOnly = true;
+    image = shaped.image;
+    tag = shaped.tag;
+    channelId = shaped.channelId;
+  } else if (rulesOn && incomingCall) {
+    dataOnly = true;
   }
 
   let messaging;
@@ -95,6 +149,7 @@ async function deliverPush({ userId, title, body, data, incomingCall = false, da
   } catch (error) {
     const code = error?.errorInfo?.code || error?.code || 'unknown';
     console.warn(`[push] ${incomingCall ? 'call' : 'alert'} push to ${userId} failed: ${code}`, error?.message || '');
+    if (pendingLog) require('./pushRules').logDecision({ ...pendingLog, sent: false }).catch(() => {});
     return { sent: false, reason: code };
   }
 
@@ -111,11 +166,13 @@ async function deliverPush({ userId, title, body, data, incomingCall = false, da
 
   if (!result.successCount) {
     console.warn(`[push] ${incomingCall ? 'call' : 'alert'} push to ${userId} failed on ${tokens.length} device(s): ${firstError}`);
+    if (pendingLog) require('./pushRules').logDecision({ ...pendingLog, sent: false }).catch(() => {});
     return { sent: false, reason: firstError || 'unknown' };
   }
   if (payload.notificationId && mongoose.isValidObjectId(payload.notificationId)) {
     Notification.updateOne({ _id: payload.notificationId }, { $set: { pushedAt: new Date() } }).catch(() => {});
   }
+  if (pendingLog) require('./pushRules').logDecision({ ...pendingLog, sent: true }).catch(() => {});
   return { sent: true, reason: 'sent', devices: result.successCount };
 }
 
@@ -146,4 +203,4 @@ async function sendIncomingCallPush({ userId, chatId, callerName, callerImage, l
   });
 }
 
-module.exports = { sendIncomingCallPush, sendUserPush, messagingClient };
+module.exports = { sendIncomingCallPush, sendUserPush, deliverPush, messagingClient };

@@ -350,7 +350,12 @@
     "alertsChannel": "KinBech अलर्ट",
     "digestChannel": "रोज़ के अपडेट",
     "digestChannelDescription": "आपका रोज़ का सारांश, आस-पास के सामान और लिस्टिंग टिप्स",
-    "newMessage": "नया मैसेज"
+    "newMessage": "नया मैसेज",
+    "reply": "जवाब दें",
+    "accept": "स्वीकारें",
+    "counter": "काउंटर",
+    "viewItem": "सामान देखें",
+    "comeOver": "हाँ, आ जाइए"
   },
   "rateReview": {
     "tags": {

@@ -405,6 +405,7 @@
     "actionListings": "Listings",
     "actionStoreQr": "Store QR",
     "actionViewStore": "View store",
+    "actionLiveDemand": "Live Demand",
     "heroTitle": "Sales & Performance",
     "editShop": "Edit shop",
     "yourShop": "Your shop",
@@ -480,6 +481,29 @@
     "tipLaminate": "Laminate it so it lasts longer",
     "tipWellLit": "Keep it in a well-lit spot for easy scanning"
   },
+  "statusPoster": {
+    "open": "WhatsApp status poster",
+    "title": "WhatsApp status poster",
+    "hint": "A tall poster with the shop name, store QR, and main items. Share it to WhatsApp status or a group.",
+    "needShop": "Link the KinBech shop before making a status poster.",
+    "template": "Design",
+    "market": "Market",
+    "festival": "Festival",
+    "clean": "Clean",
+    "language": "Poster language",
+    "lang_ne": "Nepali",
+    "lang_hi": "Hindi",
+    "lang_en": "English",
+    "share": "Share poster",
+    "save": "Save to gallery",
+    "saved": "Poster saved to the gallery.",
+    "saveFailed": "Could not save the poster.",
+    "galleryPermission": "Allow photo access to save the poster.",
+    "shareUnavailable": "Sharing is not available on this phone.",
+    "failed": "Could not make the poster.",
+    "retry": "Try again",
+    "back": "Go back"
+  },
   "shopVerification": {
     "docPan": "PAN certificate",
     "docVat": "VAT certificate",
@@ -528,5 +552,23 @@
     "wrongHost": "{{platform}} link must be on {{host}}",
     "missingProfile": "Add your {{platform}} profile, not just {{host}}",
     "invalidHandle": "Enter a valid {{platform}} username or link"
+  },
+  "liveDemand": {
+    "back": "Back",
+    "title": "Live Demand",
+    "hint": "Nearby searches shared anonymously. Buyer name, phone, and exact location are never shown.",
+    "mute": "Mute demand alerts",
+    "unmute": "Unmute demand alerts",
+    "off": "Live demand is off.",
+    "empty": "No nearby searches right now.",
+    "noCategory": "No category",
+    "past": "Past",
+    "weekCount": "{{count}} people searched this week",
+    "addItem": "Add this item",
+    "comeOver": "Yes, come over",
+    "replied": "Reply sent",
+    "replyTitle": "A store can help",
+    "store": "Store",
+    "openStore": "Open store"
   }
 }

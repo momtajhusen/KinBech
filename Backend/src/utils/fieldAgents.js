@@ -10,8 +10,10 @@ const Message = require('../models/Message');
 const Chat = require('../models/Chat');
 const User = require('../models/User');
 const Category = require('../models/Category');
+const Notification = require('../models/Notification');
 const { nepalDay } = require('./aiQuota');
 const { scheduleJob } = require('./jobLock');
+const { sendUserPush } = require('./callPush');
 
 const HOUR = 60 * 60 * 1000;
 
@@ -19,6 +21,7 @@ const FIELD_AGENT_DEFAULTS = {
   enabled: true,
   minItems: 20,
   gpsFlagMeters: 200,
+  rateListEnabled: false,
 };
 
 const VISIT_STEPS = [
@@ -52,6 +55,7 @@ function presentFieldAgents(raw = {}) {
       Number.isInteger(gpsFlagMeters) && gpsFlagMeters >= 50 && gpsFlagMeters <= 5000
         ? gpsFlagMeters
         : FIELD_AGENT_DEFAULTS.gpsFlagMeters,
+    rateListEnabled: raw.rateListEnabled === true,
   };
 }
 
@@ -266,8 +270,198 @@ function publicTarget(target, { includePrivate = false } = {}) {
     shop: row.shop ? String(row.shop._id || row.shop) : null,
     shopName: row.shop?.name || '',
     walkIn: Boolean(row.walkIn),
+    lat: row.lat == null ? null : Number(row.lat),
+    lng: row.lng == null ? null : Number(row.lng),
     createdAt: row.createdAt,
   };
+}
+
+const OPEN_ROUTE_STATUSES = ['planned', 'assigned', 'visited'];
+
+function readLatLng(input = {}) {
+  const lat = Number(input.lat);
+  const lng = Number(input.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+  return { lat, lng };
+}
+
+function orderDailyRoute(stops) {
+  const remaining = stops.filter((stop) => stop.lat != null && stop.lng != null).map((stop) => ({ ...stop }));
+  if (!remaining.length) return [];
+  remaining.sort((a, b) => b.lat - a.lat || a.lng - b.lng);
+  const ordered = [];
+  let current = remaining.shift();
+  ordered.push({ ...current, order: 1, legKm: 0 });
+  while (remaining.length) {
+    let best = 0;
+    let bestKm = Infinity;
+    remaining.forEach((stop, index) => {
+      const km = haversineDistanceKm(current.lat, current.lng, stop.lat, stop.lng);
+      const dist = km == null ? Infinity : km;
+      if (dist < bestKm) {
+        bestKm = dist;
+        best = index;
+      }
+    });
+    current = remaining.splice(best, 1)[0];
+    ordered.push({
+      ...current,
+      order: ordered.length + 1,
+      legKm: Number.isFinite(bestKm) ? Math.round(bestKm * 100) / 100 : 0,
+    });
+  }
+  return ordered;
+}
+
+async function agentRoutePlan(agentUserId) {
+  const targets = await MarketTarget.find({
+    assignedTo: agentUserId,
+    status: { $in: OPEN_ROUTE_STATUSES },
+  }).lean();
+  const shopIds = targets.map((row) => row.shop).filter(Boolean);
+  const shops = shopIds.length
+    ? await Shop.find({ _id: { $in: shopIds } }).select('name coordinates').lean()
+    : [];
+  const shopMap = new Map(shops.map((shop) => [String(shop._id), shop]));
+  const visits = targets.length
+    ? await ShopVisit.find({ agent: agentUserId, target: { $in: targets.map((row) => row._id) } })
+        .sort({ startedAt: -1 })
+        .select('target startGeo')
+        .lean()
+    : [];
+  const lastGeo = new Map();
+  visits.forEach((visit) => {
+    const key = String(visit.target);
+    if (!lastGeo.has(key) && visit.startGeo?.lat != null) lastGeo.set(key, visit.startGeo);
+  });
+
+  const mapped = [];
+  const unmapped = [];
+  targets.forEach((target) => {
+    const shop = target.shop ? shopMap.get(String(target.shop)) : null;
+    const point =
+      readLatLng(target) ||
+      readLatLng(shop?.coordinates || {}) ||
+      readLatLng(lastGeo.get(String(target._id)) || {});
+    const row = {
+      id: String(target._id),
+      name: target.name || shop?.name || target.category,
+      category: target.category || '',
+      area: target.area || '',
+      status: target.status,
+      shop: target.shop ? String(target.shop) : null,
+      lat: point?.lat ?? null,
+      lng: point?.lng ?? null,
+    };
+    if (point) mapped.push(row);
+    else unmapped.push(row);
+  });
+  const route = orderDailyRoute(mapped);
+  const totalKm = Math.round(route.reduce((sum, stop) => sum + (stop.legKm || 0), 0) * 100) / 100;
+  return { route, unmapped, totalKm, stopCount: route.length };
+}
+
+async function agentPerformance(agentId) {
+  const visits = await ShopVisit.find({ agent: agentId }).select('status startedAt endedAt').lean();
+  const submitted = visits.filter((visit) => visit.status === 'submitted');
+  const timed = submitted.filter(
+    (visit) => visit.startedAt && visit.endedAt && new Date(visit.endedAt) >= new Date(visit.startedAt)
+  );
+  const avgMs = timed.length
+    ? timed.reduce((sum, visit) => sum + (new Date(visit.endedAt) - new Date(visit.startedAt)), 0) / timed.length
+    : 0;
+  return {
+    visits: visits.length,
+    submitted: submitted.length,
+    drafts: visits.filter((visit) => visit.status === 'draft').length,
+    completionRate: visits.length ? Math.round((submitted.length / visits.length) * 1000) / 10 : 0,
+    avgMinutes: timed.length ? Math.round((avgMs / 60000) * 10) / 10 : 0,
+    timedVisits: timed.length,
+  };
+}
+
+async function performanceBoard() {
+  const profiles = await AgentProfile.find().populate('user', 'name phone').sort({ createdAt: -1 }).lean();
+  const agents = [];
+  for (const profile of profiles) {
+    if (!profile.user) continue;
+    const stats = await agentPerformance(profile.user._id);
+    agents.push({
+      id: String(profile._id),
+      userId: String(profile.user._id),
+      name: profile.user.name || '',
+      phone: profile.user.phone || '',
+      active: Boolean(profile.active),
+      area: profile.area || '',
+      ...stats,
+    });
+  }
+  return { agents };
+}
+
+function startOfNepalDay(date = new Date()) {
+  return new Date(`${nepalDay(date)}T00:00:00+05:45`);
+}
+
+async function notifyAgent(userId, { title, body, route, params }) {
+  const note = await Notification.create({
+    user: userId,
+    type: 'system',
+    title,
+    body,
+    icon: 'notifications-outline',
+    route,
+    params,
+  });
+  sendUserPush({
+    userId,
+    title,
+    body,
+    data: {
+      type: 'system',
+      notificationId: String(note._id),
+      route: route || '',
+      visitId: params?.visitId || '',
+    },
+  }).catch(() => {});
+  return note;
+}
+
+async function sendIncompleteVisitReminders() {
+  const settings = await getFieldAgentSettings();
+  if (!settings.enabled) return { sent: 0 };
+  const cutoff = startOfNepalDay();
+  const drafts = await ShopVisit.find({
+    status: 'draft',
+    startedAt: { $lt: cutoff },
+    $or: [{ incompleteReminderAt: null }, { incompleteReminderAt: { $exists: false } }],
+  })
+    .populate('shop', 'name')
+    .populate('target', 'name')
+    .limit(200);
+  let sent = 0;
+  for (const visit of drafts) {
+    const shopName = visit.shop?.name || visit.target?.name || visit.shopkeeperName || 'a shop';
+    await notifyAgent(visit.agent, {
+      title: 'Visit still open',
+      body: `You left ${shopName} incomplete. Finish the visit today.`,
+      route: 'AgentVisit',
+      params: { visitId: String(visit._id) },
+    });
+    visit.incompleteReminderAt = new Date();
+    await visit.save();
+    await recordEvent({
+      shop: visit.shop?._id || visit.shop,
+      target: visit.target?._id || visit.target,
+      visit: visit._id,
+      type: 'incomplete_reminder',
+      by: visit.agent,
+      data: { shopName },
+    });
+    sent += 1;
+  }
+  return { sent };
 }
 
 function publicVisit(visit, { includePrivate = false } = {}) {
@@ -532,6 +726,8 @@ async function runDayChecks() {
       });
     }
   }
+
+  await sendIncompleteVisitReminders();
 }
 
 function startFieldAgentJobs() {
@@ -544,7 +740,9 @@ async function fieldAgentPublic(user) {
   const profile = await AgentProfile.findOne({ user: user._id }).lean();
   return {
     fieldAgentsEnabled: true,
-    fieldAgent: profile ? { active: Boolean(profile.active), area: profile.area || '' } : null,
+    fieldAgent: profile
+      ? { active: Boolean(profile.active), area: profile.area || '', trainingPassed: profile.trainingPassed !== false }
+      : null,
   };
 }
 
@@ -587,6 +785,12 @@ module.exports = {
   shopActivitySince,
   linkShopToTargets,
   publicTarget,
+  readLatLng,
+  orderDailyRoute,
+  agentRoutePlan,
+  agentPerformance,
+  performanceBoard,
+  sendIncompleteVisitReminders,
   publicVisit,
   publicEvent,
   loadTimeline,

@@ -166,6 +166,8 @@ const shopSchema = new mongoose.Schema(
       min: 0,
     },
     lastStockReminderAt: { type: Date, default: null },
+    /** Store owner muted live-demand alerts for this shop. */
+    demandMuted: { type: Boolean, default: false },
     status: {
       type: String,
       enum: ['active', 'inactive', 'suspended'],

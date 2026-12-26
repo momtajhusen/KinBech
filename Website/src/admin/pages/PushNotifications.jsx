@@ -192,6 +192,40 @@ function StatBox({ label, value, hint }) {
   );
 }
 
+function PushRulesSection() {
+  const [stats, setStats] = useState(null);
+  const load = useCallback(() => {
+    api.get('/admin/notifications/push-rules/stats').then(({ data }) => setStats(data)).catch(() => {});
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  if (!stats) return null;
+  return (
+    <div className="card" style={{ marginTop: '1.5rem' }}>
+      <div className="card-header">
+        <h3>Push rules</h3>
+        <label className="form-hint" style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+          <input
+            type="checkbox"
+            checked={stats.enabled === true}
+            onChange={async (e) => {
+              await api.put('/auth/admin/settings', { pushRules: { enabled: e.target.checked } });
+              load();
+            }}
+          />
+          Enabled
+        </label>
+      </div>
+      <p className="form-hint" style={{ padding: '0 1rem' }}>Off by default. Last 7 days, sent / opened / muted by type.</p>
+      <div style={{ padding: '1rem', display: 'grid', gap: '0.5rem' }}>
+        {(stats.types || []).map((row) => (
+          <div key={row.kind}>{row.kind}: {row.sent} sent · {row.opened} opened · {row.muted} muted</div>
+        ))}
+        {!stats.types?.length ? <div className="form-hint">No push-rule sends yet.</div> : null}
+      </div>
+    </div>
+  );
+}
+
 function InterestAlertsSection() {
   const [stats, setStats] = useState(null);
   const [draft, setDraft] = useState(null);
@@ -516,6 +550,7 @@ const PushNotifications = () => {
       </div>
 
       <InterestAlertsSection />
+      <PushRulesSection />
     </div>
   );
 };

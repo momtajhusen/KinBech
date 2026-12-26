@@ -12,6 +12,9 @@ function requireAgentReports(req, res, next) {
 
 // Field agent (own data only)
 router.get('/agent/home', requireAuth, agent.getAgentHome);
+router.get('/agent/training', requireAuth, agent.getTraining);
+router.post('/agent/training', requireAuth, agent.postTraining);
+router.get('/agent/flagged-photos', requireAuth, agent.getFlaggedPhotos);
 router.get('/agent/targets', requireAuth, agent.listAgentTargets);
 router.post('/agent/targets', requireAuth, agent.createWalkInTarget);
 router.post('/agent/targets/:id/claim', requireAuth, agent.claimTarget);
@@ -21,6 +24,8 @@ router.get('/agent/shops/:id', requireAuth, agent.getAgentShop);
 router.post('/agent/visits', requireAuth, agent.startVisit);
 router.post('/agent/visits/sync', requireAuth, agent.syncVisit);
 router.get('/agent/visits/:id', requireAuth, agent.getVisit);
+router.post('/agent/visits/:id/rate-list', requireAuth, agent.readVisitRateList);
+router.get('/agent/visits/:id/status-poster.png', requireAuth, agent.downloadVisitStatusPoster);
 router.patch('/agent/visits/:id', requireAuth, agent.patchVisit);
 router.patch('/agent/visits/:id/steps/:key', requireAuth, agent.patchVisitStep);
 router.post('/agent/visits/:id/submit', requireAuth, agent.submitVisit);
@@ -43,6 +48,14 @@ router.patch('/admin/market-targets/:id', requireAdmin, admin.patchMarketTarget)
 router.get('/admin/onboarded-shops', requireAdmin, requireAgentReports, admin.listOnboardedShops);
 router.get('/admin/follow-ups', requireAdmin, requireAgentReports, admin.followUpQueue);
 router.get('/admin/agent-matrix', requireAdmin, requireAgentReports, admin.agentMatrix);
+router.get('/admin/agent-routes', requireAdmin, requireAgentReports, admin.agentRoutes);
+router.get('/admin/agent-performance', requireAdmin, requireAgentReports, admin.agentPerformanceBoard);
+router.get('/admin/agent-leaderboard', requireAdmin, requireAgentReports, admin.agentLeaderboard);
+router.get('/admin/agent-photo-reviews', requireAdmin, requireAgentReports, admin.photoReviewQueue);
+router.get('/admin/agent-photo-reviews/random', requireAdmin, requireAgentReports, admin.randomPhoto);
+router.patch('/admin/agent-photo-reviews/:id', requireAdmin, requireAgentReports, admin.patchPhotoReview);
+router.get('/admin/agent-alerts', requireAdmin, requireAgentReports, admin.agentAlerts);
+router.patch('/admin/agent-alerts/:id', requireAdmin, requireAgentReports, admin.patchAgentAlert);
 router.get('/admin/agents-export', requireAdmin, requireAgentReports, admin.exportAgents);
 router.get('/admin/shops/:shopId/onboarding', requireAdmin, requireAgentReports, admin.shopTimeline);
 router.get('/admin/agent-categories', requireAdmin, requireAgentReports, admin.shopCategories);
