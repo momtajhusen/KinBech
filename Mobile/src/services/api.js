@@ -608,7 +608,7 @@ export const api = {
   getLinkedAccount: () => request('/auth/linked-account'),
   // The *As calls work on a parked account's session and leave the active session's tokens alone.
   meAs: (token) =>
-    request('/auth/me', {
+    requestNetwork('/auth/me', {
       headers: { Authorization: `Bearer ${token}` },
       skipAuthRefresh: true,
       keepRefreshToken: true,

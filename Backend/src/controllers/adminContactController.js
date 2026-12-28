@@ -1,3 +1,4 @@
+const { notifyChat } = require('../utils/chatRealtime');
 const mongoose = require('mongoose');
 const Chat = require('../models/Chat');
 const Message = require('../models/Message');
@@ -241,6 +242,7 @@ async function sendSupportMessage(req, res, next) {
     chat.lastMessageSender = req.user._id;
     chat.lastMessageKind = 'text';
     await chat.save();
+    notifyChat(chat._id, 'chat:update');
 
     const note = await Notification.create({
       user: user._id,
@@ -329,6 +331,7 @@ async function callUser(req, res, next) {
         $unset: { callGuard: 1 },
       }
     );
+    notifyChat(chat._id, 'call:update');
     Notification.create({
       user: user._id,
       type: 'call',

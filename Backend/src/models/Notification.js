@@ -35,4 +35,22 @@ notificationSchema.pre('save', function(next) {
   next();
 });
 
+// Wait briefly so a push sent alongside has marked pushedAt before the app checks.
+function announce(docs) {
+  // eslint-disable-next-line global-require
+  const { emitToUsers, hasUserSocket } = require('../utils/realtime');
+  const users = [...new Set(docs.map((doc) => String(doc?.user || '')).filter(Boolean))].filter(hasUserSocket);
+  if (!users.length) return;
+  setTimeout(() => emitToUsers(users, 'notification:new'), 2500).unref();
+}
+
+notificationSchema.pre('save', function markNew(next) {
+  this.$locals.wasNew = this.isNew;
+  next();
+});
+notificationSchema.post('save', (doc) => {
+  if (doc.$locals.wasNew) announce([doc]);
+});
+notificationSchema.post('insertMany', (docs) => announce(Array.isArray(docs) ? docs : [docs]));
+
 module.exports = mongoose.model('Notification', notificationSchema);

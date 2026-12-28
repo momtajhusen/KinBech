@@ -43,7 +43,7 @@ export default function MyPurchasesScreen({ navigation }) {
     }, [load])
   );
 
-  const total = items.reduce((sum, item) => sum + (Number(item.price) || 0), 0);
+  const total = items.reduce((sum, item) => sum + (Number(item.purchase?.amount ?? item.price) || 0), 0);
 
   return (
     <View style={styles.root}>
@@ -87,11 +87,11 @@ export default function MyPurchasesScreen({ navigation }) {
             </Pressable>
           </View>
         ) : (
-          <LazyList data={items} gap={10} estimatedRowHeight={84} minRows={20} renderItem={(item) => {
+          <LazyList data={items} keyExtractor={(item) => String(item.purchase?.chatId || item.id)} gap={10} estimatedRowHeight={84} minRows={20} renderItem={(item) => {
             const sellerName = item.shopId?.name || item.seller?.name;
             return (
               <Pressable
-                key={item.id}
+                key={item.purchase?.chatId || item.id}
                 style={styles.row}
                 onPress={() => openItemDetail(navigation, { listingId: item.id, item })}
               >
@@ -111,16 +111,16 @@ export default function MyPurchasesScreen({ navigation }) {
                   <Text style={styles.rowTitle} numberOfLines={1}>
                     {item.title}
                   </Text>
-                  <Text style={styles.rowPrice}>{formatPrice(item.price)}</Text>
+                  <Text style={styles.rowPrice}>{formatPrice(item.purchase?.amount ?? item.price)}</Text>
                   <View style={styles.rowMeta}>
                     {sellerName ? (
                       <Text style={styles.rowMetaText} numberOfLines={1}>
                         {sellerName}
                       </Text>
                     ) : null}
-                    {item.createdAt ? (
+                    {item.purchase?.at || item.createdAt ? (
                       <Text style={styles.rowMetaText}>
-                        {new Date(item.createdAt).toLocaleDateString(dateLocale(), {
+                        {new Date(item.purchase?.at || item.createdAt).toLocaleDateString(dateLocale(), {
                           month: 'short',
                           day: 'numeric',
                         })}
@@ -131,10 +131,10 @@ export default function MyPurchasesScreen({ navigation }) {
                 <View
                   style={[
                     styles.status,
-                    { backgroundColor: item.status === 'sold' ? colors.statusSold : colors.statusActive },
+                    { backgroundColor: item.purchase || item.status === 'sold' ? colors.statusSold : colors.statusActive },
                   ]}
                 >
-                  <Text style={styles.statusText}>{item.status === 'sold' ? t('myPurchases.bought') : t('myPurchases.meetup')}</Text>
+                  <Text style={styles.statusText}>{item.purchase || item.status === 'sold' ? t('myPurchases.bought') : t('myPurchases.meetup')}</Text>
                 </View>
               </Pressable>
             );

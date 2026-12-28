@@ -11,6 +11,7 @@ const {
 } = require('../utils/geo');
 const { coordsForPlaceName, listPlaces, placeKey } = require('../utils/nepalLocations');
 const { listAreas } = require('../utils/meetupSpots');
+const { geoReady, hasPoint, nearestListingIds } = require('../utils/listingGeo');
 
 const SELLER_POPULATE = 'name avatarUrl location coordinates';
 const SHOP_POPULATE = 'name logo coverImage ratingAverage reviewCount isVerified location coordinates category';
@@ -149,11 +150,13 @@ async function getNearbyMap(req, res, next) {
     const markers = [];
 
     if (includeProducts) {
-      const listings = await Listing.find(listingFilter)
+      // Nearest listings from the geospatial index; the extra km covers the privacy spread.
+      const query = geoReady() && hasPoint(lat, lng)
+        ? Listing.find({ _id: { $in: await nearestListingIds(listingFilter, lat, lng, { limit: 400, radiusKm: radiusKm + 1.5 }) } })
+        : Listing.find(listingFilter).sort({ createdAt: -1 }).limit(400);
+      const listings = await query
         .populate('seller', SELLER_POPULATE)
         .populate('shopId', SHOP_POPULATE)
-        .sort({ createdAt: -1 })
-        .limit(400)
         .lean();
 
       for (const doc of listings) {

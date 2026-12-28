@@ -58,7 +58,7 @@ Buyer nearby listings dekhta hai, save karta hai, chat karta hai, call karta hai
 ### Explore aur categories
 
 - **IMPLEMENTED** — Explore listings — buyer filters ke saath items browse kar sakta hai. Nayi category pehli baar khulne par items aane tak loading dikhti hai.
-- **IMPLEMENTED** — Explore sellers tab — shops aur individual sellers browse kar sakta hai.
+- **IMPLEMENTED** — Explore sellers tab — shops aur individual sellers browse kar sakta hai. Sellers page-by-page load hote hain, neeche scroll karne par agla page aata hai. Seller filters aur rating order server par lagte hain.
 - **IMPLEMENTED** — All categories — saari categories ek jagah dekh sakta hai.
 - **IMPLEMENTED** — Category counts — category ke saath listing count dikhta hai.
 
@@ -69,7 +69,7 @@ Buyer nearby listings dekhta hai, save karta hai, chat karta hai, call karta hai
 - **IMPLEMENTED** — Recent searches — pehle ki searches dobara chala sakta hai.
 - **IMPLEMENTED** — Voice search — bolkar listing search kar sakta hai.
 - **IMPLEMENTED** — Image search — photo se milti listings dhoondh sakta hai.
-- **IMPLEMENTED** — Search results — matching items list mein dikhte hain.
+- **IMPLEMENTED** — Search results — matching items list mein dikhte hain. Nearby aur radius search database ke geospatial index se chalti hai, isliye paas ka purana item bhi milta hai. Sellers tab mein sellers page-by-page aate hain.
 - **IMPLEMENTED** — Live demand event — flag `liveDemand` default off. Buyer search submit kare (keyboard, recent search, voice, ya Home/All Categories se query) to signed-in buyer ka normalized query, category, lagbhag 1 km location, aur time save hota hai. Typing pause se demand nahi banti. Same buyer aur same item 24 ghante mein ek baar. Phone, email, ya prohibited query save nahi hoti. Buyer id store ko nahi bheji jati.
 - **IMPLEMENTED** — Live demand matching — flag on ho to radius ke andar stores GREEN (item stock mein), YELLOW (usi category ka similar item), ya RED (category bechte hain lekin item nahi) classify hote hain. Radius default 5 km.
 - **IMPLEMENTED** — Live demand alerts — naya demand event sirf 3 sabse paas GREEN stores ko turant batata hai. Text: "Someone about 1 km away is looking for a Type-C charger." Mute, cooldown, aur daily limit lagte hain. Buyer ka naam, phone, exact location, aur user id store ko nahi jati.
@@ -77,7 +77,7 @@ Buyer nearby listings dekhta hai, save karta hai, chat karta hai, call karta hai
 
 ### Map
 
-- **IMPLEMENTED** — Deal area map — buyer map par listings aur deal areas dekh sakta hai.
+- **IMPLEMENTED** — Deal area map — buyer map par listings aur deal areas dekh sakta hai. Listing markers geospatial index se sabse paas wale aate hain.
 - **IMPLEMENTED** — Save deal area — map area save karke deal alerts le sakta hai.
 - **IMPLEMENTED** — Safe meetup spots — public milne ki jagah dekh sakta hai.
 
@@ -96,7 +96,7 @@ Buyer nearby listings dekhta hai, save karta hai, chat karta hai, call karta hai
 
 - **IMPLEMENTED** — Wishlist — saved listings ek jagah dikhti hain.
 - **IMPLEMENTED** — Recently viewed — pehle dekhe items dobara khul sakte hain.
-- **IMPLEMENTED** — My purchases — complete hui deals dikhti hain.
+- **IMPLEMENTED** — My purchases — sirf wahi deals dikhti hain jinka deal record completed hai aur jisme user buyer tha. Deal ki amount aur date dikhti hai.
 
 ### Chat
 
@@ -110,11 +110,12 @@ Buyer nearby listings dekhta hai, save karta hai, chat karta hai, call karta hai
 - **IMPLEMENTED** — Deal status — chat se deal complete ya cancel mark ho sakti hai.
 - **IMPLEMENTED** — Quick replies — ready short replies ek tap mein bhej sakte hain.
 - **IMPLEMENTED** — Chat safety tips — safe deal ke tips padh sakte hain.
+- **IMPLEMENTED** — Live chat updates — naye messages, read receipts, aur typing websocket se turant aate hain. Backup refresh dheema hai aur sirf tab chalta hai jab app aur chat screen khuli ho.
 
 ### Calls
 
 - **IMPLEMENTED** — In-app call — buyer aur seller app ke andar call kar sakte hain.
-- **IMPLEMENTED** — Incoming call — call aane par screen dikhti hai.
+- **IMPLEMENTED** — Incoming call — call aane par screen dikhti hai. Call updates websocket aur push se aate hain.
 - **IMPLEMENTED** — Mute and speaker — call ke dauran mute aur speaker use kar sakte hain.
 - **IMPLEMENTED** — Daily call minutes — roz free call time dikhta hai.
 
@@ -131,7 +132,7 @@ Buyer nearby listings dekhta hai, save karta hai, chat karta hai, call karta hai
 - **IMPLEMENTED** — Rate and review — deal ke baad rating de sakte hain. Ek hi user wahi review text dobara submit nahi kar sakta.
 - **IMPLEMENTED** — Meetup safety feedback — meetup spot safe tha ya nahi, ye bata sakte hain.
 - **IMPLEMENTED** — Report or block user — user report ya block ho sakta hai.
-- **IMPLEMENTED** — Notifications — chat, call, listing, aur deal updates milte hain.
+- **IMPLEMENTED** — Notifications — chat, call, listing, aur deal updates milte hain. App khuli ho to websocket se turant update hote hain.
 - **IMPLEMENTED** — Push rules — `pushRules` flag on hone par essential alerts turant jaate hain, light alerts din mein seemit rehte hain, aur chat text lock screen par tabhi dikhta hai jab user allow kare. Default off.
 
 ### Extra buyer screens
@@ -152,11 +153,11 @@ Buyer nearby listings dekhta hai, save karta hai, chat karta hai, call karta hai
 - **IMPLEMENTED** — Dark mode — light ya dark theme choose kar sakta hai.
 - **IMPLEMENTED** — Saved addresses — addresses save kar sakta hai.
 - **IMPLEMENTED** — Payment methods — eSewa, Khalti, bank, cash jaise labels save kar sakta hai.
-- **IMPLEMENTED** — Wallet — wallet balance dekh sakta hai.
+- **IMPLEMENTED** — Wallet — wallet balance dekh sakta hai. Sales aur purchases sirf completed deal records se, deal ki amount ke saath gine jaate hain.
 - **IMPLEMENTED** — Invite friends — referral code share kar sakta hai.
 - **IMPLEMENTED** — Privacy and blocked users — privacy settings aur blocked list dekh sakta hai.
 - **IMPLEMENTED** — Signed-in devices — active sessions dekh aur device sign out kar sakta hai.
-- **IMPLEMENTED** — Multiple accounts on one phone — doosre account ka QR scan karke us phone par account add hota hai, aur accounts switch ho sakte hain.
+- **IMPLEMENTED** — Multiple accounts on one phone — doosre account ka QR scan karke us phone par account add hota hai, aur accounts switch ho sakte hain. Switch ke waqt net na ho to app dobara try karti hai aur saved account phone par rehta hai. Account tabhi hatta hai jab server session ko invalid bataye.
 - **IMPLEMENTED** — Account QR — signed-in user 3 minute wala one-time QR dikhata hai, jise doosra phone scan karke yeh account add karta hai.
 - **IMPLEMENTED** — Download my data — apna data file download kar sakta hai.
 - **IMPLEMENTED** — Delete account — account deletion request kar sakta hai.
@@ -281,7 +282,7 @@ Har screen ke liye naam, role, kya dikhta hai, aur user kya karta hai.
 #### My Purchases
 
 - Role: buyer
-- UI: bought items ki list, Bought/Meetup labels.
+- UI: completed deals ki list, deal amount, date, aur Bought label.
 - Flow: user purchase tap karke item kholta hai.
 
 #### Chat
@@ -432,7 +433,7 @@ Har screen ke liye naam, role, kya dikhta hai, aur user kya karta hai.
 
 - Role: buyer, seller
 - UI: balance, hide amounts, earned/spent, insights, boost credits, payment IDs, quick links.
-- Flow: user deals ka hisaab dekhta hai.
+- Flow: user completed deal records ka hisaab dekhta hai.
 
 #### Invite Friends
 
@@ -745,7 +746,7 @@ Field agent ek normal KinBech user rehta hai. Super Admin us account ko agent ba
 - **IMPLEMENTED** — Mere targets — assigned aur khali targets dikhte hain. Khali target koi bhi agent utha sakta hai.
 - **IMPLEMENTED** — Naya dukaan jodo — bina market plan ke walk-in dukaan ban sakti hai.
 - **IMPLEMENTED** — Visit checklist — GPS se visit shuru, 15 steps, photos, interest form, agli visit, submit.
-- **IMPLEMENTED** — Offline visit — visit phone par draft rehti hai, net aane par store drafts jaise sync hoti hai.
+- **IMPLEMENTED** — Offline visit — poori visit (GPS, photos, steps, form) phone par ek draft mein save rehti hai. Naya step tick karne par purana GPS ya photos nahi hatte. Net aane par sync hota hai aur network error par sync hone tak retry hota hai. Agent Home par pending aur failed drafts dikhte hain, jahan se resume ya retry kar sakte hain.
 - **IMPLEMENTED** — Item count — 20 active items database se ginte hain, agent se nahi poochha jata. Kam items par dukaan raw rehti hai.
 - **IMPLEMENTED** — Meri dukanein — raw, complete, hot, cold, ready, follow-up tags aur A se Z timeline.
 - **IMPLEMENTED** — Meri report — din aur hafte ke visit aankde.
@@ -810,7 +811,7 @@ Public website listings, shops, safety, aur download pages dikhati hai. Admin pa
 
 - **IMPLEMENTED** — Landing page — KinBech intro dikhta hai.
 - **IMPLEMENTED** — Brand icon — website, favicon, download page, aur link preview par wahi naya KinBech mark dikhta hai.
-- **IMPLEMENTED** — Explore page — website par listings browse ho sakti hain.
+- **IMPLEMENTED** — Explore page — website par listings browse ho sakti hain. Sellers server se page-by-page load hote hain.
 - **IMPLEMENTED** — Map page — website par map dikhta hai.
 - **IMPLEMENTED** — Listing detail page — website par item khul sakta hai.
 - **IMPLEMENTED** — Share link page — short store link se listing khulti hai.
@@ -1374,8 +1375,10 @@ Har page ke liye naam, Super Admin ko kya dikhta hai, aur kya action milta hai.
 Backend account, listing, chat, shop, AI, moderation, aur admin kaam chalata hai.
 
 - **IMPLEMENTED** — Account API — login, profile, wallet, addresses, referral, support.
+- **IMPLEMENTED** — Deal history — purchases aur wallet sirf `deal.state = completed` wale deal records padhte hain. Deal complete hone par `deal.amount` save hota hai.
 - **IMPLEMENTED** — Account link QR API — signed-in user one-time QR banata hai, doosra signed-in phone scan karke us account ka naya device session leta hai. Session list aur device revoke pehle se `/auth/sessions` par hai.
 - **IMPLEMENTED** — Listing API — browse, search, create, edit, delete, views, stock, schedule.
+- **IMPLEMENTED** — Geospatial listing search — har listing ka `geo` point 2dsphere index mein hai. Distance sort aur radius filter database mein chalte hain. Purani listings ka point server start par aur har 30 minute mein bhar diya jata hai.
 - **IMPLEMENTED** — Demand event API — `POST /listings/demand` submitted search save karta hai jab `liveDemand` on ho. `/listings/search` demand nahi banata. Same buyer aur query 24 ghante mein ek event. Location lagbhag 1 km par round hoti hai.
 - **IMPLEMENTED** — Demand matching — naya demand event radius ke andar active shops ko GREEN, YELLOW, ya RED match karta hai. Shop aur listing coordinates, haversine distance, aur listing stock use hote hain. Buyer ko match list nahi milti.
 - **IMPLEMENTED** — Demand notify aur board API — 3 nearest GREEN stores ko push aur in-app alert. Shop owner Socket.IO room `shop:<id>` live card bhejta hai. `GET /shops/mine/demand` store board, mute, aur come-over reply. Store payload mein buyer identity nahi.
@@ -1385,7 +1388,7 @@ Backend account, listing, chat, shop, AI, moderation, aur admin kaam chalata hai
 - **IMPLEMENTED** — Duplicate review rok — `POST /reviews` ek reviewer ka wahi review text dobara save nahi karta. `POST /reviews/app` app review ka text aur 1–5 rating `app_reviews` mein save karta hai. Dono jagah user aur review text par unique index hai.
 - **IMPLEMENTED** — Media upload API — photos aur video upload.
 - **IMPLEMENTED** — AI API — listing suggest, image search, voice search, voice sell.
-- **IMPLEMENTED** — Map, categories, sellers APIs.
+- **IMPLEMENTED** — Map, categories, sellers APIs. `/sellers` aur `/sellers/search` paginated hain (`page`, `limit`, `hasMore`, `order`, `radius`). Featured, popular, aur nearby rails sirf limited candidates load karti hain. Listing counts database mein aggregate hote hain.
 - **IMPLEMENTED** — Group buy, flash deal, check-in, leaderboard, meetup spot APIs.
 - **IMPLEMENTED** — Subscription and boost API.
 - **IMPLEMENTED** — Share preview API — public listing preview.
@@ -1394,7 +1397,7 @@ Backend account, listing, chat, shop, AI, moderation, aur admin kaam chalata hai
 - **IMPLEMENTED** — Sales report files — owner PDF aur Excel download kar sakta hai.
 - **IMPLEMENTED** — Push notifications — phone par alerts ja sakte hain.
 - **IMPLEMENTED** — Push rules — `pushRules` default off. On hone par `sendUserPush` ek send gate se guzarta hai: essential alerts daily light limit mein nahi ginte, light alerts Nepal din mein 3 tak aur ek type ek baar, same item ya chat 6 ghante mein purani notification update hoti hai, quiet hours 21:00–07:00 Nepal time mein calls aur chat ke alawa alerts 07:00 tak rukte hain, aur 3 ignored light alerts ke baad woh type hafte mein ek baar. Shop summary lagbhag 19:00, individual seller summary lagbhag 09:00.
-- **IMPLEMENTED** — Realtime updates — chat aur live activity turant update hoti hai.
+- **IMPLEMENTED** — Realtime updates — har signed-in app Socket.IO room `user:<id>` se `chat:update`, `chat:typing`, `call:update`, aur `notification:new` paati hai. Admin live activity bhi realtime hai.
 - **IMPLEMENTED** — Moderation checks — restricted words, photo safety, duplicate checks.
 - **IMPLEMENTED** — Tester data separation — tester listings public users ko nahi dikhti.
 - **IMPLEMENTED** — Admin scopes — admin kaam permission ke hisaab se hota hai.
@@ -1445,15 +1448,15 @@ Is section se jaldi scan karo. Har line pehle se documented hai. Detail usi role
 | Screen or area | Role | Key features |
 |---|---|---|
 | Home | Buyer | Nearby feed, location, search, photo search, collections, flash deals, map, naya app icon |
-| Explore | Buyer | Products, sellers, filters, categories, category loading, submitted-search demand event jab flag on ho |
-| Search Results | Buyer | Text, voice, photo, recent searches, sort, anonymous demand notice, store come-over reply |
-| Deal Area Map | Buyer | Map, radius, save area, safe meetup spots |
+| Explore | Buyer | Products, paginated sellers, filters, categories, category loading, submitted-search demand event jab flag on ho |
+| Search Results | Buyer | Text, voice, photo, recent searches, sort, geospatial nearby search, paginated sellers, anonymous demand notice, store come-over reply |
+| Deal Area Map | Buyer | Map, radius, geospatial listing markers, save area, safe meetup spots |
 | Item Detail | Buyer | Photos, chat, call, wishlist, share, report, compact seller/group buy actions |
-| Wishlist, Recently Viewed, My Purchases | Buyer | Saved items aur deal history |
-| Chat and Call | Buyer | Messages, offers, meetup, voice note, in-app call |
+| Wishlist, Recently Viewed, My Purchases | Buyer | Saved items aur completed deal history |
+| Chat and Call | Buyer | Messages, offers, meetup, voice note, in-app call, websocket live updates |
 | Profiles | Buyer | Seller, shop, follow, showroom, QR |
 | Check-in, Leaderboard, Badges | Buyer | Store check-in, ranks, badges |
-| Account | Buyer | Google sign-in, wallet, privacy, devices, QR se multiple accounts, delete account, notification type switches, About section with Play Store review suggestions, star rating, aur duplicate review rok |
+| Account | Buyer | Google sign-in, completed deals wala wallet, privacy, devices, QR se multiple accounts, offline switch par account safe, delete account, notification type switches, About section with Play Store review suggestions, star rating, aur duplicate review rok |
 
 ### Individual Seller scan
 
@@ -1478,7 +1481,7 @@ Is section se jaldi scan karo. Har line pehle se documented hai. Detail usi role
 
 | Screen or area | Role | Key features |
 |---|---|---|
-| Agent Home, Targets, Visit, Training | Field agent | Duty, walk-in shop, GPS visit, checklist (self-test mein seller review aur rating), offline sync, QR se dukandar account add, in-app chat aur call, streak, training test, flagged photo feedback, rate list photo drafts |
+| Agent Home, Targets, Visit, Training | Field agent | Duty, walk-in shop, GPS visit, checklist (self-test mein seller review aur rating), offline sync with GPS aur photos, retry, QR se dukandar account add, in-app chat aur call, streak, training test, flagged photo feedback, rate list photo drafts |
 | My shops and Report | Field agent | Raw/complete tags, A-Z timeline, day and week counts |
 
 ### AI scan
@@ -1494,7 +1497,7 @@ Is section se jaldi scan karo. Har line pehle se documented hai. Detail usi role
 
 | Page | Role | Key features |
 |---|---|---|
-| Landing, Explore, Map, Listing | Website | Browse aur item padhna, naya brand icon |
+| Landing, Explore, Map, Listing | Website | Browse aur item padhna, paginated sellers, naya brand icon |
 | Seller, Shop, Categories | Website | Public profiles aur categories |
 | Features, How It Works, Sellers, Safety, FAQ | Website | Info pages |
 | Download, Legal, Referral, Human Check, Security | Website | Install, policy, invite, checks |
@@ -1520,10 +1523,10 @@ Is section se jaldi scan karo. Har line pehle se documented hai. Detail usi role
 
 | Area | Status | What is saved or served |
 |---|---|---|
-| Account, listing, chat, shop | **IMPLEMENTED** | Login, posts, messages, analytics, demand events, matching, store alerts, live demand board |
+| Account, listing, chat, shop | **IMPLEMENTED** | Login, posts, geospatial search, deal history, messages, analytics, demand events, matching, store alerts, live demand board |
 | Reviews | **IMPLEMENTED** | Seller reviews, app review with star rating, duplicate review text rok |
-| AI, media, map, categories | **IMPLEMENTED** | Suggest, upload, nearby, categories |
-| Push, realtime, moderation | **IMPLEMENTED** | Alerts, live updates, safety checks, pushRules send gate default off |
+| AI, media, map, categories | **IMPLEMENTED** | Suggest, upload, nearby, categories, paginated sellers |
+| Push, realtime, moderation | **IMPLEMENTED** | Alerts, user websocket live updates, safety checks, pushRules send gate default off |
 | Admin scopes and activity log | **IMPLEMENTED** | Permission ke hisaab se admin kaam |
 | Field agents and shop onboarding | **IMPLEMENTED** | Visits, targets, GPS flag, day-7/14 activity, daily route, performance, next-day reminder, ranking, streak, photo review, geo-fence, training, rate list drafts |
 

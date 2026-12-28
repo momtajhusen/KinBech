@@ -88,14 +88,71 @@ function fetchFeed(request, page) {
   });
 }
 
-/** Sellers with items first, then nearest, then the most items. */
-function rankSellers(a, b) {
-  const stocked = Number(b.listingCount > 0) - Number(a.listingCount > 0);
-  if (stocked) return stocked;
-  const da = Number.isFinite(a.raw?.distance) ? a.raw.distance : Infinity;
-  const db = Number.isFinite(b.raw?.distance) ? b.raw.distance : Infinity;
-  if (da !== db) return da - db;
-  return (b.listingCount || 0) - (a.listingCount || 0);
+const EMPTY_SELLERS = { status: 'idle', items: [], total: 0, page: 0, hasMore: false, error: '' };
+
+function readSellerPage(res, page) {
+  const items = (res.sellers || []).map(toSellerCard).filter(Boolean);
+  return { items, total: res.total ?? items.length, page, hasMore: Boolean(res.hasMore) };
+}
+
+/** Seller list loaded one server page at a time; an empty key loads nothing. */
+function useSellerPages(fetcher, key) {
+  const [state, setState] = useState(EMPTY_SELLERS);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const stateRef = useRef(state);
+  const keyRef = useRef(key);
+  const busyRef = useRef(false);
+  stateRef.current = state;
+  keyRef.current = key;
+
+  useEffect(() => {
+    if (!key) return undefined;
+    let cancelled = false;
+    setState((prev) => ({ ...EMPTY_SELLERS, status: prev.items.length ? 'ready' : 'loading', items: prev.items, total: prev.total }));
+    fetcher({ ...JSON.parse(key), page: 1, limit: PAGE_SIZE })
+      .then((res) => {
+        if (!cancelled) setState({ ...EMPTY_SELLERS, ...readSellerPage(res, 1), status: 'ready' });
+      })
+      .catch((e) => {
+        if (!cancelled) setState({ ...EMPTY_SELLERS, status: 'error', error: e.message || 'Could not load sellers.' });
+      });
+    return () => { cancelled = true; };
+  }, [fetcher, key]);
+
+  const loadMore = useCallback(async () => {
+    const current = stateRef.current;
+    if (!key || !current.hasMore || busyRef.current) return;
+    busyRef.current = true;
+    setLoadingMore(true);
+    try {
+      const next = readSellerPage(await fetcher({ ...JSON.parse(key), page: current.page + 1, limit: PAGE_SIZE }), current.page + 1);
+      if (keyRef.current !== key) return;
+      setState((prev) => {
+        const seen = new Set(prev.items.map((item) => item.id));
+        return { ...prev, ...next, items: [...prev.items, ...next.items.filter((item) => !seen.has(item.id))] };
+      });
+    } catch {
+      /* the Load more button stays for a manual retry */
+    } finally {
+      busyRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [fetcher, key]);
+
+  return { ...state, loadingMore, loadMore };
+}
+
+function SellerPagination({ page }) {
+  return (
+    <ExplorePagination
+      shown={page.items.length}
+      total={page.total}
+      hasMore={page.hasMore}
+      loading={page.loadingMore}
+      onLoadMore={page.loadMore}
+      label="sellers"
+    />
+  );
 }
 
 export default function ExplorePage() {
@@ -139,10 +196,6 @@ export default function ExplorePage() {
   feedRef.current = feed;
   const loadingMoreRef = useRef(false);
 
-  const [searchSellers, setSearchSellers] = useState([]);
-  const [allSellers, setAllSellers] = useState({ status: 'idle', items: [], error: '' });
-  const [sellerLimit, setSellerLimit] = useState(PAGE_SIZE);
-  const showMoreSellers = useCallback(() => setSellerLimit((n) => n + PAGE_SIZE), []);
 
   const [showTop, setShowTop] = useState(false);
   const resultsRef = useRef(null);
@@ -304,40 +357,14 @@ export default function ExplorePage() {
     }
   }, [feedKey]);
 
-  useEffect(() => {
-    if (!isSearch || searchTab === 'products') {
-      setSearchSellers([]);
-      return undefined;
-    }
-    let cancelled = false;
-    api.searchSellers({ q, type: searchTab, ...geo, category: category !== 'All' ? category : undefined })
-      .then((r) => {
-        if (!cancelled) setSearchSellers((r.sellers || []).map(toSellerCard).filter(Boolean));
-      })
-      .catch(() => {
-        if (!cancelled) setSearchSellers([]);
-      });
-    return () => { cancelled = true; };
-  }, [isSearch, q, searchTab, category, geo]);
+  const searchSellerKey = isSearch && searchTab !== 'products'
+    ? JSON.stringify({ q, type: searchTab, ...geo, category: category !== 'All' ? category : undefined })
+    : '';
+  const searchSellerPage = useSellerPages(api.searchSellers, searchSellerKey);
+  const searchSellers = searchSellerKey ? searchSellerPage.items : [];
 
   const wantsSellerTab = !isSearch && tab === 'sellers';
-
-  useEffect(() => {
-    if (!wantsSellerTab) return undefined;
-    let cancelled = false;
-    setSellerLimit(PAGE_SIZE);
-    setAllSellers((prev) => ({ status: prev.items.length ? 'ready' : 'loading', items: prev.items, error: '' }));
-    api.getSellers(geo)
-      .then((res) => {
-        if (cancelled) return;
-        const items = (res.sellers || []).map(toSellerCard).filter(Boolean).sort(rankSellers);
-        setAllSellers({ status: 'ready', items, error: '' });
-      })
-      .catch((e) => {
-        if (!cancelled) setAllSellers({ status: 'error', items: [], error: e.message || 'Could not load sellers.' });
-      });
-    return () => { cancelled = true; };
-  }, [wantsSellerTab, geo]);
+  const allSellers = useSellerPages(api.getSellers, wantsSellerTab ? JSON.stringify({ ...geo, order: 'stocked' }) : '');
 
   const activeFilterCount = countActiveFilters(filters, category);
   const sorts = sortOptions(isSearch);
@@ -351,7 +378,7 @@ export default function ExplorePage() {
     ));
   }, [categories, category, categoryCounts, countsReady]);
 
-  const sellersShown = allSellers.items.length;
+  const sellersShown = allSellers.total;
 
   const quickCategories = useMemo(() => (
     Object.entries(categoryCounts.counts || {})
@@ -612,11 +639,12 @@ export default function ExplorePage() {
                     <section className="explore-section">
                       <div className="explore-section-head">
                         <h2>{searchTab === 'stores' ? 'Stores' : 'Sellers & stores'}</h2>
-                        <span className="explore-section-count">{searchSellers.length}</span>
+                        <span className="explore-section-count">{searchSellerPage.total}</span>
                       </div>
                       <div className="explore-seller-grid">
                         {searchSellers.map((s) => <SellerCard key={s.id} seller={s} />)}
                       </div>
+                      {searchSellerPage.hasMore ? <SellerPagination page={searchSellerPage} /> : null}
                     </section>
                   ) : null}
                   {!wantsProducts && !searchSellers.length
@@ -630,16 +658,9 @@ export default function ExplorePage() {
                   {allSellers.status === 'ready' && allSellers.items.length ? (
                     <section className="explore-section">
                       <div className="explore-seller-grid">
-                        {allSellers.items.slice(0, sellerLimit).map((s) => <SellerCard key={s.id} seller={s} />)}
+                        {allSellers.items.map((s) => <SellerCard key={s.id} seller={s} />)}
                       </div>
-                      <ExplorePagination
-                        shown={Math.min(sellerLimit, allSellers.items.length)}
-                        total={allSellers.items.length}
-                        hasMore={sellerLimit < allSellers.items.length}
-                        loading={false}
-                        onLoadMore={showMoreSellers}
-                        label="sellers"
-                      />
+                      <SellerPagination page={allSellers} />
                     </section>
                   ) : null}
                   {allSellers.status === 'ready' && !allSellers.items.length

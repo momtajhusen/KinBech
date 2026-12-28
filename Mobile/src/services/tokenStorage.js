@@ -211,4 +211,20 @@ export async function clearSavedAccounts() {
   await AsyncStorage.removeItem(SAVED_INDEX_KEY);
 }
 
+const sessionIdOf = (refreshToken) => String(refreshToken || '').split('.')[0];
+
+/** Keeps every stored copy of one session on its newest refresh token. */
+export async function syncSessionCopies(token, refreshToken) {
+  const sid = sessionIdOf(refreshToken);
+  if (!token || !sid) return;
+  const stale = (row) => row && sessionIdOf(row.refreshToken) === sid && (row.refreshToken !== refreshToken || row.token !== token);
+  for (const row of await listSavedAccounts()) {
+    if (stale(row)) await writeSavedAccount({ ...row, token, refreshToken });
+  }
+  for (const type of PARKED_TYPES) {
+    const row = await readParkedSession(type);
+    if (stale(row)) await writeParkedSession(type, { token, refreshToken });
+  }
+}
+
 export { MAX_SAVED_ACCOUNTS };

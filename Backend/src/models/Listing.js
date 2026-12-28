@@ -31,6 +31,12 @@ const listingSchema = new mongoose.Schema(
       lat: { type: Number, default: null },
       lng: { type: Number, default: null },
     },
+    /** Resolved map point (own, shop, place or seller) for geospatial queries (utils/listingGeo). */
+    geo: {
+      type: new mongoose.Schema({ type: { type: String, enum: ['Point'] }, coordinates: [Number] }, { _id: false }),
+      default: undefined,
+      select: false,
+    },
     meetupOption: {
       type: String,
       enum: ['Public place', 'Seller location', 'Buyer location'],
@@ -182,6 +188,15 @@ listingSchema.index({ nextRefreshAt: 1 }, { partialFilterExpression: { featuredS
 listingSchema.index({ status: 1, scheduledAt: 1 }, { partialFilterExpression: { status: 'scheduled' } });
 listingSchema.index({ title: 'text', description: 'text', location: 'text' });
 listingSchema.index({ 'coordinates.lat': 1, 'coordinates.lng': 1 });
+listingSchema.index({ geo: '2dsphere', status: 1 });
+listingSchema.index({ status: 1, createdAt: -1 });
+listingSchema.pre('save', async function syncGeo() {
+  const moved = ['coordinates', 'location', 'shopId', 'seller', 'sellerType'].some((path) => this.isModified(path));
+  if (!this.isNew && !moved) return;
+  // eslint-disable-next-line global-require
+  const { geoForListing } = require('../utils/listingGeo');
+  this.geo = (await geoForListing(this)) || undefined;
+});
 listingSchema.index({ sellerType: 1, status: 1 });
 listingSchema.index({ shopId: 1, status: 1 });
 listingSchema.index({ seller: 1, price: 1, createdAt: -1 });

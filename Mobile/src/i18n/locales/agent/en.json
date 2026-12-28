@@ -65,6 +65,8 @@
     "followUp": "Follow-up",
     "timeline": "Shop story",
     "offlineSaved": "Saved on this phone. It will sync when the network returns.",
+    "localPending": "Waiting to sync",
+    "localFailed": "Sync needs attention",
     "submitted": "Visit submitted",
     "gpsFar": "GPS was far from the shop. Super Admin will see a flag.",
     "weekVisits": "Visits this week",

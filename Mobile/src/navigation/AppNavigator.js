@@ -16,6 +16,7 @@ import { AppState, BackHandler, Platform, ToastAndroid } from 'react-native';
 import BottomTabBar from '../components/BottomTabBar';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
+import { startRealtime, watchLive } from '../services/realtime';
 import { consumeNativePendingCall } from '../services/callWatch';
 import { autoAllowBackground, shareMediaBaseWithNative } from '../services/callReadiness';
 import CallSetupModal from '../components/CallSetupModal';
@@ -160,6 +161,20 @@ const loadAgentShopDetailScreen = () => require('../screens/agent/AgentShopDetai
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
+function RealtimeBridge() {
+  const { isLoggedIn, user } = useAuth();
+  const key = isLoggedIn ? String(user?.id || user?._id || 'me') : '';
+  useEffect(() => (key ? startRealtime(key) : undefined), [key]);
+  useEffect(() => {
+    if (!key) return;
+    const { loadAgentVisitDrafts } = require('../utils/agentVisitDrafts');
+    loadAgentVisitDrafts().then((drafts) => {
+      if (drafts.length) require('../services/agentVisitWorker').startAgentVisitWorker();
+    }).catch(() => {});
+  }, [key]);
+  return null;
+}
+
 function IncomingCallBridge() {
   const navigation = useNavigation();
   // The saved token is enough: waiting for /auth/me delays an answered call by a network round trip.
@@ -238,7 +253,8 @@ function IncomingCallBridge() {
     ensureCallKeep().catch(() => {});
     shareMediaBaseWithNative();
     readInitial();
-    const poll = setInterval(checkNow, 2000);
+    checkNow();
+    const stopLive = watchLive({ events: ['call:update'], refresh: checkNow, liveMs: 60000, fallbackMs: 8000 });
     const unsubscribeCalls = subscribeIncomingCall(open);
     const unsubscribeEvents = subscribeCallNotificationEvents(open);
     const appState = AppState.addEventListener('change', (state) => {
@@ -251,7 +267,7 @@ function IncomingCallBridge() {
     });
 
     return () => {
-      clearInterval(poll);
+      stopLive();
       unsubscribeCalls();
       unsubscribeEvents();
       appState.remove();
@@ -418,9 +434,9 @@ function PushAlertBridge() {
     };
 
     tick();
-    const timer = setInterval(tick, 8000);
+    const stopLive = watchLive({ events: ['notification:new'], refresh: tick, liveMs: 120000, fallbackMs: 30000 });
     return () => {
-      clearInterval(timer);
+      stopLive();
       unsubscribe();
       unsubscribeNative();
       unsubscribeQueued();
@@ -504,10 +520,10 @@ function MessageSoundBridge() {
     };
 
     tick();
-    const timer = setInterval(tick, 4000);
+    const stopLive = watchLive({ events: ['chat:update'], refresh: tick, liveMs: 120000, fallbackMs: 20000 });
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      stopLive();
       primedRef.current = false;
       seenRef.current = new Map();
     };
@@ -697,6 +713,7 @@ export default function AppNavigator() {
     >
       <AndroidBackHandler />
       <DeviceTokenBridge />
+      <RealtimeBridge />
       <PushAlertBridge />
       {adminMode ? null : (
         <>

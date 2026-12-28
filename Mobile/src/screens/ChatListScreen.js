@@ -11,6 +11,7 @@ import { PressableScale, enterUp } from '../components/Motion';
 import LazyList, { LazyScrollProvider, useLazyScroll } from '../components/LazyList';
 import { ROUTES } from '../navigation/helpers';
 import { api } from '../services/api';
+import { watchLive } from '../services/realtime';
 import { withCached } from '../services/swrCache';
 import { requireCallSetup } from '../services/callReadiness';
 import { formatPrice, resolveMediaUrl, thumbUrl } from '../utils/listing';
@@ -281,6 +282,12 @@ export default function ChatListScreen({ navigation }) {
     useCallback(() => {
       loadChats({ silent: hasLoadedRef.current });
       requireCallSetup().catch(() => {});
+      return watchLive({
+        events: ['chat:update'],
+        refresh: () => loadChats({ silent: true }),
+        liveMs: 120000,
+        fallbackMs: 20000,
+      });
     }, [loadChats])
   );
 

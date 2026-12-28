@@ -194,6 +194,8 @@ shopSchema.plugin(audiencePlugin);
 shopSchema.index({ owner: 1, status: 1 });
 shopSchema.index({ category: 1, status: 1 });
 shopSchema.index({ ratingAverage: -1 });
+shopSchema.index({ status: 1, isVerified: -1, ratingAverage: -1 });
+shopSchema.index({ 'coordinates.lat': 1, 'coordinates.lng': 1 });
 shopSchema.index({ name: 'text', description: 'text' });
 
 module.exports = mongoose.model('Shop', shopSchema);

@@ -1,4 +1,6 @@
 const mongoose = require('mongoose');
+const { geoReady, hasPoint, withinRadius, nearestListingIds } = require('../utils/listingGeo');
+const { completedDeals } = require('../utils/dealHistory');
 const Listing = require('../models/Listing');
 const Shop = require('../models/Shop');
 const Report = require('../models/Report');
@@ -425,6 +427,41 @@ async function minPriceError(parsedPrice) {
   return '';
 }
 
+const useGeo = (lat, lng) => geoReady() && hasPoint(lat, lng);
+
+async function loadListingsByIds(ids) {
+  if (!ids.length) return [];
+  const docs = await Listing.find({ _id: { $in: ids } })
+    .populate('seller', SELLER_POPULATE)
+    .populate('shopId', SHOP_POPULATE)
+    .lean();
+  const byId = new Map(docs.map((doc) => [String(doc._id), doc]));
+  return ids.map((id) => byId.get(String(id))).filter(Boolean);
+}
+
+/** One page ordered by distance in the database; listings without a location come last. */
+async function nearestPage(filter, lat, lng, { skip, limit, radiusKm }) {
+  const scope = radiusKm ? withinRadius(filter, lat, lng, radiusKm) : filter;
+  const located = radiusKm ? scope : { ...filter, $and: [...(filter.$and || []), { geo: { $exists: true } }] };
+  const [total, locatedTotal, ids] = await Promise.all([
+    Listing.countDocuments(scope),
+    radiusKm ? null : Listing.countDocuments(located),
+    nearestListingIds(filter, lat, lng, { skip, limit, radiusKm }),
+  ]);
+  const docs = await loadListingsByIds(ids);
+  if (!radiusKm && docs.length < limit) {
+    const rest = await Listing.find({ ...filter, $and: [...(filter.$and || []), { geo: { $exists: false } }] })
+      .populate('seller', SELLER_POPULATE)
+      .populate('shopId', SHOP_POPULATE)
+      .sort({ createdAt: -1 })
+      .skip(Math.max(0, skip - locatedTotal))
+      .limit(limit - docs.length)
+      .lean();
+    docs.push(...rest);
+  }
+  return { docs, total };
+}
+
 const PERSONAL_POOL = 300;
 
 /** Default feed for a signed-in buyer: the newest pool ranked by their interest, then the rest by date. */
@@ -433,26 +470,28 @@ async function personalizedListings(req, filter, profile, { page, limit, userLat
   const poolKey = listingQueryCache.buildListingCacheKey('listings-pool', poolQuery);
   let pool = listingQueryCache.get(poolKey);
   if (!pool) {
-    const docs = await Listing.find(filter)
+    const scoped = radiusKm && useGeo(userLat, userLng) ? withinRadius(filter, userLat, userLng, radiusKm) : filter;
+    const docs = await Listing.find(scoped)
       .populate('seller', SELLER_POPULATE)
       .populate('shopId', SHOP_POPULATE)
       .sort({ createdAt: -1 })
       .limit(PERSONAL_POOL)
       .lean();
-    const full = docs.length >= PERSONAL_POOL && !radiusKm;
-    pool = { docs, total: full ? await Listing.countDocuments(filter) : docs.length, full };
+    const full = docs.length >= PERSONAL_POOL && (!radiusKm || scoped !== filter);
+    pool = { docs, total: full ? await Listing.countDocuments(scoped) : docs.length, full };
     listingQueryCache.set(poolKey, pool);
   }
 
   let entries = attachDistances(pool.docs, userLat, userLng);
-  if (radiusKm) entries = entries.filter(({ distance }) => distance != null && distance <= radiusKm);
+  if (radiusKm && !useGeo(userLat, userLng)) entries = entries.filter(({ distance }) => distance != null && distance <= radiusKm);
   const ranked = rankForUser(entries, profile, { userId: req.user._id, diversify: !req.query.category });
   const total = pool.full ? pool.total : ranked.length;
   const start = (page - 1) * limit;
   let items = ranked.slice(start, start + limit);
 
   if (pool.full && items.length < limit && start + items.length < total) {
-    const rest = await Listing.find({ ...filter, _id: { $nin: pool.docs.map((doc) => doc._id) } })
+    const restScope = radiusKm && useGeo(userLat, userLng) ? withinRadius(filter, userLat, userLng, radiusKm) : filter;
+    const rest = await Listing.find({ ...restScope, _id: { $nin: pool.docs.map((doc) => doc._id) } })
       .populate('seller', SELLER_POPULATE)
       .populate('shopId', SHOP_POPULATE)
       .sort({ createdAt: -1 })
@@ -528,12 +567,22 @@ async function getListings(req, res, next) {
       mongoSort.createdAt = -1;
     }
 
+    const geo = useGeo(userLat, userLng);
+    if (geo && sortMode === 'distance') {
+      const { docs, total } = await nearestPage(filter, userLat, userLng, { skip, limit, radiusKm });
+      const listings = attachDistances(docs, userLat, userLng).map(({ doc, distance }) => listingPayload(doc, distance));
+      const payload = buildListResponse(listings, page, limit, total, sortMode);
+      if (useCache) listingQueryCache.set(cacheKey, payload);
+      return res.json(presentListings(payload, userLat, userLng));
+    }
+    const scoped = geo && radiusKm ? withinRadius(filter, userLat, userLng, radiusKm) : filter;
+
     // Fast path: DB-level skip/limit when we don't need in-memory distance/radius sorting
-    const needsMemoryPath = Boolean(radiusKm) || sortMode === 'distance';
+    const needsMemoryPath = !geo && (Boolean(radiusKm) || sortMode === 'distance');
     if (!needsMemoryPath) {
       const [total, docs] = await Promise.all([
-        Listing.countDocuments(filter),
-        Listing.find(filter)
+        Listing.countDocuments(scoped),
+        Listing.find(scoped)
           .populate('seller', SELLER_POPULATE)
           .populate('shopId', SHOP_POPULATE)
           .sort(mongoSort)
@@ -691,12 +740,47 @@ async function searchListings(req, res, next) {
       return res.json(presentListings(cached, userLat, userLng));
     }
 
-    const fetchDocs = (query) => Listing.find(query)
-      .populate('seller', SELLER_POPULATE)
-      .populate('shopId', SHOP_POPULATE)
-      .sort({ createdAt: -1 })
-      .limit(250)
-      .lean();
+    const geo = useGeo(userLat, userLng);
+    const geoRadius = [radiusKm];
+    for (const row of logic.where) {
+      if (row.field !== 'distanceKm') continue;
+      if (row.op === '<' || row.op === '<=') geoRadius.push(Number(row.value));
+      if (row.op === 'between') geoRadius.push(Number(row.value[1]));
+    }
+    const radii = geoRadius.filter((km) => km > 0);
+    const scopeKm = geo && radii.length ? Math.min(...radii) : null;
+    const firstOrder = logic.order[0];
+    const knownSorts = ['recommended', 'relevance', 'price-low', 'price-high', 'newest', 'trending'];
+    const byDistance = geo && (firstOrder
+      ? firstOrder.field === 'distanceKm' && firstOrder.dir === 'asc'
+      : !knownSorts.includes(sortMode));
+    const orderPath = { price: 'price', views: 'views', stock: 'stock', postedDaysAgo: 'createdAt' }[firstOrder?.field];
+    const orderDir = (firstOrder?.dir === 'desc') !== (firstOrder?.field === 'postedDaysAgo') ? -1 : 1;
+    const candidateSort = orderPath
+      ? { [orderPath]: orderDir }
+      : { 'price-low': { price: 1 }, 'price-high': { price: -1 }, trending: { views: -1 } }[sortMode] || { createdAt: -1 };
+    // Grow the candidate set with the page so later pages are not cut off.
+    const candidateLimit = Math.min(1000, Math.max(250, page * limit + 100));
+    let matchedTotal = 0;
+    const fetchDocs = async (query) => {
+      const scoped = scopeKm ? withinRadius(query, userLat, userLng, scopeKm) : query;
+      if (byDistance) {
+        const { docs, total } = await nearestPage(query, userLat, userLng, { skip: 0, limit: candidateLimit, radiusKm: scopeKm });
+        matchedTotal = total;
+        return docs;
+      }
+      const [docs, total] = await Promise.all([
+        Listing.find(scoped)
+          .populate('seller', SELLER_POPULATE)
+          .populate('shopId', SHOP_POPULATE)
+          .sort(candidateSort)
+          .limit(candidateLimit)
+          .lean(),
+        Listing.countDocuments(scoped),
+      ]);
+      matchedTotal = total;
+      return docs;
+    };
 
     const phrases = queryText ? searchPhrases(queryText, req.query.alt).map((phrase) => [phrase, searchTokens(phrase)]) : [];
     const tokens = [...new Set(phrases.flatMap(([, words]) => words))];
@@ -713,7 +797,7 @@ async function searchListings(req, res, next) {
       return { doc, distance, relevance, trust };
     }).filter((row) => {
       if (!logic.checks.every((check) => check(row))) return false;
-      if (!radiusKm) return true;
+      if (!radiusKm || scopeKm) return true;
       if (row.distance == null) return false;
       return row.distance <= radiusKm;
     });
@@ -803,6 +887,12 @@ async function searchListings(req, res, next) {
     }
 
     const paged = paginateItems(sorted, page, limit);
+    const exactTotal = matchMode === 'all' && !logic.checks.length && (!radiusKm || scopeKm) && sorted.length >= candidateLimit;
+    if (exactTotal && matchedTotal > paged.total) {
+      paged.total = Math.min(matchedTotal, 1000);
+      paged.totalPages = Math.ceil(paged.total / limit);
+      paged.hasMore = paged.page < paged.totalPages;
+    }
     const payload = {
       listings: paged.items.map(({ doc, distance }) => listingPayload(doc, distance)),
       total: paged.total,
@@ -965,32 +1055,17 @@ async function getMyListings(req, res, next) {
 
 async function getMyPurchases(req, res, next) {
   try {
-    const chats = await Chat.find({ participants: req.user._id, listing: { $ne: null } })
-      .select('listing meetupConfirmed lastMessageAt')
-      .populate({
-        path: 'listing',
-        populate: [
-          { path: 'seller', select: 'name phone avatarUrl soldCount boughtCount' },
-          { path: 'shopId', select: 'name logo ratingAverage reviewCount isVerified' },
-        ],
-      })
-      .sort({ lastMessageAt: -1 })
-      .lean();
-
-    const seen = new Set();
-    const listings = [];
-    for (const chat of chats) {
-      const listing = chat.listing;
-      if (!listing) continue;
-      const listingId = String(listing._id);
-      if (seen.has(listingId)) continue;
-      const sellerId = listing.seller?._id || listing.seller;
-      if (String(sellerId) === String(req.user._id)) continue;
-      if (listing.status !== 'sold' && !chat.meetupConfirmed) continue;
-      seen.add(listingId);
-      listings.push(listingPayload(listing));
-    }
-
+    const { purchases } = await completedDeals(req.user._id, {
+      path: 'listing',
+      populate: [
+        { path: 'seller', select: 'name phone avatarUrl soldCount boughtCount' },
+        { path: 'shopId', select: 'name logo ratingAverage reviewCount isVerified' },
+      ],
+    });
+    const listings = purchases.map(({ chatId, listing, amount, at }) => ({
+      ...listingPayload(listing),
+      purchase: { chatId, amount, at },
+    }));
     res.json({ listings });
   } catch (error) {
     next(error);

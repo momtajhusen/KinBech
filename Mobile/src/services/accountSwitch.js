@@ -1,6 +1,7 @@
 import { api, getSessionTokens } from './api';
 import { signInWithGoogleQuietly } from './googleAuth';
-import { clearParkedSessions, readParkedSession, writeParkedSession } from './tokenStorage';
+import { clearParkedSessions, readParkedSession, syncSessionCopies, writeParkedSession } from './tokenStorage';
+import { isSessionRejected } from './savedAccounts';
 import { isAdminUser } from '../utils/admin';
 
 export function accountTypeOf(user) {
@@ -19,18 +20,21 @@ async function resumeParked(type, email) {
   if (!result.data?.user && result.data?.code === 'TOKEN_EXPIRED' && refreshToken) {
     const refreshed = await api.refreshAs(refreshToken);
     if (!refreshed.data?.token) {
-      if (refreshed.status >= 400 && refreshed.status < 500) await writeParkedSession(type, null);
+      if (isSessionRejected(refreshed)) await writeParkedSession(type, null);
+      else throw new Error(refreshed.error || 'Could not switch account. Please try again.');
       return null;
     }
     token = refreshed.data.token;
     refreshToken = refreshed.data.refreshToken || refreshToken;
     // The old refresh token is spent now; losing the new one would end this session.
     await writeParkedSession(type, { token, refreshToken });
+    await syncSessionCopies(token, refreshToken);
     result = await api.meAs(token);
   }
   const user = result.data?.user;
   if (!user || accountTypeOf(user) !== type || !sameEmail(user.email, email)) {
-    if (result.status >= 400 && result.status < 500) await writeParkedSession(type, null);
+    if (isSessionRejected(result)) await writeParkedSession(type, null);
+    else if (!user && result.error) throw new Error(result.error);
     return null;
   }
   return {
@@ -65,7 +69,10 @@ export async function openLinkedAccount(currentUser, target) {
   const current = await getSessionTokens();
   const next = (await resumeParked(target, currentUser?.email)) || (await signInAs(target, currentUser?.email));
   if (next.cancelled) return next;
-  if (current.token) await writeParkedSession(accountTypeOf(currentUser), current);
+  if (current.token) {
+    await writeParkedSession(accountTypeOf(currentUser), current);
+    await syncSessionCopies(current.token, current.refreshToken);
+  }
   await writeParkedSession(target, null);
   return next;
 }

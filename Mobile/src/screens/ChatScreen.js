@@ -26,6 +26,7 @@ import { AlertModal, showErrorAlert, showWarningAlert } from '../components/Aler
 import { openItemDetail, ROUTES } from '../navigation/helpers';
 import { openDirections, shareSpot } from '../utils/meetupSpots';
 import { api } from '../services/api';
+import { onRealtime, watchLive } from '../services/realtime';
 import { cachedThenFresh } from '../services/swrCache';
 import { playNewMessageSound, setActiveChatId } from '../services/sounds';
 import { dismissChatAlerts } from '../services/pushAlerts';
@@ -650,11 +651,57 @@ export default function ChatScreen({ navigation, route }) {
     lastMessageIdRef.current = '';
     if (!historyKey) return undefined;
     loadMessages();
-    const interval = setInterval(() => {
-      if (pollsInFlightRef.current === 0) loadMessages();
-    }, 2000);
-    return () => clearInterval(interval);
+    return undefined;
   }, [historyKey, loadMessages]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!historyKey) return undefined;
+      const ids = new Set(historyKey.split(',').filter(Boolean));
+      let queued = false;
+      let running = false;
+      let active = true;
+      const refresh = async () => {
+        if (!active) return;
+        queued = true;
+        if (running) return;
+        running = true;
+        while (queued && active) {
+          // Wait out a load that started before this update arrived.
+          while (pollsInFlightRef.current > 0 && active) {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+          }
+          if (!active) break;
+          queued = false;
+          await loadMessages();
+        }
+        running = false;
+      };
+      if (messagesReadyRef.current) refresh();
+      const stopLive = watchLive({
+        events: ['chat:update'],
+        match: (payload) => ids.has(String(payload.chatId)),
+        refresh,
+        liveMs: 45000,
+        fallbackMs: 6000,
+      });
+      let typingTimer = null;
+      const offTyping = onRealtime('chat:typing', (payload) => {
+        if (!ids.has(String(payload.chatId))) return;
+        clearTimeout(typingTimer);
+        setPresence((prev) => ({ ...(prev || {}), typing: Boolean(payload.typing) }));
+        if (payload.typing) {
+          typingTimer = setTimeout(() => setPresence((prev) => (prev ? { ...prev, typing: false } : prev)), 4000);
+        }
+      });
+      return () => {
+        active = false;
+        stopLive();
+        offTyping();
+        clearTimeout(typingTimer);
+      };
+    }, [historyKey, loadMessages])
+  );
 
   useEffect(() => {
     const last = messages[messages.length - 1];

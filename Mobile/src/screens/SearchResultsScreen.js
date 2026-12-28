@@ -161,6 +161,10 @@ export default function SearchResultsScreen({ navigation, route }) {
 
   const [listings, setListings] = useState([]);
   const [sellers, setSellers] = useState([]);
+  const [sellerPaging, setSellerPaging] = useState(null);
+  const [loadingMoreSellers, setLoadingMoreSellers] = useState(false);
+  const sellerPagingRef = useRef(null);
+  sellerPagingRef.current = sellerPaging;
   const [loading, setLoading] = useState(false);
   const [searching, setSearching] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -281,15 +285,10 @@ export default function SearchResultsScreen({ navigation, route }) {
     }
 
     const listingPromise = api.searchListings(requestParams, requestOptions);
+    const sellerParams = { ...requestParams, nearby: requestParams.lat != null ? 'true' : undefined };
     const sellerPromise = append || !queryParams.q
       ? Promise.resolve(null)
-      : api.searchSellers(
-          {
-            ...requestParams,
-            nearby: requestParams.lat != null ? 'true' : undefined,
-          },
-          requestOptions
-        );
+      : api.searchSellers(sellerParams, requestOptions);
     const [listingResult, sellerResult] = await Promise.all([listingPromise, sellerPromise]);
     if (controller?.signal?.aborted || listingResult?.aborted || sellerResult?.aborted) return;
     const { data, error } = listingResult;
@@ -298,7 +297,11 @@ export default function SearchResultsScreen({ navigation, route }) {
       if (!radiusKm) return true;
       return seller.distance != null && Number(seller.distance) <= radiusKm;
     });
-    if (!append) setSellers(nextSellers);
+    if (!append) {
+      setSellers(nextSellers);
+      const found = sellerResult?.data;
+      setSellerPaging(found ? { params: sellerParams, page: 1, hasMore: Boolean(found.hasMore), total: Number(found.total) || 0 } : null);
+    }
 
     if (error) {
       console.error('Failed to load search results:', error);
@@ -362,6 +365,7 @@ export default function SearchResultsScreen({ navigation, route }) {
       hasListingsRef.current = false;
       setListings([]);
       setSellers([]);
+      setSellerPaging(null);
       setTotalResults(0);
       setLoading(false);
       setSearching(false);
@@ -373,6 +377,7 @@ export default function SearchResultsScreen({ navigation, route }) {
       hasListingsRef.current = true;
       setListings(cached.listings || []);
       setSellers(cached.sellers || []);
+      setSellerPaging(null);
       setPage(cached.page || 1);
       setHasMore(Boolean(cached.hasMore));
       setTotalResults(cached.total || cached.listings?.length || 0);
@@ -392,6 +397,21 @@ export default function SearchResultsScreen({ navigation, route }) {
     if (loading || loadingMore || !hasMore || scope === 'sellers') return;
     loadResults({ silent: true, pageToLoad: page + 1, append: true });
   }, [loading, loadingMore, hasMore, page, loadResults, scope]);
+
+  const loadMoreSellers = useCallback(async () => {
+    if (!sellerPaging?.hasMore || loadingMoreSellers) return;
+    const paging = sellerPaging;
+    setLoadingMoreSellers(true);
+    const { data } = await api.searchSellers({ ...paging.params, page: paging.page + 1 });
+    if (Array.isArray(data?.sellers) && sellerPagingRef.current === paging) {
+      setSellerPaging({ ...paging, page: paging.page + 1, hasMore: Boolean(data.hasMore) });
+      setSellers((prev) => {
+        const seen = new Set(prev.map((seller) => String(seller._id || seller.id)));
+        return [...prev, ...data.sellers.filter((seller) => !seen.has(String(seller._id || seller.id)))];
+      });
+    }
+    setLoadingMoreSellers(false);
+  }, [sellerPaging, loadingMoreSellers]);
 
   const cards = useMemo(
     () => listings.map(toCardItem).filter(Boolean).map((it) => ({
@@ -414,7 +434,8 @@ export default function SearchResultsScreen({ navigation, route }) {
 
   const showProducts = scope !== 'sellers';
   const showSellers = Boolean(query) && scope !== 'products';
-  const visibleCount = (showProducts ? totalResults : 0) + (showSellers ? placedSellers.length : 0);
+  const sellerTotal = Math.max(placedSellers.length, sellerPaging?.total || 0);
+  const visibleCount = (showProducts ? totalResults : 0) + (showSellers ? sellerTotal : 0);
   const sortLabel = t(SORT_ORDER.find((s) => s.key === sortKey)?.labelKey || SORT_ORDER[0].labelKey);
 
   const filtersRef = useRef(filters);
@@ -468,6 +489,7 @@ export default function SearchResultsScreen({ navigation, route }) {
     listingsFpRef.current = catalogFingerprint(next);
     setListings(next);
     setSellers([]);
+    setSellerPaging(null);
     setTotalResults(next.length);
     setHasMore(false);
     setMatchMode('all');
@@ -1042,8 +1064,8 @@ export default function SearchResultsScreen({ navigation, route }) {
                 const count = item.key === 'products'
                   ? totalResults
                   : item.key === 'sellers'
-                    ? placedSellers.length
-                    : totalResults + placedSellers.length;
+                    ? sellerTotal
+                    : totalResults + sellerTotal;
                 return (
                   <Pressable
                     key={item.key}
@@ -1094,6 +1116,7 @@ export default function SearchResultsScreen({ navigation, route }) {
           onScroll={(event) => {
             lazyScroll.onScroll(event);
             if (showProducts && hasMore && isNearEnd(event, 900)) loadMore();
+            if (scope === 'sellers' && isNearEnd(event, 900)) loadMoreSellers();
           }}
         >
           {!hasLocationPerm ? (
@@ -1137,7 +1160,7 @@ export default function SearchResultsScreen({ navigation, route }) {
                       <Text style={styles.blockTitle}>{t('searchResultsScreen.storesAndSellers')}</Text>
                       {placedSellers.length > SELLER_PREVIEW ? (
                         <Pressable hitSlop={8} onPress={() => setScope('sellers')}>
-                          <Text style={styles.blockAction}>{t('searchResultsScreen.seeAllCount', { count: placedSellers.length })}</Text>
+                          <Text style={styles.blockAction}>{t('searchResultsScreen.seeAllCount', { count: sellerTotal })}</Text>
                         </Pressable>
                       ) : null}
                     </View>
@@ -1168,6 +1191,17 @@ export default function SearchResultsScreen({ navigation, route }) {
                   ) : null}
                   {renderProducts()}
                 </View>
+              ) : null}
+
+              {scope === 'sellers' && loadingMoreSellers ? (
+                <View style={styles.loadMoreSpinner}>
+                  <ActivityIndicator size="small" color={colors.primary} />
+                </View>
+              ) : scope === 'sellers' && sellerPaging?.hasMore ? (
+                <Pressable style={styles.loadMoreBtn} onPress={loadMoreSellers}>
+                  <Text style={styles.loadMoreText}>{t('searchResultsScreen.showMore')}</Text>
+                  <Icon name="chevron-down" size={16} color={colors.icon} />
+                </Pressable>
               ) : null}
 
               {showProducts && loadingMore ? (

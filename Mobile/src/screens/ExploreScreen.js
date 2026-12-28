@@ -70,6 +70,7 @@ const FOCUS_CACHE_TTL_MS = 300_000; // 5 minutes
 const SEARCH_PAUSE_MS = 450;
 const MIN_SEARCH_CHARS = 2;
 const EXPLORE_PAGE = 24;
+const SELLER_PAGE = 48;
 const CATEGORY_PAGE = 40;
 
 const DEFAULT_SORT = 'forYou';
@@ -154,6 +155,11 @@ function quickVoiceQuery(text) {
   // Run twice: the lookahead shares the space between neighbouring fillers.
   rest = rest.replace(VOICE_FILLER_RE, ' ').replace(VOICE_FILLER_RE, ' ').replace(/\s+/g, ' ').trim();
   return rest.length >= MIN_SEARCH_CHARS ? rest.slice(0, 40) : '';
+}
+
+function appendSellers(prev, next) {
+  const seen = new Set(prev.map((seller) => String(seller._id || seller.id)));
+  return [...prev, ...next.filter((seller) => !seen.has(String(seller._id || seller.id)))];
 }
 
 function sellerPasses(seller, filters) {
@@ -665,6 +671,10 @@ export default function ExploreScreen({ navigation, route }) {
   const productPagingRef = useRef(new Map());
   const loadingMoreRef = useRef(false);
   const [loadingMoreProducts, setLoadingMoreProducts] = useState(false);
+  const sellerPagingRef = useRef(new Map());
+  const loadingMoreSellersRef = useRef(false);
+  const [loadingMoreSellers, setLoadingMoreSellers] = useState(false);
+  const [filteredSellers, setFilteredSellers] = useState(null);
 
   const mergeProducts = useCallback((listings, key = 'All', reset = false, immediate = false) => {
     const incoming = listings
@@ -775,7 +785,15 @@ export default function ExploreScreen({ navigation, route }) {
           ...(nearbyRes.data?.sellers || []),
         ];
     const nextSellerFp = catalogFingerprint(nextSellers);
+    if (allRes?.data && !sellerPagingRef.current.has('All')) {
+      sellerPagingRef.current.set('All', {
+        page: 1, hasMore: Boolean(allRes.data.hasMore), params: { lat: coords?.lat, lng: coords?.lng, limit: SELLER_PAGE },
+      });
+    }
     if (nextSellerFp !== sellersFpRef.current || !hasLoadedRef.current) {
+      sellerPagingRef.current.set('All', {
+        page: 1, hasMore: Boolean(allRes?.data?.hasMore), params: { lat: coords?.lat, lng: coords?.lng, limit: SELLER_PAGE },
+      });
       sellersFpRef.current = nextSellerFp;
       setFeaturedSellers(featuredRes.data?.sellers || []);
       setPopularSellers(popularRes.data?.sellers || []);
@@ -822,7 +840,7 @@ export default function ExploreScreen({ navigation, route }) {
         api.getPopularSellers(locParams),
         api.getNearbySellers(locParams),
         api.getListings({ ...locParams, page: 1, limit: EXPLORE_PAGE }),
-        api.getSellers(locParams),
+        api.getSellers({ ...locParams, page: 1, limit: SELLER_PAGE }),
       ]);
 
       applyExplorePayload(featuredRes, popularRes, nearbyRes, productsRes, coords, allRes);
@@ -1019,6 +1037,9 @@ export default function ExploreScreen({ navigation, route }) {
       listingRes?.error ? [] : (listingRes?.data?.listings || []).map(toCardItem).filter(Boolean)
     );
     setSearchSellers(sellerRes?.error ? [] : sellerRes?.data?.sellers || []);
+    sellerPagingRef.current.set('search', {
+      page: 1, hasMore: Boolean(sellerRes?.data?.hasMore), params: { ...params, nearby: params.lat != null ? 'true' : undefined },
+    });
     setSearching(false);
   }, []);
 
@@ -1067,8 +1088,10 @@ export default function ExploreScreen({ navigation, route }) {
   }, [navigation]);
 
   const handlePinToggle = useCallback((sellerId) => requireLogin('pin', async () => {
-    const seller = [...allSellersList, ...featuredSellers, ...popularSellers, ...nearbySellers]
-      .find(s => s._id === sellerId);
+    const seller = [
+      ...allSellersList, ...(filteredSellers || []), ...Object.values(categorySellers).flatMap((list) => list || []),
+      ...searchSellers, ...featuredSellers, ...popularSellers, ...nearbySellers,
+    ].find(s => s._id === sellerId);
 
     if (!seller) return;
 
@@ -1083,7 +1106,7 @@ export default function ExploreScreen({ navigation, route }) {
     // Refresh pinned stores from backend
     const pinned = await pinnedStoresUtils.getPinnedStores({ lat: userCoords.lat, lng: userCoords.lng });
     setPinnedStores(pinned);
-  }), [allSellersList, featuredSellers, popularSellers, nearbySellers, pinnedStores, userCoords, requireLogin]);
+  }), [allSellersList, filteredSellers, categorySellers, searchSellers, featuredSellers, popularSellers, nearbySellers, pinnedStores, userCoords, requireLogin]);
 
   const handleProductPress = useCallback((product, index) => {
     // Navigate to product detail
@@ -1239,7 +1262,7 @@ export default function ExploreScreen({ navigation, route }) {
   useEffect(() => {
     if (activeTab !== 'sellers' || !activeCategory || activeCategory === 'All') return undefined;
     let cancelled = false;
-    const params = { category: activeCategory };
+    const params = { category: activeCategory, page: 1, limit: SELLER_PAGE };
     if (userCoords.lat != null && userCoords.lng != null) {
       params.lat = userCoords.lat;
       params.lng = userCoords.lng;
@@ -1265,6 +1288,7 @@ export default function ExploreScreen({ navigation, route }) {
           }
           return (Number(b.listingCount) || 0) - (Number(a.listingCount) || 0);
         });
+      sellerPagingRef.current.set(`cat:${category}`, { page: 1, hasMore: Boolean(data.hasMore), params });
       setCategorySellers((prev) => ({ ...prev, [category]: list }));
     });
     return () => {
@@ -1329,13 +1353,80 @@ export default function ExploreScreen({ navigation, route }) {
     return filtered;
   }, [productBase, searchActive, activeCategory, selectedFilters, sortBy, productOrderTick]);
 
+  // Seller filters and rating order run on the server so they cover every page.
+  const sellerFilterKey = useMemo(() => {
+    if (activeTab !== 'sellers' || searchActive) return '';
+    const params = {};
+    if (selectedFilters.verified) params.verified = 'true';
+    if (selectedFilters.sellerType !== 'all') params.type = selectedFilters.sellerType;
+    if (selectedFilters.maxKm && userCoords.lat != null) params.radius = selectedFilters.maxKm;
+    if (sortBy === 'topRated' || selectedFilters.topRated) params.order = 'rating';
+    return Object.keys(params).length ? JSON.stringify(params) : '';
+  }, [activeTab, searchActive, selectedFilters, sortBy, userCoords.lat]);
+
+  useEffect(() => {
+    if (!sellerFilterKey) {
+      setFilteredSellers(null);
+      return undefined;
+    }
+    let cancelled = false;
+    const category = activeCategory && activeCategory !== 'All' ? activeCategory : undefined;
+    const params = {
+      ...JSON.parse(sellerFilterKey), category, lat: userCoords.lat, lng: userCoords.lng, page: 1, limit: SELLER_PAGE,
+    };
+    api.getSellers(params).then(({ data }) => {
+      if (cancelled) return;
+      if (!Array.isArray(data?.sellers)) {
+        setFilteredSellers(null);
+        return;
+      }
+      sellerPagingRef.current.set('filtered', { page: 1, hasMore: Boolean(data.hasMore), params });
+      setFilteredSellers(category ? data.sellers.filter((s) => Number(s.listingCount) > 0 || s.category === category) : data.sellers);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [sellerFilterKey, activeCategory, userCoords.lat, userCoords.lng, sellerReloadTick, reconnectTick]);
+
+  const useFilteredSellers = Boolean(sellerFilterKey && filteredSellers);
   const allSellers = useMemo(() => {
+    if (useFilteredSellers) return filteredSellers;
     const fetched = activeCategory ? categorySellers[activeCategory] : null;
     return searchActive || !fetched ? sourceSellers : fetched;
-  }, [searchActive, activeCategory, categorySellers, sourceSellers]);
+  }, [useFilteredSellers, filteredSellers, searchActive, activeCategory, categorySellers, sourceSellers]);
+
+  const loadMoreSellers = useCallback(async () => {
+    if (loadingMoreSellersRef.current) return;
+    const category = activeCategory && activeCategory !== 'All' ? activeCategory : '';
+    let key = category ? `cat:${category}` : 'All';
+    if (searchActive) key = 'search';
+    else if (useFilteredSellers) key = 'filtered';
+    if (key === 'All' && !sellerPagingRef.current.has(key)) {
+      sellerPagingRef.current.set(key, {
+        page: 1, hasMore: true, params: { lat: userCoordsRef.current?.lat, lng: userCoordsRef.current?.lng, limit: SELLER_PAGE },
+      });
+    }
+    const paging = sellerPagingRef.current.get(key);
+    if (!paging?.hasMore) return;
+    loadingMoreSellersRef.current = true;
+    setLoadingMoreSellers(true);
+    const params = { ...paging.params, page: paging.page + 1 };
+    const { data } = await (key === 'search' ? api.searchSellers(params) : api.getSellers(params));
+    // Drop the page if the list was reloaded meanwhile.
+    if (Array.isArray(data?.sellers) && sellerPagingRef.current.get(key) === paging) {
+      sellerPagingRef.current.set(key, { ...paging, page: paging.page + 1, hasMore: Boolean(data.hasMore) });
+      const inCategory = category ? data.sellers.filter((s) => Number(s.listingCount) > 0 || s.category === category) : data.sellers;
+      if (key === 'search') setSearchSellers((prev) => appendSellers(prev, data.sellers));
+      else if (key === 'filtered') setFilteredSellers((prev) => (prev ? appendSellers(prev, inCategory) : prev));
+      else if (key === 'All') setAllSellersList((prev) => appendSellers(prev, data.sellers));
+      else setCategorySellers((prev) => ({ ...prev, [category]: appendSellers(prev[category] || [], inCategory) }));
+    }
+    loadingMoreSellersRef.current = false;
+    setLoadingMoreSellers(false);
+  }, [activeCategory, searchActive, useFilteredSellers]);
 
   const sellerSections = useMemo(() => {
-    const keep = (seller) => matchesCategory(seller) && sellerPasses(seller, selectedFilters);
+    const keep = (seller) => (useFilteredSellers || matchesCategory(seller)) && sellerPasses(seller, selectedFilters);
     const order = (list) => {
       const seen = new Set();
       const withDistance = list
@@ -1373,6 +1464,7 @@ export default function ExploreScreen({ navigation, route }) {
     popularSellers,
     nearbySellers,
     allSellers,
+    useFilteredSellers,
     matchesCategory,
     selectedFilters,
     sortBy,
@@ -1383,11 +1475,14 @@ export default function ExploreScreen({ navigation, route }) {
   const countFilterMatches = useCallback(
     (filters) => {
       if (activeTab === 'products') return productBase.filter((item) => productPasses(item, filters)).length;
-      return allSellers
+      const base = searchActive ? sourceSellers : (categorySellers[activeCategory] || sourceSellers);
+      const extra = useFilteredSellers ? filteredSellers : [];
+      const pool = appendSellers(base.filter(matchesCategory), extra);
+      return pool
         .map((seller) => attachDistanceToSeller(seller, userCoords))
-        .filter((seller) => matchesCategory(seller) && sellerPasses(seller, filters)).length;
+        .filter((seller) => sellerPasses(seller, filters)).length;
     },
-    [activeTab, productBase, allSellers, userCoords, matchesCategory]
+    [activeTab, productBase, searchActive, sourceSellers, categorySellers, activeCategory, useFilteredSellers, filteredSellers, userCoords, matchesCategory]
   );
 
   const applyFilterSheet = useCallback(({ sortBy: nextSort, filters }) => {
@@ -1613,7 +1708,7 @@ export default function ExploreScreen({ navigation, route }) {
               <View style={styles.headerMeta}>
                 <Ping size={7} color="#4ADE80" />
                 <Text style={styles.exploreSubtitle} numberOfLines={1}>
-                  {t('home.itemCount', { count: products.length })} · {t('exploreScreen.sellersNearYou', { count: uniqueSellers.length })}
+                  {t('home.itemCount', { count: products.length })} · {t('exploreScreen.sellersNearYou', { count: Math.max(uniqueSellers.length, sellerCounts?.totals?.sellers || 0) })}
                 </Text>
               </View>
             </View>
@@ -1773,6 +1868,7 @@ export default function ExploreScreen({ navigation, route }) {
                 onScroll={(event) => {
                   lazyScroll.onScroll(event);
                   if (activeTab === 'products' && !searchActive && isNearEnd(event, 900)) loadMoreProducts();
+                  if (activeTab === 'sellers' && isNearEnd(event, 900)) loadMoreSellers();
                 }}
               >
                 {tabPending || catPending ? (
@@ -1899,6 +1995,11 @@ export default function ExploreScreen({ navigation, route }) {
                         </Reanimated.View>
                       );
                     })}
+                    {loadingMoreSellers ? (
+                      <View style={styles.loadMoreRow}>
+                        <ActivityIndicator size="small" color={colors.primary} />
+                      </View>
+                    ) : null}
                   </View>
                 ) : (
                   <EmptyState

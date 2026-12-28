@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,7 +7,8 @@ import { PressableScale } from '../../components/Motion';
 import AppAboutSection from '../../components/AppAboutSection';
 import { api } from '../../services/api';
 import { useTheme } from '../../theme';
-import { startAgentVisitWorker } from '../../services/agentVisitWorker';
+import { retryAgentVisitDraft, startAgentVisitWorker } from '../../services/agentVisitWorker';
+import { subscribeAgentVisitDrafts } from '../../utils/agentVisitDrafts';
 import { startRateListWorker } from '../../services/rateListWorker';
 import { setAgentMode } from '../../utils/agentMode';
 import { resetToMain } from '../../navigation/navigationRef';
@@ -20,6 +21,9 @@ export default function AgentHomeScreen({ navigation }) {
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [localDrafts, setLocalDrafts] = useState([]);
+
+  useEffect(() => subscribeAgentVisitDrafts(setLocalDrafts), []);
 
   const load = useCallback(async () => {
     startAgentVisitWorker();
@@ -130,7 +134,26 @@ export default function AgentHomeScreen({ navigation }) {
         )) : <Text style={{ color: colors.textMuted }}>{t('agent.emptyProgress')}</Text>}
       </View>
 
-      {trained ? (data?.drafts || []).map((visit) => (
+      {localDrafts.map((draft) => (
+        <PressableScale
+          key={draft.id}
+          onPress={() => navigation.navigate('AgentVisit', { localId: draft.id, targetId: draft.targetId, shopId: draft.shopId })}
+          style={card}
+        >
+          <Text style={{ color: colors.text, fontWeight: '700' }}>
+            {draft.status === 'failed' ? t('agent.localFailed') : draft.submit ? t('agent.localPending') : t('agent.resume')}
+          </Text>
+          <Text style={{ color: colors.textMuted }}>{draft.shopkeeperName || t('agent.visit')}</Text>
+          {draft.error ? <Text style={{ color: colors.textMuted, marginTop: 4 }}>{draft.error}</Text> : null}
+          {draft.status === 'failed' ? (
+            <PressableScale onPress={() => retryAgentVisitDraft(draft.id)}>
+              <Text style={{ color: colors.primary, marginTop: 6 }}>{t('agent.retry')}</Text>
+            </PressableScale>
+          ) : null}
+        </PressableScale>
+      ))}
+
+      {trained ? (data?.drafts || []).filter((visit) => !localDrafts.some((draft) => draft.serverId === visit.id)).map((visit) => (
         <PressableScale key={visit.id} onPress={() => navigation.navigate('AgentVisit', { visitId: visit.id })} style={card}>
           <Text style={{ color: colors.text, fontWeight: '700' }}>{t('agent.resume')}</Text>
           <Text style={{ color: colors.textMuted }}>{visit.shopName || visit.targetName || visit.shopkeeperName}</Text>

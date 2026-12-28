@@ -24,6 +24,8 @@ const chatSchema = new mongoose.Schema(
       scheduledAt: { type: Date, default: null },
       completedAt: { type: Date, default: null },
       source: { type: String, default: '' },
+      /** Price agreed when the deal completed. */
+      amount: { type: Number, default: null },
       noShowBy: { type: String, enum: ['', 'buyer', 'seller'], default: '' },
       sellerSoldWordAt: { type: Date, default: null },
       buyerGotWordAt: { type: Date, default: null },
@@ -70,5 +72,6 @@ const chatSchema = new mongoose.Schema(
 
 chatSchema.index({ participants: 1 });
 chatSchema.index({ participants: 1, lastMessageAt: -1 });
+chatSchema.index({ participants: 1, 'deal.state': 1, 'deal.completedAt': -1 });
 
 module.exports = mongoose.model('Chat', chatSchema);

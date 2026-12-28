@@ -149,16 +149,16 @@ async function completeDeal(chatOrId, source, { alreadySold = false } = {}) {
   if (!buyerId || buyerId === sellerIdOf(listing)) return false;
 
   const now = new Date();
+  const amount = agreed && Number(chat.offer?.amount) > 0 ? Number(chat.offer.amount) : listing.price;
   const won = await Chat.findOneAndUpdate(
     { _id: chat._id, 'deal.state': { $ne: 'completed' } },
-    { $set: { buyer: buyerId, 'deal.state': 'completed', 'deal.completedAt': now, 'deal.source': source } },
+    { $set: { buyer: buyerId, 'deal.state': 'completed', 'deal.completedAt': now, 'deal.source': source, 'deal.amount': Number(amount) || 0 } },
     { new: true }
   );
   if (!won) return false;
 
   const counted = await applySale(listing, { alreadySold, source });
   await User.updateOne({ _id: buyerId }, { $inc: { boughtCount: 1 } });
-  const amount = agreed && Number(chat.offer?.amount) > 0 ? Number(chat.offer.amount) : listing.price;
   if (counted) recordSale({ sellerId: listing.seller, listing, chatId: chat._id, amount, at: now }).catch(() => {});
   recordPurchase({ buyerId, listing, chatId: chat._id, amount, at: now }).catch(() => {});
   completeReferralSoon(buyerId, 'purchase');

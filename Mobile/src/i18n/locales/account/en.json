@@ -784,6 +784,7 @@
     "removeFailed": "Could not remove that account.",
     "cancel": "Cancel",
     "switchFailed": "Could not switch account.",
+    "switchOffline": "No internet connection. This account is still saved. Try again when you're back online.",
     "showQr": "Show my QR",
     "showQrHint": "Let another phone add this account",
     "scanQr": "Scan account QR",

@@ -1,5 +1,4 @@
-const Listing = require('../models/Listing');
-const Chat = require('../models/Chat');
+const { completedDeals } = require('../utils/dealHistory');
 const SupportTicket = require('../models/SupportTicket');
 const { listingPayload } = require('../utils/listing');
 const { emitActivity } = require('../utils/realtime');
@@ -230,56 +229,24 @@ async function deletePaymentMethod(req, res, next) {
 
 async function getWallet(req, res, next) {
   try {
-    const sold = await Listing.find({ seller: req.user._id, status: 'sold' })
-      .sort({ updatedAt: -1 })
-      .limit(50)
-      .lean();
+    const { purchases, sales } = await completedDeals(req.user._id);
+    const salesTotal = sales.reduce((sum, deal) => sum + deal.amount, 0);
+    const purchaseTotal = purchases.reduce((sum, deal) => sum + deal.amount, 0);
+    const sold = sales.map((deal) => deal.listing);
 
-    const chats = await Chat.find({ participants: req.user._id })
-      .populate('listing')
-      .sort({ lastMessageAt: -1 })
-      .lean();
-
-    const purchases = [];
-    const seen = new Set();
-    for (const chat of chats) {
-      const listing = chat.listing;
-      if (!listing) continue;
-      const id = String(listing._id);
-      if (seen.has(id)) continue;
-      if (String(listing.seller) === String(req.user._id)) continue;
-      if (listing.status !== 'sold' && !chat.meetupConfirmed) continue;
-      seen.add(id);
-      purchases.push(listing);
-    }
-
-    const salesTotal = sold.reduce((sum, l) => sum + (Number(l.price) || 0), 0);
-    const purchaseTotal = purchases.reduce((sum, l) => sum + (Number(l.price) || 0), 0);
-
-    const transactions = [
-      ...sold.map((l) => ({
-        id: String(l._id),
-        listingId: String(l._id),
-        type: 'sale',
-        title: l.title,
-        category: l.category || '',
-        photo: l.photos?.[0] || '',
-        amount: Number(l.price) || 0,
-        currency: l.currency || 'NPR',
-        date: l.soldAt || l.updatedAt || l.createdAt,
-      })),
-      ...purchases.map((l) => ({
-        id: `p-${l._id}`,
-        listingId: String(l._id),
-        type: 'purchase',
-        title: l.title,
-        category: l.category || '',
-        photo: l.photos?.[0] || '',
-        amount: Number(l.price) || 0,
-        currency: l.currency || 'NPR',
-        date: l.soldAt || l.updatedAt || l.createdAt,
-      })),
-    ].sort((a, b) => new Date(b.date) - new Date(a.date));
+    const toTransaction = (type) => ({ chatId, listing: l, amount, at }) => ({
+      id: `${type === 'sale' ? 's' : 'p'}-${chatId}`,
+      listingId: String(l._id),
+      type,
+      title: l.title,
+      category: l.category || '',
+      photo: l.photos?.[0] || '',
+      amount,
+      currency: l.currency || 'NPR',
+      date: at || l.soldAt || l.updatedAt || l.createdAt,
+    });
+    const transactions = [...sales.map(toTransaction('sale')), ...purchases.map(toTransaction('purchase'))]
+      .sort((x, y) => new Date(y.date) - new Date(x.date));
 
     res.json({
       wallet: {

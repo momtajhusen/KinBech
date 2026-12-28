@@ -5,7 +5,8 @@ const Listing = require('../models/Listing');
 const { haversineDistanceKm } = require('../utils/listing');
 const { coordsForPlaceName } = require('../utils/nepalLocations');
 const { mapShopCategory } = require('../utils/shopCategory');
-const { scoreSeller, searchPhrases, sellerMatches } = require('../utils/searchMatch');
+const { scoreSeller, searchPhrases, sellerMatches, searchTokens, normalize, escapeRegex } = require('../utils/searchMatch');
+const { geoReady, hasPoint, withinRadius } = require('../utils/listingGeo');
 const { phoneVisible, sellerSignals } = require('../utils/token');
 const { currentAudience, sameAudienceUser } = require('../utils/audience');
 const { publicSocialLinks } = require('../utils/shopSocial');
@@ -118,7 +119,118 @@ function matchesQuery(seller, phrases) {
   return phrases.some((phrase) => sellerMatches(seller, phrase));
 }
 
-async function collectSellers(req) {
+const SUMMARY_TTL_MS = 60 * 1000;
+const summaryCache = new Map();
+const RAIL_SIZE = 12;
+const SELLER_PAGE_DEFAULT = 48;
+const SELLER_PAGE_MAX = 100;
+const SHOP_FIELDS = 'name logo coverImage tagline ratingAverage reviewCount location address isVerified category owner description phone openingHours socialLinks coordinates';
+const USER_FIELDS = 'name avatarUrl location coordinates phone bio';
+// Only what ranking and filtering need; full cards are loaded for the returned page.
+const SHOP_RANK_FIELDS = 'ratingAverage location address isVerified category coordinates';
+const USER_RANK_FIELDS = 'location coordinates phone';
+const IS_SHOP_LISTING = { $and: [{ $eq: ['$sellerType', 'shop'] }, { $ne: [{ $ifNull: ['$shopId', null] }, null] }] };
+const OWNER_KEY = { shop: IS_SHOP_LISTING, id: { $cond: [IS_SHOP_LISTING, '$shopId', '$seller'] } };
+
+/** Active listing count and latest category per seller, computed in the database. */
+function sellerSummary(category) {
+  const key = `${currentAudience()}|${category}`;
+  const hit = summaryCache.get(key);
+  if (hit && Date.now() - hit.at < SUMMARY_TTL_MS) return hit.value;
+  const match = { status: 'active' };
+  if (category) match.category = category;
+  const value = Listing.aggregate([
+    { $match: match },
+    { $project: { seller: 1, sellerType: 1, shopId: 1, category: 1, createdAt: 1 } },
+    { $sort: { createdAt: -1 } },
+    { $group: { _id: OWNER_KEY, count: { $sum: 1 }, category: { $first: '$category' } } },
+  ]).allowDiskUse(true).then((rows) => {
+    const shops = new Map();
+    const users = new Map();
+    for (const row of rows) {
+      if (!row._id.id) continue;
+      (row._id.shop ? shops : users).set(String(row._id.id), { id: row._id.id, count: row.count, category: row.category });
+    }
+    return { shops, users };
+  });
+  summaryCache.set(key, { at: Date.now(), value });
+  value.catch(() => summaryCache.delete(key));
+  if (summaryCache.size > 100) summaryCache.delete(summaryCache.keys().next().value);
+  return value;
+}
+
+function topIds(map, n) {
+  const rows = [...map.values()].sort((x, y) => y.count - x.count);
+  const floor = rows[n - 1]?.count ?? 0;
+  // Keep sellers tied with the cut-off so a rating tie-break still sees them.
+  return rows.filter((row, i) => i < n || (row.count === floor && i < n * 4)).map((row) => row.id);
+}
+
+function box(lat, lng, km, latKey, lngKey) {
+  const dLat = km / 111;
+  const dLng = km / (111 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
+  return { [latKey]: { $gte: lat - dLat, $lte: lat + dLat }, [lngKey]: { $gte: lng - dLng, $lte: lng + dLng } };
+}
+
+/** Database filter matching `sellerMatches`; `extra(token)` adds clauses for values that are not stored fields. */
+function sellerTextFilter(phrases, fields, extra = () => []) {
+  const parts = phrases.map((phrase) => {
+    const tokens = searchTokens(phrase);
+    const words = tokens.length ? tokens : [normalize(phrase)].filter(Boolean);
+    return {
+      $and: words.map((word) => {
+        const pattern = { $regex: escapeRegex(word), $options: 'i' };
+        return { $or: [...fields.map((field) => ({ [field]: pattern })), ...extra(word)] };
+      }),
+    };
+  }).filter((part) => part.$and.length);
+  return parts.length ? { $or: parts } : null;
+}
+
+async function nearbyOwnerIds(category, lat, lng, km) {
+  const base = { status: 'active', ...(category ? { category } : {}) };
+  const rows = await Listing.aggregate([
+    { $match: withinRadius(base, lat, lng, km) },
+    { $group: { _id: OWNER_KEY } },
+  ]);
+  return {
+    shops: rows.filter((row) => row._id.shop && row._id.id).map((row) => row._id.id),
+    users: rows.filter((row) => !row._id.shop && row._id.id).map((row) => row._id.id),
+  };
+}
+
+async function galleriesFor(cards, category) {
+  const shopIds = cards.filter((c) => c.sellerType === 'shop' && c.listingCount).map((c) => c._id);
+  const userIds = cards.filter((c) => c.sellerType !== 'shop' && c.listingCount).map((c) => c._id);
+  if (!shopIds.length && !userIds.length) return new Map();
+  const match = {
+    status: 'active',
+    ...(category ? { category } : {}),
+    $or: [
+      { sellerType: 'shop', shopId: { $in: shopIds } },
+      { seller: { $in: userIds }, $or: [{ sellerType: { $ne: 'shop' } }, { shopId: null }] },
+    ],
+  };
+  const rows = await Listing.aggregate([
+    { $match: match },
+    { $project: { seller: 1, sellerType: 1, shopId: 1, createdAt: 1, photos: { $slice: [{ $ifNull: ['$photos', []] }, 4] } } },
+    { $unwind: { path: '$photos', includeArrayIndex: 'slot' } },
+    { $match: { photos: { $nin: ['', null] } } },
+    { $group: { _id: { owner: OWNER_KEY, photo: '$photos' }, at: { $max: '$createdAt' }, slot: { $min: '$slot' } } },
+    { $sort: { at: -1, slot: 1 } },
+    { $group: { _id: '$_id.owner', photos: { $firstN: { input: '$_id.photo', n: 4 } } } },
+  ]);
+  return new Map(rows.map((row) => [`${row._id.shop ? 's' : 'u'}${row._id.id}`, row.photos]));
+}
+
+function distanceOf(seller) {
+  return seller.distance == null ? 9999 : seller.distance;
+}
+
+const byId = (a, b) => (Number(b.sellerType === 'shop') - Number(a.sellerType === 'shop')) || String(a._id).localeCompare(String(b._id));
+const byDistance = (a, b) => (distanceOf(a) - distanceOf(b)) || byId(a, b);
+
+async function collectSellers(req, { mode = '', rail = 0, km = 0 } = {}) {
   const { lat: userLat, lng: userLng } = parseLocation(req);
   const q = String(req.query.q || req.query.query || '').trim();
   const phrases = q ? searchPhrases(q, req.query.alt) : [];
@@ -129,82 +241,94 @@ async function collectSellers(req) {
   const verifiedOnly = req.query.verified === 'true' || req.query.verified === '1';
   const topRated = req.query.topRated === 'true' || req.query.topRated === '1';
 
-  const listingFilter = { status: 'active' };
-  if (category) listingFilter.category = category;
-
-  const listings = await Listing.find(listingFilter)
-    .select('seller sellerType shopId photos category location coordinates createdAt title')
-    .sort({ createdAt: -1 })
-    .lean();
-
-  const byShop = new Map();
-  const byUser = new Map();
-  for (const listing of listings) {
-    if (listing.sellerType === 'shop' && listing.shopId) {
-      const key = String(listing.shopId);
-      if (!byShop.has(key)) byShop.set(key, []);
-      byShop.get(key).push(listing);
-    } else if (listing.seller) {
-      const key = String(listing.seller);
-      if (!byUser.has(key)) byUser.set(key, []);
-      byUser.get(key).push(listing);
-    }
-  }
-
+  const summary = await sellerSummary(category);
   const sellers = [];
-
   const includeShops = type === 'all' || type === 'stores' || type === 'shop' || type === 'shops';
   const includeIndividuals =
-    type === 'all' || type === 'sellers' || type === 'individual' || type === 'seller';
+    (type === 'all' || type === 'sellers' || type === 'individual' || type === 'seller') && !verifiedOnly && !topRated;
+  const pool = rail * 3;
+  const near = km ? await nearbyOwnerIds(category, userLat, userLng, km) : null;
 
   if (includeShops) {
-    const shopQuery = { status: 'active' };
-    if (category) {
-      const withListings = [...byShop.keys()].filter((id) => mongoose.Types.ObjectId.isValid(id));
-      shopQuery.$or = [{ category: mapShopCategory(category) }, { _id: { $in: withListings } }];
-    }
-    const shops = await Shop.find(shopQuery).lean();
-    const owners = await User.find({ _id: { $in: shops.map((shop) => shop.owner).filter(Boolean) } })
-      .select('preferences')
-      .lean();
-    const phoneOwners = new Set(owners.filter(phoneVisible).map((owner) => String(owner._id)));
-    for (const shop of shops) {
-      const shopListings = byShop.get(String(shop._id)) || [];
-      if (category && shopListings.length === 0 && shop.category !== mapShopCategory(category)) {
-        continue;
+    const and = [{ status: 'active' }];
+    if (category) and.push({ $or: [{ category: mapShopCategory(category) }, { _id: { $in: [...summary.shops.values()].map((r) => r.id) } }] });
+    if (verifiedOnly) and.push({ isVerified: true });
+    if (topRated) and.push({ ratingAverage: { $gte: 4 } });
+    const text = phrases.length && sellerTextFilter(
+      phrases,
+      ['name', 'tagline', 'category', 'description', 'location', 'address'],
+      (word) => ('other'.includes(word) ? [{ category: { $in: ['', null] } }] : []),
+    );
+    if (text) and.push(text);
+    const fields = phrases.length ? `${SHOP_RANK_FIELDS} name tagline description` : SHOP_RANK_FIELDS;
+    let shops;
+    if (near) {
+      and.push({ $or: [box(userLat, userLng, km, 'coordinates.lat', 'coordinates.lng'), { _id: { $in: near.shops } }] });
+      shops = await Shop.find({ $and: and }).select(fields).lean();
+    } else if (mode === 'popular' && rail) {
+      shops = await Shop.find({ $and: [...and, { _id: { $in: topIds(summary.shops, pool) } }] }).select(fields).lean();
+      if (shops.length < rail) {
+        const extra = await Shop.find({ $and: [...and, { _id: { $nin: shops.map((r) => r._id) } }] })
+          .sort({ ratingAverage: -1, _id: 1 }).limit(pool).select(fields).lean();
+        shops = shops.concat(extra);
       }
-      const card = toShopSeller(shop, shopListings, userLat, userLng, phoneOwners.has(String(shop.owner)));
-      if (verifiedOnly && !card.verified) continue;
-      if (topRated && card.rating < 4) continue;
+    } else if (mode === 'featured' && rail) {
+      const [ranked, busy] = await Promise.all([
+        Shop.find({ $and: and }).sort({ isVerified: -1, ratingAverage: -1, _id: 1 }).limit(pool).select(fields).lean(),
+        Shop.find({ $and: [...and, { _id: { $in: topIds(summary.shops, pool) } }] }).select(fields).lean(),
+      ]);
+      shops = [...new Map([...ranked, ...busy].map((shop) => [String(shop._id), shop])).values()];
+    } else {
+      shops = await Shop.find({ $and: and }).select(fields).lean();
+    }
+    for (const shop of shops) {
+      const stats = summary.shops.get(String(shop._id));
+      if (category && !stats && shop.category !== mapShopCategory(category)) continue;
+      const card = { ...toShopSeller(shop, [], userLat, userLng, false), listingCount: stats?.count || 0 };
       if (!matchesQuery(card, phrases)) continue;
       sellers.push(card);
     }
   }
 
-  if (includeIndividuals && !verifiedOnly) {
-    const userIds = [...byUser.keys()].filter((id) => mongoose.Types.ObjectId.isValid(id));
+  if (includeIndividuals) {
+    let userIds = [...summary.users.values()].map((r) => r.id);
+    if (mode === 'popular' && rail) userIds = topIds(summary.users, pool);
     if (userIds.length) {
-      const users = await User.find({
-        _id: { $in: userIds },
-        status: { $ne: 'suspended' },
-      })
-        .select('name avatarUrl location coordinates phone bio')
-        .lean();
+      const and = [{ _id: { $in: userIds }, status: { $ne: 'suspended' } }];
+      if (phrases.length) {
+        const text = sellerTextFilter(phrases, ['name', 'bio', 'location'], (word) => {
+          const ids = [...summary.users.values()]
+            .filter((r) => normalize(r.category || 'General').includes(word))
+            .map((r) => r.id);
+          const clauses = ids.length ? [{ _id: { $in: ids } }] : [];
+          if ('seller'.includes(word)) clauses.push({ name: { $in: ['', null] } });
+          return clauses;
+        });
+        if (text) and.push(text);
+      }
+      if (near) and.push({ $or: [box(userLat, userLng, km, 'coordinates.latitude', 'coordinates.longitude'), { _id: { $in: near.users } }] });
+      const fields = phrases.length ? `${USER_RANK_FIELDS} name bio` : USER_RANK_FIELDS;
+      let users;
+      if (mode === 'featured' && rail) {
+        // Individuals rank by phone verification, then listing count.
+        const busiest = topIds(summary.users, pool * 4);
+        users = await User.find({ $and: [...and, { _id: { $in: busiest } }] }).select(fields).lean();
+        if (users.filter((u) => u.phone).length < rail && userIds.length > busiest.length) {
+          const more = await User.find({ $and: [...and, { _id: { $nin: busiest } }, { phone: { $nin: ['', null] } }] })
+            .limit(pool).select(fields).lean();
+          users = users.concat(more);
+        }
+      } else {
+        users = await User.find({ $and: and }).select(fields).lean();
+      }
       for (const user of users) {
-        const userListings = byUser.get(String(user._id)) || [];
-        const card = toIndividualSeller(user, userListings, userLat, userLng);
-        if (topRated) continue;
+        const stats = summary.users.get(String(user._id));
+        const card = { ...toIndividualSeller(user, stats ? [stats] : [], userLat, userLng), listingCount: stats?.count || 0 };
         if (!matchesQuery(card, phrases)) continue;
         sellers.push(card);
       }
     }
   }
-
-  const byDistance = (a, b) => {
-    const da = a.distance == null ? 9999 : a.distance;
-    const db = b.distance == null ? 9999 : b.distance;
-    return da - db;
-  };
 
   if (q) {
     const scores = new Map(sellers.map((seller) => [seller, Math.max(0, ...phrases.map((phrase) => scoreSeller(seller, phrase)))]));
@@ -212,9 +336,47 @@ async function collectSellers(req) {
   } else if (userLat != null && userLng != null) {
     // With a buyer location, closest sellers come first unless a search query ranked them.
     sellers.sort(byDistance);
+  } else {
+    sellers.sort(byId);
   }
 
-  return sellers;
+  return { sellers, category, userLat, userLng };
+}
+
+/** Loads full cards, gallery photos and phone visibility only for the sellers being returned. */
+async function presentSellers(cards, { category, userLat, userLng }) {
+  if (!cards.length) return [];
+  const shopIds = cards.filter((c) => c.sellerType === 'shop').map((c) => c._id);
+  const userIds = cards.filter((c) => c.sellerType !== 'shop').map((c) => c._id);
+  const [shops, users, galleries] = await Promise.all([
+    shopIds.length ? Shop.find({ _id: { $in: shopIds } }).select(SHOP_FIELDS).lean() : [],
+    userIds.length ? User.find({ _id: { $in: userIds } }).select(USER_FIELDS).lean() : [],
+    galleriesFor(cards, category),
+  ]);
+  const ownerIds = shops.map((shop) => shop.owner).filter(Boolean);
+  const owners = ownerIds.length ? await User.find({ _id: { $in: ownerIds } }).select('preferences').lean() : [];
+  const phoneOwners = new Set(owners.filter(phoneVisible).map((owner) => String(owner._id)));
+  const shopById = new Map(shops.map((shop) => [String(shop._id), shop]));
+  const userById = new Map(users.map((user) => [String(user._id), user]));
+  return cards.map((card) => {
+    const id = String(card._id);
+    if (card.sellerType === 'shop') {
+      const shop = shopById.get(id);
+      if (!shop) return null;
+      return {
+        ...toShopSeller(shop, [], userLat, userLng, phoneOwners.has(String(shop.owner))),
+        listingCount: card.listingCount,
+        productGallery: galleries.get(`s${id}`) || [],
+      };
+    }
+    const user = userById.get(id);
+    if (!user) return null;
+    return {
+      ...toIndividualSeller(user, [{ category: card.category }], userLat, userLng),
+      listingCount: card.listingCount,
+      productGallery: galleries.get(`u${id}`) || [],
+    };
+  }).filter(Boolean);
 }
 
 function sortFeatured(sellers) {
@@ -233,53 +395,69 @@ function sortPopular(sellers) {
 }
 
 function sortNearby(sellers) {
-  return [...sellers].sort((a, b) => {
-    const da = a.distance == null ? 9999 : a.distance;
-    const db = b.distance == null ? 9999 : b.distance;
-    return da - db;
-  });
+  return [...sellers].sort(byDistance);
 }
+
+// `order` is separate from `sort`, which search screens send for listings.
+const SELLER_ORDERS = {
+  stocked: (a, b) => (Number(b.listingCount > 0) - Number(a.listingCount > 0))
+    || (distanceOf(a) - distanceOf(b)) || (b.listingCount - a.listingCount) || byId(a, b),
+  rating: (a, b) => (b.rating - a.rating) || byDistance(a, b),
+};
 
 async function getSellers(req, res, next) {
   try {
-    const sellers = await collectSellers(req);
-    res.json({ sellers, total: sellers.length });
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(SELLER_PAGE_MAX, Math.max(1, parseInt(req.query.limit, 10) || SELLER_PAGE_DEFAULT));
+    const radiusKm = Number(req.query.radius) > 0 ? Number(req.query.radius) : 0;
+    const { lat, lng } = parseLocation(req);
+    const found = await collectSellers(req, { km: radiusKm && geoReady() && hasPoint(lat, lng) ? radiusKm : 0 });
+    let { sellers } = found;
+    if (radiusKm && hasUserPoint(lat, lng)) sellers = sellers.filter((s) => s.distance != null && s.distance <= radiusKm);
+    const order = SELLER_ORDERS[String(req.query.order || '')];
+    if (typeof order === 'function') sellers = [...sellers].sort(order);
+    const start = (page - 1) * limit;
+    const items = await presentSellers(sellers.slice(start, start + limit), found);
+    res.json({ sellers: items, total: sellers.length, page, limit, hasMore: start + limit < sellers.length });
   } catch (error) {
     next(error);
   }
 }
 
-async function searchSellers(req, res, next) {
-  try {
-    const sellers = await collectSellers(req);
-    res.json({ sellers, total: sellers.length });
-  } catch (error) {
-    next(error);
-  }
+const searchSellers = getSellers;
+
+function railHandler(mode, sort) {
+  return async (req, res, next) => {
+    try {
+      const found = await collectSellers(req, { mode, rail: RAIL_SIZE });
+      const items = await presentSellers(sort(found.sellers).slice(0, RAIL_SIZE), found);
+      res.json({ sellers: items, total: items.length });
+    } catch (error) {
+      next(error);
+    }
+  };
 }
 
-async function getFeaturedSellers(req, res, next) {
-  try {
-    const sellers = sortFeatured(await collectSellers(req)).slice(0, 12);
-    res.json({ sellers, total: sellers.length });
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function getPopularSellers(req, res, next) {
-  try {
-    const sellers = sortPopular(await collectSellers(req)).slice(0, 12);
-    res.json({ sellers, total: sellers.length });
-  } catch (error) {
-    next(error);
-  }
-}
+const getFeaturedSellers = railHandler('featured', sortFeatured);
+const getPopularSellers = railHandler('popular', sortPopular);
 
 async function getNearbySellers(req, res, next) {
   try {
-    const sellers = sortNearby(await collectSellers(req)).slice(0, 12);
-    res.json({ sellers, total: sellers.length });
+    const { lat, lng } = parseLocation(req);
+    let found = null;
+    if (geoReady() && hasPoint(lat, lng)) {
+      for (const km of [10, 50]) {
+        const result = await collectSellers(req, { km });
+        const inside = result.sellers.filter((s) => s.distance != null && s.distance <= km);
+        if (inside.length >= RAIL_SIZE) {
+          found = { ...result, sellers: inside };
+          break;
+        }
+      }
+    }
+    found = found || (await collectSellers(req));
+    const items = await presentSellers(sortNearby(found.sellers).slice(0, RAIL_SIZE), found);
+    res.json({ sellers: items, total: items.length });
   } catch (error) {
     next(error);
   }

@@ -10,7 +10,11 @@ function shopRoom(shopId) {
   return `shop:${String(shopId)}`;
 }
 
-/** Verify the JWT sent in the Socket.IO handshake. Admins and shop owners may connect. */
+function userRoom(userId) {
+  return `user:${String(userId)}`;
+}
+
+/** Verify the JWT sent in the Socket.IO handshake. Admins, shop owners, and the app's user channel may connect. */
 async function authenticateSocket(socket, next) {
   try {
     const handshake = socket.handshake.auth || {};
@@ -32,6 +36,12 @@ async function authenticateSocket(socket, next) {
     const { user } = session;
     if (user.status === 'suspended' || user.mustChangePassword) {
       return next(new Error('Invalid or expired token'));
+    }
+
+    if (handshake.channel === 'user') {
+      socket.data.userId = String(user._id);
+      socket.data.userChannel = true;
+      return next();
     }
 
     const isAdmin = ADMIN_ROLES.includes(user.role);
@@ -74,6 +84,11 @@ function initRealtime(httpServer) {
   io.use(authenticateSocket);
 
   io.on('connection', (socket) => {
+    if (socket.data.userChannel) {
+      socket.join(userRoom(socket.data.userId));
+      socket.emit('user:ready');
+      return;
+    }
     if (socket.data.isAdmin) {
       socket.join(ADMIN_ROOM);
       socket.emit('realtime:ready', {
@@ -130,7 +145,22 @@ function emitShopDemand(shopId, card) {
   io.to(shopRoom(shopId)).emit('demand:new', card);
 }
 
+/** Tells connected apps that something changed; the app then fetches the fresh data. */
+function emitToUsers(userIds, event, payload = {}) {
+  if (!io) return;
+  for (const userId of userIds || []) {
+    const id = String(userId?._id || userId || '');
+    if (id) io.to(userRoom(id)).emit(event, payload);
+  }
+}
+
+function hasUserSocket(userId) {
+  return Boolean(io?.sockets.adapter.rooms.get(userRoom(userId))?.size);
+}
+
 module.exports = {
+  emitToUsers,
+  hasUserSocket,
   initRealtime,
   getIo,
   emitActivity,

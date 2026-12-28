@@ -29,6 +29,7 @@ const {
 const { requireAuth, requireScope } = require('../middleware/auth');
 const { chatMessageLimiter } = require('../middleware/security');
 const { auditRoute } = require('../utils/audit');
+const { chatWriteEvents } = require('../utils/chatRealtime');
 
 const router = Router();
 
@@ -42,6 +43,7 @@ router.post('/admin/users/:userId/notify', contactScope, auditRoute('contact.not
 router.post('/admin/users/:userId/call', contactScope, auditRoute('contact.call', { targetType: 'user', param: 'userId' }), callUser);
 
 router.use(requireAuth);
+router.use(chatWriteEvents);
 router.get('/', getChats);
 router.get('/incoming-call', getIncomingCall);
 router.post('/', chatMessageLimiter, createChat);

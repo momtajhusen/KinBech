@@ -25,6 +25,7 @@ import {
   CallButton,
 } from '../components/CallVisuals';
 import { api } from '../services/api';
+import { watchLive } from '../services/realtime';
 import { openItemDetail } from '../navigation/helpers';
 import { formatDistanceLabel, formatPrice, resolveMediaUrl } from '../utils/listing';
 import { haversineKm } from '../utils/locations';
@@ -315,7 +316,7 @@ export default function CallScreen({ navigation, route }) {
   useEffect(() => {
     if (!chatId || isIncoming || !callPlaced) return undefined;
     if (phase !== 'calling' && phase !== 'ringing' && phase !== 'connected') return undefined;
-    const timer = setInterval(async () => {
+    const check = async () => {
       const { data, error } = await api.getCallStatus(chatId);
       if (error) return;
       if (data?.status === 'ended') {
@@ -332,23 +333,38 @@ export default function CallScreen({ navigation, route }) {
         if (current === 'ringing') return current;
         return 'calling';
       });
-    }, 1000);
-    return () => clearInterval(timer);
+    };
+    check();
+    return watchLive({
+      events: ['call:update'],
+      match: (payload) => String(payload.chatId) === String(chatId),
+      refresh: check,
+      liveMs: 10000,
+      fallbackMs: 3000,
+      background: true,
+    });
   }, [callPlaced, chatId, isIncoming, phase]);
 
   useEffect(() => {
     if (!chatId || !isIncoming || phase !== 'incoming') return undefined;
-    const mark = () => {
-      api.markCallDelivered(chatId).catch(() => {});
+    let tries = 0;
+    let timer = null;
+    let stopped = false;
+    const mark = async () => {
+      tries += 1;
+      const result = await api.markCallDelivered(chatId).catch(() => ({ error: true }));
+      if (!stopped && result?.error && tries < 3) timer = setTimeout(mark, 2000);
     };
     mark();
-    const timer = setInterval(mark, 1000);
-    return () => clearInterval(timer);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, [chatId, isIncoming, phase]);
 
   useEffect(() => {
     if (!chatId || phase !== 'incoming') return undefined;
-    const timer = setInterval(async () => {
+    const check = async () => {
       if (isCallDeclined(chatId)) {
         closeFromRemoteRef.current();
         return;
@@ -358,8 +374,15 @@ export default function CallScreen({ navigation, route }) {
       if (!data?.call || String(data.call.chatId) !== String(chatId)) {
         closeFromRemoteRef.current();
       }
-    }, 2000);
-    return () => clearInterval(timer);
+    };
+    return watchLive({
+      events: ['call:update'],
+      match: (payload) => String(payload.chatId) === String(chatId),
+      refresh: check,
+      liveMs: 10000,
+      fallbackMs: 3000,
+      background: true,
+    });
   }, [chatId, phase]);
 
   useEffect(() => {

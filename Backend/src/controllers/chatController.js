@@ -1,3 +1,4 @@
+const { notifyChat } = require('../utils/chatRealtime');
 const mongoose = require('mongoose');
 const Chat = require('../models/Chat');
 const Message = require('../models/Message');
@@ -422,7 +423,7 @@ async function getMessages(req, res, next) {
       : null;
 
     if (!before) {
-      await Message.updateMany(
+      const seen = await Message.updateMany(
         {
           chat: chat._id,
           sender: { $ne: req.user._id },
@@ -432,6 +433,7 @@ async function getMessages(req, res, next) {
         },
         { $set: { viewedAt: new Date() } }
       );
+      if (seen.modifiedCount) notifyChat(chat._id, 'chat:update', { except: req.user._id });
     }
 
     const messageFilter = { chat: chat._id, deletedFor: { $ne: req.user._id } };
@@ -517,6 +519,7 @@ async function setTyping(req, res, next) {
       : { user: null, until: null };
     await chat.save();
     User.updateOne({ _id: req.user._id }, { $set: { lastActiveAt: new Date() } }).catch(() => {});
+    notifyChat(chat._id, 'chat:typing', { except: req.user._id, payload: { typing: active } });
     res.json({ ok: true });
   } catch (error) {
     next(error);
@@ -1113,6 +1116,8 @@ async function recordCallHistory(chat, endedBy, forcedStatus) {
       },
     }
   );
+  notifyChat(chat._id, 'call:update');
+  notifyChat(chat._id, 'chat:update');
 
   const otherId = (chat.participants || []).find(
     (person) => String(person._id || person) !== String(ring.caller)

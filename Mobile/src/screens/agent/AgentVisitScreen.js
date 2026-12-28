@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Image, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { ROUTES } from '../../navigation/helpers';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,8 +10,8 @@ import { api } from '../../services/api';
 import { isOnline } from '../../services/connectivity';
 import { useTheme } from '../../theme';
 import { uploadMediaUri } from '../../utils/mediaUpload';
-import { saveAgentVisitDraft } from '../../utils/agentVisitDrafts';
-import { startAgentVisitWorker } from '../../services/agentVisitWorker';
+import { getAgentVisitDraft, getAgentVisitDrafts, loadAgentVisitDrafts, removeAgentVisitDraft, saveAgentVisitDraft } from '../../utils/agentVisitDrafts';
+import { startAgentVisitWorker, syncAgentVisitDraftNow } from '../../services/agentVisitWorker';
 import { saveRateListJob, subscribeRateListJobs, updateRateListJob } from '../../utils/rateListQueue';
 import { finishRateListJob, startRateListWorker } from '../../services/rateListWorker';
 
@@ -79,9 +79,18 @@ export default function AgentVisitScreen({ navigation, route }) {
   const [photos, setPhotos] = useState({});
   const [done, setDone] = useState({});
   const visitId = visit?.id || route.params?.visitId;
+  const draftId = useRef(localId);
+  const startInfo = useRef({ startGeo: null, startedAt: null });
+  const doneRef = useRef({});
+  const photosRef = useRef({});
+  doneRef.current = done;
+  photosRef.current = photos;
 
   const applyVisit = (row, shopRow, contactRow) => {
     setVisit(row);
+    if (row.clientId) draftId.current = row.clientId;
+    else if (row.id) draftId.current = `visit-${row.id}`;
+    if (row.startGeo?.lat != null) startInfo.current = { startGeo: row.startGeo, startedAt: row.startedAt };
     if (shopRow) setShop(shopRow);
     if (contactRow) setContact(contactRow);
     setForm((prev) => ({
@@ -103,19 +112,65 @@ export default function AgentVisitScreen({ navigation, route }) {
       nextDone[step.key] = Boolean(step.done);
       if (step.photoUrl) nextPhotos[step.key] = step.photoUrl;
     });
+    const pending = getAgentVisitDraft(draftId.current);
+    if (pending) {
+      // Steps and photos saved on this phone stay until they sync.
+      Object.entries(pending.steps || {}).forEach(([key, value]) => { if (value) nextDone[key] = true; });
+      setDone(nextDone);
+      setPhotos((prev) => ({ ...nextPhotos, ...prev, ...(pending.photos || {}) }));
+      return;
+    }
     setDone(nextDone);
     setPhotos((prev) => ({ ...prev, ...nextPhotos }));
   };
 
+  const restoreLocal = (draft) => {
+    draftId.current = draft.id;
+    startInfo.current = { startGeo: draft.startGeo || startInfo.current.startGeo, startedAt: draft.startedAt || startInfo.current.startedAt };
+    setVisit((prev) => ({ itemCount: 0, steps: [], ...(prev || {}), id: draft.serverId || prev?.id || null, shop: draft.shopId || prev?.shop || null }));
+    setForm((prev) => {
+      const next = { ...prev };
+      Object.keys(prev).forEach((key) => {
+        if (draft[key] !== undefined && draft[key] !== null) next[key] = draft[key];
+      });
+      return next;
+    });
+    setDone((prev) => ({ ...prev, ...(draft.steps || {}) }));
+    setPhotos((prev) => ({ ...prev, ...(draft.photos || {}) }));
+  };
+
   const start = useCallback(async () => {
+    await loadAgentVisitDrafts();
+    const local = route.params?.localId ? getAgentVisitDraft(route.params.localId) : null;
+    if (local) {
+      restoreLocal(local);
+      if (local.serverId && isOnline()) {
+        const { data } = await api.getAgentVisit(local.serverId);
+        if (data?.visit) {
+          applyVisit(data.visit, data.shop, data.contact);
+          restoreLocal(getAgentVisitDraft(local.id) || local);
+          setPhotoReviews(data.photoReviews || []);
+          setRateListEnabled(data.rateListEnabled === true);
+          setStatusPosterEnabled(data.statusPosterEnabled === true);
+        }
+      }
+      return;
+    }
     if (route.params?.visitId) {
       const { data, error } = await api.getAgentVisit(route.params.visitId);
       if (error) {
+        const saved = getAgentVisitDrafts().find((draft) => draft.serverId === route.params.visitId);
+        if (saved) {
+          restoreLocal(saved);
+          return;
+        }
         setLoadError(error);
         return Alert.alert(t('agent.visit'), error);
       }
       setLoadError('');
       applyVisit(data.visit, data.shop, data.contact);
+      const pending = getAgentVisitDraft(draftId.current);
+      if (pending) restoreLocal(pending);
       setPhotoReviews(data.photoReviews || []);
       setRateListEnabled(data.rateListEnabled === true);
       setStatusPosterEnabled(data.statusPosterEnabled === true);
@@ -123,24 +178,31 @@ export default function AgentVisitScreen({ navigation, route }) {
     }
     const geo = await readGps();
     if (!geo) return Alert.alert(t('agent.visit'), t('agent.gpsNeeded'));
-    if (!isOnline()) {
+    startInfo.current = { startGeo: geo, startedAt: new Date().toISOString() };
+    const startOffline = async () => {
       await saveAgentVisitDraft({
-        id: localId,
+        id: draftId.current,
         targetId: route.params?.targetId,
         shopId: route.params?.shopId,
-        startGeo: geo,
-        startedAt: new Date().toISOString(),
+        ...startInfo.current,
         status: 'draft',
       });
       setVisit({ id: null, itemCount: 0, steps: [] });
+    };
+    if (!isOnline()) {
+      await startOffline();
       return;
     }
-    const { data, error } = await api.startAgentVisit({
+    const { data, error, networkError } = await api.startAgentVisit({
       clientId: localId,
       targetId: route.params?.targetId,
       shopId: route.params?.shopId,
       startGeo: geo,
     });
+    if (networkError) {
+      await startOffline();
+      return;
+    }
     if (error) {
       setLoadError(error);
       if (String(error).toLowerCase().includes('training')) {
@@ -178,54 +240,76 @@ export default function AgentVisitScreen({ navigation, route }) {
     return Math.round((n / keys.length) * 100);
   }, [done]);
 
-  const persistLocal = async (patch = {}) => {
-    await saveAgentVisitDraft({
-      id: localId,
-      serverId: visitId,
-      targetId: route.params?.targetId,
-      shopId: visit?.shop || route.params?.shopId,
-      ...form,
-      ...patch,
-      photos,
-      steps: done,
-      status: 'draft',
-    });
-  };
+  const draftBundle = (patch = {}) => ({
+    id: draftId.current,
+    serverId: visitId,
+    targetId: route.params?.targetId || visit?.target,
+    shopId: visit?.shop || shop?.id || route.params?.shopId,
+    ...startInfo.current,
+    ...form,
+    photos: photosRef.current,
+    steps: doneRef.current,
+    status: 'draft',
+    submit: false,
+    error: '',
+    ...patch,
+  });
+
+  const persistLocal = (patch = {}) => saveAgentVisitDraft(draftBundle(patch));
 
   const mark = async (key, extra = {}) => {
-    setDone((prev) => ({ ...prev, [key]: true }));
+    const nextDone = { ...doneRef.current, [key]: true };
+    doneRef.current = nextDone;
+    setDone(nextDone);
     if (!visitId || !isOnline()) {
       await persistLocal();
       return;
     }
-    await api.patchAgentVisitStep(visitId, key, { done: true, ...extra });
-    const { data } = await api.getAgentVisit(visitId);
-    if (data?.visit) applyVisit(data.visit, data.shop, data.contact);
+    const result = await api.patchAgentVisitStep(visitId, key, { done: true, ...extra });
+    if (result.error) {
+      if (result.networkError) await persistLocal();
+      else Alert.alert(t('agent.visit'), result.error);
+      return;
+    }
+    if (result.data?.visit) setVisit(result.data.visit);
   };
 
   const takePhoto = async (key) => {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (permission.status !== 'granted') return;
+    if (!permission.granted && permission.status !== 'granted') return;
     const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.7 });
     if (result.canceled || !result.assets?.[0]?.uri) return;
     const uri = result.assets[0].uri;
-    setPhotos((prev) => ({ ...prev, [key]: uri }));
+    const nextPhotos = { ...photosRef.current, [key]: uri };
+    photosRef.current = nextPhotos;
+    setPhotos(nextPhotos);
+    const keepOffline = async () => {
+      const nextDone = { ...doneRef.current, [key]: true };
+      doneRef.current = nextDone;
+      setDone(nextDone);
+      await persistLocal();
+    };
     if (!visitId || !isOnline()) {
-      setDone((prev) => ({ ...prev, [key]: true }));
-      await persistLocal({ photos: { ...photos, [key]: uri } });
+      await keepOffline();
       return;
     }
     const uploaded = await uploadMediaUri(uri, 'misc');
-    if (uploaded.error) return Alert.alert(t('agent.takePhoto'), uploaded.error);
+    if (uploaded.error) {
+      if (!uploaded.isSafetyBlock && !uploaded.errorCode) return keepOffline();
+      return Alert.alert(t('agent.takePhoto'), uploaded.error);
+    }
+    photosRef.current = { ...photosRef.current, [key]: uploaded.url };
+    setPhotos(photosRef.current);
     await mark(key, { photoUrl: uploaded.url });
   };
 
   const saveForm = async () => {
     if (!visitId || !isOnline()) return persistLocal();
-    const { data } = await api.patchAgentVisit(visitId, {
+    const { data, networkError } = await api.patchAgentVisit(visitId, {
       ...form,
       nextVisitAt: form.nextVisitAt || undefined,
     });
+    if (networkError) return persistLocal();
     if (data?.visit) applyVisit(data.visit, null, data.contact);
   };
 
@@ -244,32 +328,49 @@ export default function AgentVisitScreen({ navigation, route }) {
       }
     } else {
       setShop(found);
+      await persistLocal({ shopId: found.id });
     }
   };
 
   const submit = async () => {
-    await saveForm();
     const geo = await readGps();
-    if (!visitId || !isOnline()) {
-      await saveAgentVisitDraft({
-        id: localId,
-        targetId: route.params?.targetId,
-        shopId: visit?.shop || shop?.id,
-        ...form,
-        photos,
-        steps: done,
-        startGeo: visit?.startGeo,
-        endGeo: geo,
-        submit: true,
-        status: 'queued',
-      });
+    const queueOffline = async () => {
+      await saveAgentVisitDraft(draftBundle({ endGeo: geo, submit: true, status: 'queued' }));
+      if (isOnline()) {
+        const result = await syncAgentVisitDraftNow(draftId.current);
+        if (!result.error) {
+          Alert.alert(t('agent.submitted'), t('agent.submitted'));
+          navigation.goBack();
+          return;
+        }
+        if (!result.networkError) {
+          const saved = getAgentVisitDraft(draftId.current);
+          if (saved?.serverId) setVisit((prev) => ({ ...(prev || {}), id: saved.serverId }));
+          Alert.alert(t('agent.submit'), result.error);
+          return;
+        }
+      }
       startAgentVisitWorker();
       Alert.alert(t('agent.visit'), t('agent.offlineSaved'));
       navigation.goBack();
+    };
+    // A visit with unsynced local work goes through the sync worker so nothing is left behind.
+    if (!visitId || !isOnline() || getAgentVisitDraft(draftId.current)) {
+      await queueOffline();
       return;
     }
-    const { data, error } = await api.submitAgentVisit(visitId, { ...form, endGeo: geo, nextVisitAt: form.nextVisitAt });
+    await saveForm();
+    if (getAgentVisitDraft(draftId.current)) {
+      await queueOffline();
+      return;
+    }
+    const { data, error, networkError } = await api.submitAgentVisit(visitId, { ...form, endGeo: geo, nextVisitAt: form.nextVisitAt });
+    if (networkError) {
+      await queueOffline();
+      return;
+    }
     if (error) return Alert.alert(t('agent.submit'), error);
+    await removeAgentVisitDraft(draftId.current);
     Alert.alert(t('agent.submitted'), data?.gpsFar ? t('agent.gpsFar') : t('agent.submitted'));
     navigation.goBack();
   };
