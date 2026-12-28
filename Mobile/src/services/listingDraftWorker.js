@@ -1,6 +1,7 @@
 import { api } from './api';
 import { isOnline, onReconnect } from './connectivity';
 import { photoForAi } from '../hooks/useListingAiFill';
+import { mergeSearchWords } from '../components/SearchWordsField';
 import { refreshCategories } from '../utils/categories';
 import { readDetails, specsFromDescription, specsFromDetails, writeDetails } from '../utils/listingDetails';
 import {
@@ -52,7 +53,29 @@ async function prepareDraftPhotos(uris) {
   return prepared;
 }
 
-async function fillDraft(draft) {
+function filledText(value) {
+  return String(value ?? '').trim();
+}
+
+function keepFilled(current, next, missingOnly) {
+  if (!missingOnly) return next;
+  if (Array.isArray(current)) return current.length ? current : next;
+  return filledText(current) ? current : next;
+}
+
+export function draftMissingAiFields(form) {
+  const missing = ['title', 'description', 'category', 'specs', 'brand', 'price'].filter((key) => !filledText(form?.[key]));
+  if (!Array.isArray(form?.searchWords) || form.searchWords.length === 0) missing.push('searchWords');
+  return missing;
+}
+
+export function draftNeedsAiFill(draft) {
+  if (!draft?.photoUris?.length) return false;
+  if (draft.status === 'failed') return true;
+  return draftMissingAiFields(draft.form).length > 0;
+}
+
+async function fillDraft(draft, { missingOnly = false } = {}) {
   const uris = (draft.photoUris || []).filter(Boolean).slice(0, 4);
   if (!uris.length) {
     if (draft.imported && String(draft.form?.title || '').trim()) {
@@ -118,25 +141,34 @@ async function fillDraft(draft) {
     const sellerPrice = String(latest.form?.price || '').replace(/[^\d]/g, '');
     const sellerStock = String(latest.form?.stock || '').replace(/[^\d]/g, '');
 
+    const current = latest.form || {};
+    const suggestedPrice = sellerPrice ? applyMinPrice(sellerPrice, minPrice) : applyMinPrice(suggestion.price, minPrice);
     const form = {
-      title: suggestion.title || '',
-      description,
-      specs,
-      searchWords: Array.isArray(suggestion.searchWords) ? suggestion.searchWords : [],
-      category: suggestion.category || '',
-      condition: ['New', 'Good', 'Fair'].includes(suggestion.condition) ? suggestion.condition : 'New',
-      price: sellerPrice ? applyMinPrice(sellerPrice, minPrice) : applyMinPrice(suggestion.price, minPrice),
-      stock: sellerStock || '1',
-      brand: company || suggestion.brand || '',
-      sku: suggestion.sku || '',
-      scheduledAt: latest.form?.scheduledAt || '',
+      title: keepFilled(current.title, suggestion.title || '', missingOnly),
+      description: keepFilled(current.description, description, missingOnly),
+      specs: keepFilled(current.specs, specs, missingOnly),
+      searchWords: missingOnly
+        ? mergeSearchWords(current.searchWords, suggestion.searchWords)
+        : mergeSearchWords([], suggestion.searchWords),
+      category: keepFilled(current.category, suggestion.category || '', missingOnly),
+      condition: keepFilled(
+        current.condition,
+        ['New', 'Good', 'Fair'].includes(suggestion.condition) ? suggestion.condition : 'New',
+        missingOnly
+      ),
+      price: sellerPrice ? applyMinPrice(sellerPrice, minPrice) : keepFilled(current.price, suggestedPrice, missingOnly),
+      stock: sellerStock || filledText(current.stock) || '1',
+      brand: keepFilled(current.brand, company || suggestion.brand || '', missingOnly),
+      sku: keepFilled(current.sku, suggestion.sku || '', missingOnly),
+      originalPrice: current.originalPrice || '',
+      scheduledAt: current.scheduledAt || '',
     };
 
     await updateListingDraft(draft.id, {
       status: suggestion.imageBlocked ? 'failed' : 'ready',
       error: suggestion.imageBlocked ? suggestion.blockReason || 'blocked' : '',
       form,
-      photoKeys,
+      photoKeys: photoKeys.length ? photoKeys : latest.photoKeys || [],
       imageFlag,
     });
   } catch (err) {
@@ -171,6 +203,37 @@ async function pump() {
       pump();
     }
   }
+}
+
+/** Re-runs AI on one draft and fills only the fields that are still empty. */
+export async function refillListingDraft(draftId) {
+  await loadListingDrafts();
+  const draft = getListingDraft(draftId);
+  if (!draft) return { error: 'missing' };
+  if (!isOnline()) return { error: 'offline' };
+  if (draft.status === 'filling') return { error: 'busy' };
+  await fillDraft(draft, { missingOnly: true });
+  const next = getListingDraft(draftId);
+  return { draft: next, missing: draftMissingAiFields(next?.form) };
+}
+
+/** Checks every draft and fills empty AI fields without overwriting seller edits. */
+export async function refillMissingListingDrafts() {
+  await loadListingDrafts();
+  if (!isOnline()) return { error: 'offline', filled: 0, skipped: 0 };
+  const targets = (await loadListingDrafts()).filter(
+    (draft) => draft.status !== 'queued' && draft.status !== 'filling' && draftNeedsAiFill(draft)
+  );
+  let filled = 0;
+  let failed = 0;
+  for (const draft of targets) {
+    const before = draftMissingAiFields(draft.form).join('|');
+    await fillDraft(draft, { missingOnly: true });
+    const next = getListingDraft(draft.id);
+    if (next?.status === 'failed') failed += 1;
+    else if (draftMissingAiFields(next?.form).join('|') !== before) filled += 1;
+  }
+  return { filled, failed, checked: targets.length };
 }
 
 /** Fills queued store drafts one by one in the background. */

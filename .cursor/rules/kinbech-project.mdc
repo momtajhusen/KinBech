@@ -30,3 +30,5 @@ API mounts in `Backend/src/app.js`: `/auth` `/listings` `/chats` `/wishlist` `/n
 | Public site | `Website/src/App.jsx`, `src/pages/` |
 
 Match existing JS. Do not add roadmap features unless asked. Before writing Expo code, read only the v57 page for the API you touch: https://docs.expo.dev/versions/v57.0.0/
+
+Play Store Android builds always use the locked upload keystore in `keystore/` (alias `upload`). Never generate or swap that key. See `.cursor/rules/kinbech-play-keystore.mdc`.

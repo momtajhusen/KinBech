@@ -57,7 +57,7 @@ Buyer nearby listings dekhta hai, save karta hai, chat karta hai, call karta hai
 
 ### Explore aur categories
 
-- **IMPLEMENTED** — Explore listings — buyer filters ke saath items browse kar sakta hai.
+- **IMPLEMENTED** — Explore listings — buyer filters ke saath items browse kar sakta hai. Nayi category pehli baar khulne par items aane tak loading dikhti hai.
 - **IMPLEMENTED** — Explore sellers tab — shops aur individual sellers browse kar sakta hai.
 - **IMPLEMENTED** — All categories — saari categories ek jagah dekh sakta hai.
 - **IMPLEMENTED** — Category counts — category ke saath listing count dikhta hai.
@@ -83,7 +83,7 @@ Buyer nearby listings dekhta hai, save karta hai, chat karta hai, call karta hai
 
 ### Listing detail
 
-- **IMPLEMENTED** — Item detail — photos, video, price, condition, location, aur seller info dikhti hai.
+- **IMPLEMENTED** — Item detail — photos, video, price, condition, location, aur seller info dikhti hai. Group buy, seller profile, aur visit shop compact icon buttons hain, taaki description upar dikhe.
 - **IMPLEMENTED** — Variant picker — store item ke variants choose kar sakta hai.
 - **IMPLEMENTED** — Chat from listing — buyer listing se seller ko chat kar sakta hai.
 - **IMPLEMENTED** — Call from listing — buyer seller ko in-app call kar sakta hai.
@@ -173,6 +173,7 @@ Har screen ke liye naam, role, kya dikhta hai, aur user kya karta hai.
 - Role: buyer, individual seller, store seller, admin
 - UI: KinBech logo aur brand naam.
 - Flow: app khulti hai, logo dikhta hai, phir onboarding, login, profile setup, home, ya admin panel par le jati hai.
+- **IMPLEMENTED** — App icon — phone home screen par naya KinBech mark dikhta hai. iOS icon full green square hai, aur Android adaptive icon par mark safe area ke andar hai, isliye install ke baad mark kisi side se cut nahi hota.
 
 #### Developer Options
 
@@ -214,7 +215,7 @@ Har screen ke liye naam, role, kya dikhta hai, aur user kya karta hai.
 
 - Role: buyer
 - UI: Products aur Sellers tabs, search, voice, filters, category chips, pinned stores, featured/popular/nearby sellers.
-- Flow: buyer products ya sellers browse karta hai, filter lagata hai, item ya seller profile kholta hai. Flag on ho aur buyer search submit kare to anonymous demand event ban sakta hai. Typing pause demand nahi banata.
+- Flow: buyer products ya sellers browse karta hai, filter lagata hai, item ya seller profile kholta hai. Category pehli baar choose karne par pehle loading aati hai, phir us category ke items. Flag on ho aur buyer search submit kare to anonymous demand event ban sakta hai. Typing pause demand nahi banata.
 
 #### Post (Sell tab)
 
@@ -255,7 +256,7 @@ Har screen ke liye naam, role, kya dikhta hai, aur user kya karta hai.
 #### Item Detail
 
 - Role: buyer, seller
-- UI: photo gallery, video, price, condition, variants, stock, seller card, chat, call, wishlist, share, map, safety tips, related items, group buy/flash deal banners.
+- UI: photo gallery, video, price, condition, variants, stock, compact seller row, compact group buy / profile / visit shop icon buttons, chat, call, wishlist, share, map, safety tips, related items, group buy/flash deal banners.
 - Flow: buyer item dekhta hai, save karta hai, chat ya call karta hai, seller profile kholta hai.
 
 #### Similar Products
@@ -339,7 +340,7 @@ Har screen ke liye naam, role, kya dikhta hai, aur user kya karta hai.
 #### Group Buy
 
 - Role: buyer, seller
-- UI: item, target, countdown, joined buyers, join/start/cancel buttons.
+- UI: item, target, countdown, joined buyers, join/start/cancel buttons. Item detail par compact Group buy icon button.
 - Flow: buyer group join karta hai. Seller ya buyer group buy chala sakta hai.
 
 #### Flash Deal
@@ -604,10 +605,11 @@ Store seller shop banata hai, kai items post karta hai, drafts, stock, QR, aur s
 
 - **IMPLEMENTED** — Draft mode — photos aur price se draft bana sakte hain.
 - **IMPLEMENTED** — Offline draft capture — net na ho to drafts phone par save rehte hain.
-- **IMPLEMENTED** — Background AI fill — draft ka form baad mein AI se bharta hai.
+- **IMPLEMENTED** — Background AI fill — draft ka form baad mein AI se bharta hai, main post screen jaisa title, description, search words, category, condition, price, brand, specs.
 - **IMPLEMENTED** — Barcode from draft photos — photo mein barcode ho to product details mil sakti hain.
 - **IMPLEMENTED** — Draft list — saare drafts ek screen par dikhte hain.
-- **IMPLEMENTED** — Open draft — draft kholkar details edit kar sakte hain.
+- **IMPLEMENTED** — Open draft — draft kholkar main post form jaise saare fields edit kar sakte hain, AI ke search words bhi.
+- **IMPLEMENTED** — Draft AI refill — ek draft ya saare drafts par AI dubara check karke sirf missing fields bharta hai.
 - **IMPLEMENTED** — Schedule from draft — draft par schedule time set kar sakte hain.
 - **IMPLEMENTED** — Add photos to imported draft — import ke baad photos laga sakte hain.
 - **IMPLEMENTED** — Publish one draft — ek draft publish kar sakte hain.
@@ -692,8 +694,8 @@ Store seller shop banata hai, kai items post karta hai, drafts, stock, QR, aur s
 #### Shop Drafts
 
 - Role: store seller
-- UI: draft list, AI status, price, photos, schedule, publish one, publish all.
-- Flow: seller draft review karta hai, photos add karta hai, schedule set karta hai, publish karta hai.
+- UI: draft list, AI status, full listing form, search words, price, photos, schedule, AI refill, publish one, publish all.
+- Flow: seller draft kholta hai, main post screen jaise saare fields aur AI search words dekhta aur edit karta hai. AI se koi field miss ho to card refresh ya Check all se dubara fill karta hai, photos add karta hai, schedule set karta hai, publish karta hai.
 
 #### Shop Bulk Import
 
@@ -806,6 +808,7 @@ Public website listings, shops, safety, aur download pages dikhati hai. Admin pa
 ### Website features
 
 - **IMPLEMENTED** — Landing page — KinBech intro dikhta hai.
+- **IMPLEMENTED** — Brand icon — website, favicon, download page, aur link preview par wahi naya KinBech mark dikhta hai.
 - **IMPLEMENTED** — Explore page — website par listings browse ho sakti hain.
 - **IMPLEMENTED** — Map page — website par map dikhta hai.
 - **IMPLEMENTED** — Listing detail page — website par item khul sakta hai.
@@ -1439,11 +1442,11 @@ Is section se jaldi scan karo. Har line pehle se documented hai. Detail usi role
 
 | Screen or area | Role | Key features |
 |---|---|---|
-| Home | Buyer | Nearby feed, location, search, photo search, collections, flash deals, map |
-| Explore | Buyer | Products, sellers, filters, categories, submitted-search demand event jab flag on ho |
+| Home | Buyer | Nearby feed, location, search, photo search, collections, flash deals, map, naya app icon |
+| Explore | Buyer | Products, sellers, filters, categories, category loading, submitted-search demand event jab flag on ho |
 | Search Results | Buyer | Text, voice, photo, recent searches, sort, anonymous demand notice, store come-over reply |
 | Deal Area Map | Buyer | Map, radius, save area, safe meetup spots |
-| Item Detail | Buyer | Photos, chat, call, wishlist, share, report |
+| Item Detail | Buyer | Photos, chat, call, wishlist, share, report, compact seller/group buy actions |
 | Wishlist, Recently Viewed, My Purchases | Buyer | Saved items aur deal history |
 | Chat and Call | Buyer | Messages, offers, meetup, voice note, in-app call |
 | Profiles | Buyer | Seller, shop, follow, showroom, QR |
@@ -1465,7 +1468,7 @@ Is section se jaldi scan karo. Har line pehle se documented hai. Detail usi role
 |---|---|---|
 | Create / Edit Shop | Store seller | Shop details, verification, watermark |
 | Shop Post Listing | Store seller | Price, stock, SKU, brand, variants, schedule |
-| Shop Drafts and Bulk Import | Store seller | Offline drafts, barcode, CSV/Excel, publish |
+| Shop Drafts and Bulk Import | Store seller | Offline drafts, full draft form, search words, AI refill, barcode, CSV/Excel, publish |
 | Dashboard and Sales Report | Store seller | Today stats, month report, PDF, Excel, Live Demand board, mute, come-over reply |
 | Storefront QR and Check-in QR | Store seller | Share, poster, WhatsApp status poster, visitor check-in |
 
@@ -1489,7 +1492,7 @@ Is section se jaldi scan karo. Har line pehle se documented hai. Detail usi role
 
 | Page | Role | Key features |
 |---|---|---|
-| Landing, Explore, Map, Listing | Website | Browse aur item padhna |
+| Landing, Explore, Map, Listing | Website | Browse aur item padhna, naya brand icon |
 | Seller, Shop, Categories | Website | Public profiles aur categories |
 | Features, How It Works, Sellers, Safety, FAQ | Website | Info pages |
 | Download, Legal, Referral, Human Check, Security | Website | Install, policy, invite, checks |

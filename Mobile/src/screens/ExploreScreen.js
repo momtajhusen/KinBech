@@ -666,25 +666,27 @@ export default function ExploreScreen({ navigation, route }) {
   const loadingMoreRef = useRef(false);
   const [loadingMoreProducts, setLoadingMoreProducts] = useState(false);
 
-  const mergeProducts = useCallback((listings, key = 'All', reset = false) => {
+  const mergeProducts = useCallback((listings, key = 'All', reset = false, immediate = false) => {
     const incoming = listings
       .map(toCardItem)
       .filter(Boolean)
       .map((it) => attachDistanceToCard(it, userCoordsRef.current));
     rememberProductOrder(key, incoming, reset);
-    startTransition(() => {
+    const apply = () => {
       setProductOrderTick((tick) => tick + 1);
       setProducts((prev) => {
         const byId = new Map(prev.map((item) => [String(item.id), item]));
         let changed = false;
         for (const item of incoming) {
-          const key = String(item.id);
-          if (!byId.has(key)) changed = true;
-          byId.set(key, item);
+          const id = String(item.id);
+          if (!byId.has(id)) changed = true;
+          byId.set(id, item);
         }
         return changed ? [...byId.values()] : prev;
       });
-    });
+    };
+    if (immediate) apply();
+    else startTransition(apply);
   }, [rememberProductOrder]);
   const sellersFpRef = useRef(catalogFingerprint(
     seededExplore?.sellers?.length
@@ -708,6 +710,7 @@ export default function ExploreScreen({ navigation, route }) {
 
   const [catPending, startCatTransition] = useTransition();
   const [pendingCategory, setPendingCategory] = useState(null);
+  const [loadedProductCategories, setLoadedProductCategories] = useState(() => new Set());
 
   const handleCategoryChange = useCallback((label) => {
     skipEnter.current = true;
@@ -921,12 +924,20 @@ export default function ExploreScreen({ navigation, route }) {
         params.lng = userCoords.lng;
       }
       const { data, error } = await api.getListings(params);
-      if (cancelled || error || !data?.listings) return;
+      if (cancelled) return;
 
-      if (!productPagingRef.current.has(activeCategory)) {
-        productPagingRef.current.set(activeCategory, { page: 1, hasMore: Boolean(data.hasMore) });
+      if (!error && data?.listings) {
+        if (!productPagingRef.current.has(activeCategory)) {
+          productPagingRef.current.set(activeCategory, { page: 1, hasMore: Boolean(data.hasMore) });
+        }
+        mergeProducts(data.listings, activeCategory, true, true);
       }
-      mergeProducts(data.listings, activeCategory, true);
+      setLoadedProductCategories((prev) => {
+        if (prev.has(activeCategory)) return prev;
+        const next = new Set(prev);
+        next.add(activeCategory);
+        return next;
+      });
     })();
 
     return () => {
@@ -1540,6 +1551,12 @@ export default function ExploreScreen({ navigation, route }) {
 
   const sellerCategoryLoading =
     activeTab === 'sellers' && !isAll && !searchActive && categorySellers[activeCategory] === undefined;
+  const categoryProductsLoading =
+    activeTab === 'products' &&
+    !isAll &&
+    !searchActive &&
+    !loadedProductCategories.has(activeCategory) &&
+    filteredProducts.length === 0;
 
   const sellerBlocks = searchActive ? [
     {
@@ -1732,7 +1749,7 @@ export default function ExploreScreen({ navigation, route }) {
                     <Text style={styles.clearLinkText}>{t('exploreScreen.clear')}</Text>
                   </Pressable>
                 </View>
-              ) : activeFilterCount > 0 && !searchBusy ? (
+              ) : activeFilterCount > 0 && !searchBusy && !categoryProductsLoading ? (
                 <View style={styles.resultsBar}>
                   <Text style={styles.resultsTitle}>{t('exploreScreen.resultsCount', { count: filteredProducts.length })}</Text>
                   <Pressable style={styles.clearLink} onPress={clearFilters} hitSlop={8}>
@@ -1795,7 +1812,7 @@ export default function ExploreScreen({ navigation, route }) {
                   />
                 ) : activeTab === 'products' ? (
                   <View>
-                    {itemsLoading && filteredProducts.length === 0 ? (
+                    {(itemsLoading || categoryProductsLoading) && filteredProducts.length === 0 ? (
                       <View style={styles.productGrid}>
                         {[0, 1, 2, 3].map((i) => (
                           <ProductCardSkeleton key={i} width={productCardWidth} compact />

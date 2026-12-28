@@ -763,7 +763,15 @@
     "scheduleAllApply": "Apply this time to all drafts",
     "scheduleAllDoneTitle": "Schedule saved",
     "scheduleAllDoneBody": "All drafts will go live {{when}} after you publish them.",
-    "scheduleAllCleared": "Schedule removed from all drafts."
+    "scheduleAllCleared": "Schedule removed from all drafts.",
+    "fillMissing": "Fill missing with AI",
+    "fillAllMissing": "Check all drafts and fill missing",
+    "fillNeedPhoto": "Add a photo first so AI can check this draft.",
+    "fillMissingDone": "Missing details were filled.",
+    "fillMissingLeft": "AI checked again. Some fields are still empty — fill them by hand.",
+    "fillMissingNone": "Every draft already has the AI details.",
+    "fillAllDoneTitle": "AI check finished",
+    "fillAllDoneBody": "{{checked}} drafts checked, {{filled}} updated, {{failed}} could not be filled."
   },
   "shopBulk": {
     "title": "Bulk import",

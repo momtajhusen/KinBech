@@ -763,7 +763,15 @@
     "scheduleAllApply": "यह समय सभी ड्राफ्ट पर लगाएँ",
     "scheduleAllDoneTitle": "शेड्यूल सेव हो गया",
     "scheduleAllDoneBody": "पब्लिश के बाद सभी ड्राफ्ट {{when}} पर लाइव होंगे।",
-    "scheduleAllCleared": "सभी ड्राफ्ट से शेड्यूल हटा दिया गया।"
+    "scheduleAllCleared": "सभी ड्राफ्ट से शेड्यूल हटा दिया गया।",
+    "fillMissing": "AI से खाली फ़ील्ड भरें",
+    "fillAllMissing": "सभी ड्राफ्ट जाँचकर खाली फ़ील्ड भरें",
+    "fillNeedPhoto": "AI जाँच के लिए पहले फोटो जोड़ें।",
+    "fillMissingDone": "खाली डिटेल भर दी गईं।",
+    "fillMissingLeft": "AI ने फिर जाँचा। कुछ फ़ील्ड अभी खाली हैं — हाथ से भरें।",
+    "fillMissingNone": "सभी ड्राफ्ट में AI डिटेल पहले से हैं।",
+    "fillAllDoneTitle": "AI जाँच पूरी",
+    "fillAllDoneBody": "{{checked}} ड्राफ्ट जाँचे, {{filled}} अपडेट हुए, {{failed}} नहीं भर सके।"
   },
   "shopBulk": {
     "title": "एक साथ इम्पोर्ट",

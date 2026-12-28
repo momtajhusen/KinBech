@@ -573,6 +573,7 @@
   },
   "groupBuy": {
     "badge": "GROUP BUY",
+    "chip": "Group buy",
     "beFirst": "No one has joined yet. Be the first!",
     "buyer": "Buyer",
     "buyerFootnote": "The seller can cancel your request before it locks. You only pay after the group forms.",

@@ -16,13 +16,21 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Icon from '../components/Icon';
 import EmptyState from '../components/EmptyState';
 import ScheduleListingPicker, { formatScheduleTime, isFutureSchedule } from '../components/ScheduleListingPicker';
+import SearchWordsField from '../components/SearchWordsField';
 import { api } from '../services/api';
 import { draftFormReady, draftHasPrice, publishShopDraft } from '../services/publishShopDraft';
-import { startListingDraftWorker } from '../services/listingDraftWorker';
+import {
+  draftNeedsAiFill,
+  refillListingDraft,
+  refillMissingListingDrafts,
+  startListingDraftWorker,
+} from '../services/listingDraftWorker';
+import { useCategories } from '../utils/categories';
 import { resolveMediaUrl } from '../utils/listing';
 import {
   applyScheduleToDrafts,
   attachDraftPhotos,
+  getListingDraft,
   loadListingDrafts,
   removeListingDraft,
   subscribeListingDrafts,
@@ -61,6 +69,7 @@ function emptyForm(form) {
     stock: form?.stock != null && String(form.stock) !== '' ? String(form.stock) : '',
     brand: form?.brand || '',
     sku: form?.sku || '',
+    originalPrice: form?.originalPrice != null && String(form.originalPrice) !== '' ? String(form.originalPrice) : '',
     scheduledAt: form?.scheduledAt || '',
   };
 }
@@ -80,8 +89,12 @@ export default function ShopDraftsScreen({ navigation }) {
   const [shop, setShop] = useState(null);
   const [bulkSchedule, setBulkSchedule] = useState(null);
   const [applyingSchedule, setApplyingSchedule] = useState(false);
+  const [refillingId, setRefillingId] = useState('');
+  const [refillingAll, setRefillingAll] = useState(false);
   const saveTimers = useRef({});
+  const dirtyRef = useRef({});
   const online = useIsOnline();
+  const categories = useCategories('product');
 
   useEffect(() => subscribeListingDrafts(setDrafts), []);
 
@@ -103,21 +116,39 @@ export default function ShopDraftsScreen({ navigation }) {
     [drafts, edits]
   );
 
-  const formOf = (draft) => edits[draft.id] || emptyForm(draft.form);
+  const formOf = (draft) => {
+    const saved = emptyForm(draft.form);
+    const edit = edits[draft.id];
+    const dirty = dirtyRef.current[draft.id];
+    if (!edit || !dirty) return saved;
+    const next = { ...saved };
+    Object.keys(dirty).forEach((key) => {
+      if (dirty[key] && edit[key] !== undefined) next[key] = edit[key];
+    });
+    return next;
+  };
 
   const persistForm = useCallback(async (draft, form) => {
-    const nextStatus = isPending(draft.status)
-      ? draft.status
-      : draftFormReady(form)
+    const latest = getListingDraft(draft.id) || draft;
+    const saved = emptyForm(latest.form);
+    const dirty = dirtyRef.current[draft.id] || {};
+    const merged = { ...saved };
+    Object.keys(dirty).forEach((key) => {
+      if (dirty[key] && form[key] !== undefined) merged[key] = form[key];
+    });
+    const nextStatus = isPending(latest.status)
+      ? latest.status
+      : draftFormReady(merged)
         ? 'ready'
-        : draft.status === 'failed'
+        : latest.status === 'failed'
           ? 'failed'
-          : draft.status;
-    const nextForm = { ...form, description: descriptionWithSpecs(form.description, form.specs) };
+          : latest.status;
+    const nextForm = { ...merged, description: descriptionWithSpecs(merged.description, merged.specs) };
     await updateListingDraft(draft.id, { form: nextForm, status: nextStatus });
   }, []);
 
   const patchForm = (draft, key, value) => {
+    dirtyRef.current[draft.id] = { ...(dirtyRef.current[draft.id] || {}), [key]: true };
     const next = { ...formOf(draft), [key]: value };
     setEdits((current) => ({ ...current, [draft.id]: next }));
     clearTimeout(saveTimers.current[draft.id]);
@@ -193,6 +224,64 @@ export default function ShopDraftsScreen({ navigation }) {
     }
     setPublishingAll(false);
     Alert.alert(t('shopDraft.publishAllDoneTitle'), t('shopDraft.publishAllDoneBody', { posted, failed }));
+  };
+
+  const refillOne = async (draft) => {
+    if (refillingId || refillingAll) return;
+    if (!online) {
+      Alert.alert(t('shopDraft.offlineSaving'));
+      return;
+    }
+    if (!draft.photoUris?.length) {
+      Alert.alert(t('shopDraft.fillNeedPhoto'));
+      return;
+    }
+    if (isPending(draft.status)) {
+      Alert.alert(t('shopDraft.waitForAi'));
+      return;
+    }
+    await persistForm(draft, formOf(draft));
+    setRefillingId(draft.id);
+    const result = await refillListingDraft(draft.id);
+    setRefillingId('');
+    dirtyRef.current[draft.id] = {};
+    setEdits((current) => {
+      const next = { ...current };
+      delete next[draft.id];
+      return next;
+    });
+    if (result.error === 'offline') Alert.alert(t('shopDraft.offlineSaving'));
+    else if (result.missing?.length) Alert.alert(t('shopDraft.fillMissingLeft'));
+    else Alert.alert(t('shopDraft.fillMissingDone'));
+  };
+
+  const refillAllMissing = async () => {
+    if (refillingAll || refillingId) return;
+    if (!online) {
+      Alert.alert(t('shopDraft.offlineSaving'));
+      return;
+    }
+    const targets = drafts.filter((draft) => !isPending(draft.status) && draftNeedsAiFill(draft));
+    if (!targets.length) {
+      Alert.alert(t('shopDraft.fillMissingNone'));
+      return;
+    }
+    for (const draft of targets) {
+      await persistForm(draft, formOf(draft));
+    }
+    setRefillingAll(true);
+    const result = await refillMissingListingDrafts();
+    setRefillingAll(false);
+    dirtyRef.current = {};
+    setEdits({});
+    if (result.error === 'offline') {
+      Alert.alert(t('shopDraft.offlineSaving'));
+      return;
+    }
+    Alert.alert(
+      t('shopDraft.fillAllDoneTitle'),
+      t('shopDraft.fillAllDoneBody', { filled: result.filled || 0, failed: result.failed || 0, checked: result.checked || 0 })
+    );
   };
 
   const applyBulkSchedule = async () => {
@@ -273,6 +362,21 @@ export default function ShopDraftsScreen({ navigation }) {
           </View>
 
           <Pressable
+            style={[styles.fillAllBtn, (refillingAll || !online) && styles.btnOff]}
+            onPress={refillAllMissing}
+            disabled={refillingAll || Boolean(refillingId) || !online}
+          >
+            {refillingAll ? (
+              <ActivityIndicator color={colors.primary} />
+            ) : (
+              <>
+                <Icon name="refresh" size={18} color={colors.primary} />
+                <Text style={styles.fillAllText}>{t('shopDraft.fillAllMissing')}</Text>
+              </>
+            )}
+          </Pressable>
+
+          <Pressable
             style={[styles.publishAllBtn, (!readyDrafts.length || publishingAll) && styles.btnOff]}
             onPress={publishAll}
             disabled={!readyDrafts.length || publishingAll}
@@ -295,6 +399,7 @@ export default function ShopDraftsScreen({ navigation }) {
             const open = openId === draft.id;
             const form = formOf(draft);
             const canPublish = !draft.checkNeeded && !pending && draftHasPrice(form) && draftFormReady(form) && Boolean(draft.photoUris?.length);
+            const needsFill = draftNeedsAiFill(draft);
             return (
               <View
                 key={draft.id}
@@ -304,52 +409,71 @@ export default function ShopDraftsScreen({ navigation }) {
                   draft.status === 'failed' && styles.cardFailed,
                 ]}
               >
-                <Pressable style={styles.cardHead} onPress={() => setOpenId(open ? null : draft.id)}>
-                  {cover ? (
-                    <Image source={{ uri: resolveMediaUrl(cover) }} style={styles.thumb} />
-                  ) : (
-                    <View style={[styles.thumb, styles.thumbEmpty]}>
-                      <Icon name="image-outline" size={20} color={colors.textMuted} />
-                    </View>
-                  )}
-                  <View style={styles.copy}>
-                    <Text style={styles.title} numberOfLines={1}>
-                      {form.title || t('shopDraft.untitled')}
-                    </Text>
-                    <Text style={styles.meta} numberOfLines={1}>
-                      {form.price
-                        ? t('shopDraft.priceLine', { price: form.price })
-                        : t('shopDraft.photosLine', { count: draft.photoUris?.length || 0 })}
-                    </Text>
-                    {form.scheduledAt ? (
-                      <Text style={styles.meta} numberOfLines={1}>
-                        {t('scheduleListing.goesLive', { when: formatScheduleTime(form.scheduledAt) })}
+                <View style={styles.cardHead}>
+                  <Pressable style={styles.cardHeadMain} onPress={() => setOpenId(open ? null : draft.id)}>
+                    {cover ? (
+                      <Image source={{ uri: resolveMediaUrl(cover) }} style={styles.thumb} />
+                    ) : (
+                      <View style={[styles.thumb, styles.thumbEmpty]}>
+                        <Icon name="image-outline" size={20} color={colors.textMuted} />
+                      </View>
+                    )}
+                    <View style={styles.copy}>
+                      <Text style={styles.title} numberOfLines={1}>
+                        {form.title || t('shopDraft.untitled')}
                       </Text>
-                    ) : null}
-                    {draft.checkNeeded ? (
-                      <Text style={styles.meta}>{t('shopDraft.checkTag')}{draft.checkReason ? ` · ${draft.checkReason}` : ''}</Text>
-                    ) : null}
-                    <View style={styles.statusRow}>
-                      {pending ? <ActivityIndicator size="small" color={colors.warning} /> : null}
-                      <View style={[styles.pill, pending ? styles.pillPending : styles.pillReady, draft.status === 'failed' && styles.pillFailed]}>
-                        <Text style={[styles.pillText, pending ? styles.pillTextPending : styles.pillTextReady]}>
-                          {pending ? t('shopDraft.badgePending') : t('shopDraft.badgeReady')}
+                      <Text style={styles.meta} numberOfLines={1}>
+                        {form.price
+                          ? t('shopDraft.priceLine', { price: form.price })
+                          : t('shopDraft.photosLine', { count: draft.photoUris?.length || 0 })}
+                      </Text>
+                      {form.scheduledAt ? (
+                        <Text style={styles.meta} numberOfLines={1}>
+                          {t('scheduleListing.goesLive', { when: formatScheduleTime(form.scheduledAt) })}
+                        </Text>
+                      ) : null}
+                      {draft.checkNeeded ? (
+                        <Text style={styles.meta}>{t('shopDraft.checkTag')}{draft.checkReason ? ` · ${draft.checkReason}` : ''}</Text>
+                      ) : null}
+                      <View style={styles.statusRow}>
+                        {pending ? <ActivityIndicator size="small" color={colors.warning} /> : null}
+                        <View style={[styles.pill, pending ? styles.pillPending : styles.pillReady, draft.status === 'failed' && styles.pillFailed]}>
+                          <Text style={[styles.pillText, pending ? styles.pillTextPending : styles.pillTextReady]}>
+                            {pending ? t('shopDraft.badgePending') : t('shopDraft.badgeReady')}
+                          </Text>
+                        </View>
+                        <Text
+                          style={[
+                            styles.status,
+                            draft.status === 'ready' && styles.statusReady,
+                            draft.status === 'failed' && styles.statusFailed,
+                            pending && styles.statusPending,
+                          ]}
+                        >
+                          {statusLabel(draft.status, t, online)}
                         </Text>
                       </View>
-                      <Text
-                        style={[
-                          styles.status,
-                          draft.status === 'ready' && styles.statusReady,
-                          draft.status === 'failed' && styles.statusFailed,
-                          pending && styles.statusPending,
-                        ]}
-                      >
-                        {statusLabel(draft.status, t, online)}
-                      </Text>
                     </View>
-                  </View>
-                  <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
-                </Pressable>
+                  </Pressable>
+                  {needsFill && !pending ? (
+                    <Pressable
+                      onPress={() => refillOne(draft)}
+                      hitSlop={8}
+                      disabled={Boolean(refillingId) || refillingAll || !online}
+                      style={styles.headRefresh}
+                      accessibilityLabel={t('shopDraft.fillMissing')}
+                    >
+                      {refillingId === draft.id ? (
+                        <ActivityIndicator size="small" color={colors.primary} />
+                      ) : (
+                        <Icon name="refresh" size={18} color={colors.primary} />
+                      )}
+                    </Pressable>
+                  ) : null}
+                  <Pressable onPress={() => setOpenId(open ? null : draft.id)} hitSlop={8}>
+                    <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
+                  </Pressable>
+                </View>
 
                 {open ? (
                   <View style={styles.form}>
@@ -388,73 +512,125 @@ export default function ShopDraftsScreen({ navigation }) {
                       value={form.scheduledAt ? new Date(form.scheduledAt) : null}
                       onChange={(date) => patchForm(draft, 'scheduledAt', date ? date.toISOString() : '')}
                     />
-                    {pending ? (
-                      <Text style={styles.waitText}>{t('shopDraft.waitForAi')}</Text>
-                    ) : (
-                      <>
-                        <Field
-                          label={t('postListing.productTitle')}
-                          value={form.title}
-                          onChangeText={(text) => patchForm(draft, 'title', text)}
-                          styles={styles}
-                          colors={colors}
-                        />
-                        <Field
-                          label={t('postListing.description')}
-                          value={form.description}
-                          onChangeText={(text) => patchForm(draft, 'description', text)}
-                          multiline
-                          styles={styles}
-                          colors={colors}
-                        />
-                        <Field
-                          label={t('shopDraft.specs')}
-                          value={form.specs}
-                          onChangeText={(text) => patchForm(draft, 'specs', text)}
-                          multiline
-                          styles={styles}
-                          colors={colors}
-                        />
-                        <Field
-                          label={t('postListing.category')}
-                          value={form.category}
-                          onChangeText={(text) => patchForm(draft, 'category', text)}
-                          styles={styles}
-                          colors={colors}
-                        />
-                        <Text style={styles.fieldLabel}>{t('postListing.condition')}</Text>
-                        <View style={styles.condRow}>
-                          {CONDITIONS.map((cond) => {
-                            const on = form.condition === cond;
-                            return (
-                              <Pressable
-                                key={cond}
-                                style={[styles.condChip, on && styles.condChipOn]}
-                                onPress={() => patchForm(draft, 'condition', cond)}
-                              >
-                                <Text style={[styles.condText, on && styles.condTextOn]}>
-                                  {t(`postListing.conditions.${cond}`, { defaultValue: cond })}
-                                </Text>
-                              </Pressable>
-                            );
-                          })}
-                        </View>
-                        <Field
-                          label={t('postListing.brand')}
-                          value={form.brand}
-                          onChangeText={(text) => patchForm(draft, 'brand', text)}
-                          styles={styles}
-                          colors={colors}
-                        />
-                        <Pressable style={styles.saveBtn} onPress={() => saveDraft(draft)} disabled={savingId === draft.id}>
-                          {savingId === draft.id ? (
-                            <ActivityIndicator color={colors.primary} />
-                          ) : (
-                            <Text style={styles.saveText}>{t('shopDraft.saveDraft')}</Text>
-                          )}
-                        </Pressable>
-                      </>
-                    )}
+                    {pending ? <Text style={styles.waitText}>{t('shopDraft.waitForAi')}</Text> : null}
+                    <Field
+                      label={t('postListing.productTitle')}
+                      value={form.title}
+                      onChangeText={(text) => patchForm(draft, 'title', text)}
+                      styles={styles}
+                      colors={colors}
+                    />
+                    <Field
+                      label={t('postListing.description')}
+                      value={form.description}
+                      onChangeText={(text) => patchForm(draft, 'description', text)}
+                      multiline
+                      styles={styles}
+                      colors={colors}
+                    />
+                    <Field
+                      label={t('shopDraft.specs')}
+                      value={form.specs}
+                      onChangeText={(text) => patchForm(draft, 'specs', text)}
+                      multiline
+                      styles={styles}
+                      colors={colors}
+                    />
+                    <SearchWordsField
+                      words={form.searchWords}
+                      onChange={(words) => patchForm(draft, 'searchWords', words)}
+                    />
+                    <Text style={styles.fieldLabel}>{t('postListing.category')}</Text>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      keyboardShouldPersistTaps="handled"
+                      contentContainerStyle={styles.chipScroll}
+                    >
+                      {(categories || []).map((cat) => {
+                        const on = form.category === cat.label;
+                        return (
+                          <Pressable
+                            key={cat.label}
+                            style={[styles.condChip, on && styles.condChipOn]}
+                            onPress={() => patchForm(draft, 'category', cat.label)}
+                          >
+                            <Text style={[styles.condText, on && styles.condTextOn]}>{cat.label}</Text>
+                          </Pressable>
+                        );
+                      })}
+                    </ScrollView>
+                    {form.category && !(categories || []).some((cat) => cat.label === form.category) ? (
+                      <Field
+                        label={t('postListing.category')}
+                        value={form.category}
+                        onChangeText={(text) => patchForm(draft, 'category', text)}
+                        styles={styles}
+                        colors={colors}
+                      />
+                    ) : null}
+                    <Text style={styles.fieldLabel}>{t('postListing.condition')}</Text>
+                    <View style={styles.condRow}>
+                      {CONDITIONS.map((cond) => {
+                        const on = form.condition === cond;
+                        return (
+                          <Pressable
+                            key={cond}
+                            style={[styles.condChip, on && styles.condChipOn]}
+                            onPress={() => patchForm(draft, 'condition', cond)}
+                          >
+                            <Text style={[styles.condText, on && styles.condTextOn]}>
+                              {t(`postListing.conditions.${cond}`, { defaultValue: cond })}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                    <Field
+                      label={t('postListing.originalPrice')}
+                      value={form.originalPrice}
+                      onChangeText={(text) => patchForm(draft, 'originalPrice', text.replace(/[^\d]/g, ''))}
+                      keyboardType="numeric"
+                      styles={styles}
+                      colors={colors}
+                    />
+                    <Field
+                      label={t('postListing.brand')}
+                      value={form.brand}
+                      onChangeText={(text) => patchForm(draft, 'brand', text)}
+                      styles={styles}
+                      colors={colors}
+                    />
+                    <Field
+                      label={t('postListing.sku')}
+                      value={form.sku}
+                      onChangeText={(text) => patchForm(draft, 'sku', text)}
+                      styles={styles}
+                      colors={colors}
+                    />
+                    {needsFill && !pending ? (
+                      <Pressable
+                        style={styles.fillBtn}
+                        onPress={() => refillOne(draft)}
+                        disabled={Boolean(refillingId) || refillingAll || !online}
+                      >
+                        {refillingId === draft.id ? (
+                          <ActivityIndicator color={colors.primary} />
+                        ) : (
+                          <>
+                            <Icon name="refresh" size={16} color={colors.primary} />
+                            <Text style={styles.saveText}>{t('shopDraft.fillMissing')}</Text>
+                          </>
+                        )}
+                      </Pressable>
+                    ) : null}
+                    <Pressable style={styles.saveBtn} onPress={() => saveDraft(draft)} disabled={savingId === draft.id}>
+                      {savingId === draft.id ? (
+                        <ActivityIndicator color={colors.primary} />
+                      ) : (
+                        <Text style={styles.saveText}>{t('shopDraft.saveDraft')}</Text>
+                      )}
+                    </Pressable>
 
                     <View style={styles.cardActions}>
                       <Pressable
@@ -569,6 +745,18 @@ const createStyles = (colors) => ({
     backgroundColor: colors.surface,
   },
   bulkScheduleTitle: { fontSize: 14, fontWeight: '800', color: colors.text },
+  fillAllBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: colors.surface,
+  },
+  fillAllText: { fontSize: 14, fontWeight: '800', color: colors.primary },
   publishAllBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -597,7 +785,16 @@ const createStyles = (colors) => ({
   cardFailed: {
     borderColor: colors.error,
   },
-  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cardHeadMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headRefresh: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: `${colors.primary}14`,
+  },
   thumb: { width: 64, height: 64, borderRadius: 10, backgroundColor: colors.background },
   thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
   copy: { flex: 1, gap: 2 },
@@ -640,6 +837,18 @@ const createStyles = (colors) => ({
   condChipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   condText: { fontSize: 12, fontWeight: '700', color: colors.text },
   condTextOn: { color: colors.onPrimary },
+  chipScroll: { flexDirection: 'row', gap: 8, paddingVertical: 2 },
+  fillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: `${colors.primary}10`,
+  },
   saveBtn: {
     alignItems: 'center',
     paddingVertical: 10,

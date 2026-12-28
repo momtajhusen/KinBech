@@ -7,7 +7,7 @@ const {
   withDangerousMod,
 } = require('expo/config-plugins');
 
-const COLOR = '#047857';
+const COLOR = '#087A3C';
 const DENSITIES = [
   ['drawable-mdpi', 'notification_icon-mdpi.png'],
   ['drawable-hdpi', 'notification_icon-hdpi.png'],

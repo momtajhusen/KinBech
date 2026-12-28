@@ -60,6 +60,7 @@ export async function publishShopDraft(draftId, { shopId, confirmDuplicate = tru
     stock: Number(form.stock) || 1,
     brand: String(form.brand || '').trim(),
     sku: String(form.sku || '').trim(),
+    originalPrice: digits(form.originalPrice) ? Number(digits(form.originalPrice)) : null,
     hasVariants: false,
     aiPhotoKeys: draft.photoKeys || [],
     ...(draft.imageFlag ? { imageFlag: draft.imageFlag } : {}),

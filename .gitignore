@@ -38,6 +38,9 @@ yarn-error.*
 # uploads
 Backend/uploads/
 
+# Play upload keystore and related secrets
+/keystore/
+
 # local secrets / noisy artifacts
 Mobile/build-release.log
 *.local.ssh

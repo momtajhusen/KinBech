@@ -663,12 +663,6 @@ export default function ItemDetailScreen({ navigation, route }) {
             isOwner={Boolean(user?.id && item.sellerId && String(user.id) === String(item.sellerId))}
           />
 
-          <GroupBuyBanner
-            listing={listing}
-            navigation={navigation}
-            isOwner={Boolean(user?.id && item.sellerId && String(user.id) === String(item.sellerId))}
-          />
-
           <View style={styles.metaRow}>
             <View style={styles.metaPlace}>
               <Icon name="location" size={15} color={colors.icon} />
@@ -682,44 +676,44 @@ export default function ItemDetailScreen({ navigation, route }) {
             <Text style={styles.metaTime}>{item.posted}</Text>
           </View>
 
-          <View
-
-          >
+          <View>
             {/* Individual Seller Card */}
             {listing.sellerType === 'individual' && (
               <Pressable
                 style={styles.sellerCard}
                 onPress={() => navigation.navigate(ROUTES.SELLER_PROFILE, { seller: item.sellerData })}
+                accessibilityRole="button"
+                accessibilityLabel={t('item.viewProfile')}
               >
                 <View style={styles.sellerAvatar}>
                   {item.sellerData?.avatarUrl ? (
                     <Image source={{ uri: item.sellerData.avatarUrl }} style={styles.sellerAvatarImage} />
                   ) : (
-                    <Icon name="person" size={26} color={colors.onGradient} />
+                    <Icon name="person" size={18} color={colors.onGradient} />
                   )}
                 </View>
                 <View style={styles.sellerInfo}>
-                  <Text style={styles.sellerName}>{item.seller}</Text>
-                  {sellerPhone ? (
+                  <View style={styles.sellerNameRow}>
+                    <Text style={styles.sellerName} numberOfLines={1}>{item.seller}</Text>
+                    <View style={styles.shopTag}>
+                      <Text style={styles.shopTagText}>{t('item.individual')}</Text>
+                    </View>
+                  </View>
+                  {sellerTrustLine ? (
+                    <Text style={styles.sellerTrustText} numberOfLines={1}>{sellerTrustLine}</Text>
+                  ) : sellerPhone ? (
                     <View style={styles.sellerMetaRow}>
-                      <Icon name="call" size={14} color={colors.success} />
+                      <Icon name="call" size={12} color={colors.success} />
                       <Text style={styles.sellerMetaText} numberOfLines={1}>
                         {sellerPhone}
                       </Text>
                     </View>
                   ) : null}
-                  {sellerTrustLine ? (
-                    <Text style={styles.sellerTrustText} numberOfLines={1}>{sellerTrustLine}</Text>
-                  ) : null}
                 </View>
-                <View style={styles.shopSide}>
-                  <View style={styles.shopTag}>
-                    <Text style={styles.shopTagText}>{t('item.individual')}</Text>
-                  </View>
-                  <View style={styles.viewProfileRow}>
-                    <Text style={styles.viewProfile}>{t('item.viewProfile')}</Text>
-                    <Icon name="chevron-forward" size={16} color={colors.link} />
-                  </View>
+                <View style={styles.profileBtn}>
+                  <Icon name="person-outline" size={14} color={colors.link} />
+                  <Text style={styles.viewProfile} numberOfLines={1}>{t('item.profileShort')}</Text>
+                  <Icon name="chevron-forward" size={13} color={colors.link} />
                 </View>
               </Pressable>
             )}
@@ -729,43 +723,44 @@ export default function ItemDetailScreen({ navigation, route }) {
               <Pressable
                 style={styles.shopCard}
                 onPress={() => navigation.navigate(ROUTES.SHOP_PROFILE, { shopId: listing.shopId._id || listing.shopId.id || listing.shopId })}
+                accessibilityRole="button"
+                accessibilityLabel={t('item.viewStore')}
               >
                 <View style={styles.shopLogo}>
                   {listing.shopId?.logo ? (
                     <Image source={{ uri: resolveMediaUrl(listing.shopId.logo) }} style={styles.sellerAvatarImage} />
                   ) : (
-                    <Icon name="storefront" size={22} color={colors.icon} />
+                    <Icon name="storefront" size={18} color={colors.icon} />
                   )}
                 </View>
                 <View style={styles.sellerInfo}>
-                  <Text style={styles.sellerName} numberOfLines={1}>{listing.shopId?.name || t('item.fallbackShop')}</Text>
-                  {listing.shopId?.tagline ? (
+                  <View style={styles.sellerNameRow}>
+                    <Text style={styles.sellerName} numberOfLines={1}>{listing.shopId?.name || t('item.fallbackShop')}</Text>
+                    <View style={styles.shopTag}>
+                      <Text style={styles.shopTagText}>{t('item.store')}</Text>
+                    </View>
+                  </View>
+                  {shopTrustLine ? (
+                    <Text style={[styles.sellerTrustText, listing.stockState === 'out_of_stock' && { color: colors.deleteRed }]} numberOfLines={1}>
+                      {shopTrustLine}
+                    </Text>
+                  ) : listing.shopId?.tagline ? (
                     <Text style={styles.shopTagline} numberOfLines={1}>
                       {listing.shopId.tagline}
                     </Text>
-                  ) : null}
-                  {shopPhone ? (
+                  ) : shopPhone ? (
                     <View style={styles.sellerMetaRow}>
-                      <Icon name="call" size={13} color={colors.success} />
+                      <Icon name="call" size={12} color={colors.success} />
                       <Text style={styles.sellerMetaText} numberOfLines={1}>
                         {shopPhone}
                       </Text>
                     </View>
                   ) : null}
-                  {shopTrustLine ? (
-                    <Text style={[styles.sellerTrustText, listing.stockState === 'out_of_stock' && { color: colors.deleteRed }]} numberOfLines={1}>
-                      {shopTrustLine}
-                    </Text>
-                  ) : null}
                 </View>
-                <View style={styles.shopSide}>
-                  <View style={styles.shopTag}>
-                    <Text style={styles.shopTagText}>{t('item.store')}</Text>
-                  </View>
-                  <View style={styles.viewProfileRow}>
-                    <Text style={styles.viewProfile}>{t('item.viewStore')}</Text>
-                    <Icon name="chevron-forward" size={16} color={colors.link} />
-                  </View>
+                <View style={styles.profileBtn}>
+                  <Icon name="storefront-outline" size={14} color={colors.link} />
+                  <Text style={styles.viewProfile} numberOfLines={1}>{t('item.storeShort')}</Text>
+                  <Icon name="chevron-forward" size={13} color={colors.link} />
                 </View>
               </Pressable>
             )}
@@ -775,69 +770,71 @@ export default function ItemDetailScreen({ navigation, route }) {
               <Pressable
                 style={styles.sellerCard}
                 onPress={() => navigation.navigate(ROUTES.SELLER_PROFILE, { seller: item.sellerData })}
+                accessibilityRole="button"
+                accessibilityLabel={t('item.viewProfile')}
               >
                 <View style={styles.sellerAvatar}>
                   {item.sellerData?.avatarUrl ? (
                     <Image source={{ uri: item.sellerData.avatarUrl }} style={styles.sellerAvatarImage} />
                   ) : (
-                    <Icon name="person" size={26} color={colors.onGradient} />
+                    <Icon name="person" size={18} color={colors.onGradient} />
                   )}
                 </View>
                 <View style={styles.sellerInfo}>
-                  <Text style={styles.sellerName}>{item.seller}</Text>
-                  {sellerPhone ? (
+                  <View style={styles.sellerNameRow}>
+                    <Text style={styles.sellerName} numberOfLines={1}>{item.seller}</Text>
+                    <View style={styles.shopTag}>
+                      <Text style={styles.shopTagText}>{t('item.individual')}</Text>
+                    </View>
+                  </View>
+                  {sellerTrustLine ? (
+                    <Text style={styles.sellerTrustText} numberOfLines={1}>{sellerTrustLine}</Text>
+                  ) : sellerPhone ? (
                     <View style={styles.sellerMetaRow}>
-                      <Icon name="call" size={14} color={colors.success} />
+                      <Icon name="call" size={12} color={colors.success} />
                       <Text style={styles.sellerMetaText} numberOfLines={1}>
                         {sellerPhone}
                       </Text>
                     </View>
                   ) : null}
-                  {sellerTrustLine ? (
-                    <Text style={styles.sellerTrustText} numberOfLines={1}>{sellerTrustLine}</Text>
-                  ) : null}
                 </View>
-                <View style={styles.shopSide}>
-                  <View style={styles.shopTag}>
-                    <Text style={styles.shopTagText}>{t('item.individual')}</Text>
-                  </View>
-                  <View style={styles.viewProfileRow}>
-                    <Text style={styles.viewProfile}>{t('item.viewProfile')}</Text>
-                    <Icon name="chevron-forward" size={16} color={colors.link} />
-                  </View>
+                <View style={styles.profileBtn}>
+                  <Icon name="person-outline" size={14} color={colors.link} />
+                  <Text style={styles.viewProfile} numberOfLines={1}>{t('item.profileShort')}</Text>
+                  <Icon name="chevron-forward" size={13} color={colors.link} />
                 </View>
               </Pressable>
             )}
-            {(listing.seller?._id || listing.seller?.id || listing.seller || item.sellerData?._id || item.sellerData?.id) ? (
-              <Pressable
-                style={{
-                  marginTop: 10,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 8,
-                  paddingVertical: 11,
-                  borderRadius: 12,
-                  backgroundColor: `${colors.primary}14`,
-                  borderWidth: 1,
-                  borderColor: `${colors.primary}40`,
-                }}
-                onPress={() =>
-                  navigation.navigate(ROUTES.SHOWROOM, {
-                    sellerId:
-                      listing.seller?._id ||
-                      listing.seller?.id ||
-                      (typeof listing.seller === 'string' ? listing.seller : null) ||
-                      item.sellerData?._id ||
-                      item.sellerData?.id,
-                  })
-                }
-              >
-                <Icon name="storefront-outline" size={17} color={colors.primary} />
-                <Text style={{ fontSize: 14, fontWeight: '800', color: colors.primary }}>{t('showroom.visitShop')}</Text>
-                <Icon name="chevron-forward" size={15} color={colors.primary} />
-              </Pressable>
-            ) : null}
+            <GroupBuyBanner
+              listing={listing}
+              navigation={navigation}
+              isOwner={Boolean(user?.id && item.sellerId && String(user.id) === String(item.sellerId))}
+              sibling={
+                listing.seller?._id || listing.seller?.id || listing.seller || item.sellerData?._id || item.sellerData?.id ? (
+                  <Pressable
+                    style={styles.visitShopBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('showroom.visitShop')}
+                    onPress={() =>
+                      navigation.navigate(ROUTES.SHOWROOM, {
+                        sellerId:
+                          listing.seller?._id ||
+                          listing.seller?.id ||
+                          (typeof listing.seller === 'string' ? listing.seller : null) ||
+                          item.sellerData?._id ||
+                          item.sellerData?.id,
+                      })
+                    }
+                  >
+                    <View style={styles.visitShopIcon}>
+                      <Icon name="storefront-outline" size={15} color={colors.primary} />
+                    </View>
+                    <Text style={styles.visitShopText} numberOfLines={1}>{t('showroom.visitShop')}</Text>
+                    <Icon name="chevron-forward" size={14} color={colors.primary} />
+                  </Pressable>
+                ) : null
+              }
+            />
           </View>
 
           <View
@@ -1382,25 +1379,26 @@ const createStyles = (colors) => ({
   sellerCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 18,
-    padding: 14,
-    gap: 12,
-    borderRadius: 16,
+    marginTop: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    gap: 8,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border,
   },
   sellerAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
   sellerTrustText: {
-    marginTop: 3,
-    fontSize: 12,
+    marginTop: 1,
+    fontSize: 11,
     fontWeight: '600',
     color: colors.textSecondary,
   },
@@ -1411,35 +1409,32 @@ const createStyles = (colors) => ({
   shopCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 18,
-    padding: 12,
-    borderRadius: 16,
+    marginTop: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    gap: 12,
-  },
-  shopSide: {
-    alignSelf: 'stretch',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
+    gap: 8,
   },
   shopTag: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
+    flexShrink: 0,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 5,
     backgroundColor: colors.primarySoft || `${colors.primary}18`,
   },
   shopTagText: {
-    fontSize: 9,
+    fontSize: 8,
     fontWeight: '800',
-    letterSpacing: 0.4,
+    letterSpacing: 0.3,
     color: colors.primary,
   },
   shopLogo: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     backgroundColor: colors.pastelGreen,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1447,16 +1442,22 @@ const createStyles = (colors) => ({
   },
   shopTagline: {
     marginTop: 1,
-    fontSize: 12,
+    fontSize: 11,
     color: colors.textMuted,
   },
   sellerInfo: {
     flex: 1,
     minWidth: 0,
   },
+  sellerNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minWidth: 0,
+  },
   sellerName: {
     flexShrink: 1,
-    fontSize: 15,
+    fontSize: 13.5,
     fontWeight: '700',
     color: colors.text,
   },
@@ -1478,30 +1479,61 @@ const createStyles = (colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginTop: 3,
+    marginTop: 1,
   },
   sellerMetaText: {
     flexShrink: 1,
-    fontSize: 13,
+    fontSize: 11.5,
     fontWeight: '600',
     color: colors.textSecondary,
   },
-  viewProfileRow: {
+  profileBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-end',
     flexShrink: 0,
-    gap: 2,
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 10,
+    backgroundColor: `${colors.link}14`,
   },
   viewProfile: {
-    fontSize: 13,
+    flexShrink: 1,
+    fontSize: 11,
     fontWeight: '700',
     color: colors.link,
+  },
+  visitShopBtn: {
+    flex: 1,
+    minHeight: 38,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 12,
+    backgroundColor: `${colors.primary}14`,
+    borderWidth: 1,
+    borderColor: `${colors.primary}40`,
+  },
+  visitShopIcon: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: `${colors.primary}18`,
+  },
+  visitShopText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '800',
+    color: colors.primary,
   },
   divider: {
     height: 1,
     backgroundColor: colors.border,
-    marginVertical: 20,
+    marginVertical: 12,
   },
   sectionHeaderRow: {
     flexDirection: 'row',

@@ -70,6 +70,8 @@
     "store": "STORE",
     "viewProfile": "View Profile",
     "viewStore": "View Store",
+    "profileShort": "Profile",
+    "storeShort": "Store",
     "description": "Description",
     "safetyTitle": "Stay Safe with Each Other",
     "safetyBody": "Meet in public places and check the item before making payment.",
