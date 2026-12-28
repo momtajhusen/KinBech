@@ -1,4 +1,31 @@
 {
+  "appAbout": {
+    "title": "About",
+    "review": "Review KinBech",
+    "reviewHint": "Pick a suggestion or write your own on Play Store",
+    "sheetTitle": "Review KinBech",
+    "sheetHint": "Choose a star rating, then copy a suggestion or write your own review. Tap Review KinBech and paste it on Play Store.",
+    "copied": "Added and copied. Now tap Review KinBech and paste it.",
+    "openStore": "Open Play Store reviews",
+    "openFailed": "Couldn't open Play Store. Please try again.",
+    "close": "Close",
+    "copy": "Copy",
+    "copiedLabel": "Copied",
+    "copyFailed": "Couldn't copy. Please try again.",
+    "rating": "Your rating",
+    "starLabel": "{{stars}} of 5 stars",
+    "textPlaceholder": "Write your review",
+    "ratingRequired": "Please choose a star rating.",
+    "textRequired": "Please write or copy a review.",
+    "duplicate": "You have already given this review.",
+    "saveFailed": "Couldn't save your review. Please try again.",
+    "tones": {
+      "positive": "Positive",
+      "helpful": "Helpful",
+      "feature": "Feature praise",
+      "local": "Local"
+    }
+  },
   "alerts": {
     "pleaseWait": "Please wait...",
     "ok": "OK",

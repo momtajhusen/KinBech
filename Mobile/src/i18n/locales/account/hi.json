@@ -1,4 +1,31 @@
 {
+  "appAbout": {
+    "title": "ऐप के बारे में",
+    "review": "KinBech को रिव्यू दें",
+    "reviewHint": "सुझाव चुनें या Play Store पर खुद लिखें",
+    "sheetTitle": "KinBech को रिव्यू दें",
+    "sheetHint": "स्टार रेटिंग चुनें, फिर कोई सुझाव कॉपी करें या अपना रिव्यू लिखें। KinBech को रिव्यू दें दबाकर Play Store पर पेस्ट करें।",
+    "copied": "जोड़ दिया और कॉपी हो गया। अब KinBech को रिव्यू दें दबाकर पेस्ट करें।",
+    "openStore": "Play Store रिव्यू खोलें",
+    "openFailed": "Play Store नहीं खुल सका। फिर से कोशिश करें।",
+    "close": "बंद करें",
+    "copy": "कॉपी करें",
+    "copiedLabel": "कॉपी हो गया",
+    "copyFailed": "कॉपी नहीं हो सका। फिर से कोशिश करें।",
+    "rating": "आपकी रेटिंग",
+    "starLabel": "5 में से {{stars}} स्टार",
+    "textPlaceholder": "अपना रिव्यू लिखें",
+    "ratingRequired": "कृपया स्टार रेटिंग चुनें।",
+    "textRequired": "कृपया रिव्यू लिखें या कॉपी करें।",
+    "duplicate": "यह रिव्यू पहले से दिया जा चुका है।",
+    "saveFailed": "रिव्यू सेव नहीं हो सका। फिर से कोशिश करें।",
+    "tones": {
+      "positive": "सकारात्मक",
+      "helpful": "मददगार",
+      "feature": "फ़ीचर की तारीफ़",
+      "local": "लोकल"
+    }
+  },
   "alerts": {
     "pleaseWait": "कृपया इंतज़ार करें...",
     "ok": "ठीक है",

@@ -19,6 +19,7 @@ import { openItemDetail, ROUTES } from '../navigation/helpers';
 import { api } from '../services/api';
 import { withCached } from '../services/swrCache';
 import EmptyState from '../components/EmptyState';
+import AppAboutSection from '../components/AppAboutSection';
 import ProductCard, { compactCardLayout } from '../components/ProductCard';
 import LazyList, { LazyScrollProvider, useLazyScroll } from '../components/LazyList';
 import { ProductCardSkeleton } from '../components/SkeletonLoader';
@@ -449,6 +450,7 @@ export default function SellerProfileScreen({ navigation, route }) {
               <ActivityIndicator size="small" color={colors.primary} />
             </View>
           ) : null}
+          {isMe ? <AppAboutSection style={styles.appAbout} /> : null}
         </View>
       </ScrollView>
       </LazyScrollProvider>
@@ -599,6 +601,7 @@ const createStyles = (colors) => ({
     fontSize: 12,
     color: colors.textMuted,
   },
+  appAbout: { marginTop: 8 },
   body: {
     paddingHorizontal: 14,
     paddingTop: 12,

@@ -12,6 +12,7 @@ const reviewSchema = new mongoose.Schema(
     listing: { type: mongoose.Schema.Types.ObjectId, ref: 'Listing', required: true },
     rating: { type: Number, required: true, min: 1, max: 5 },
     review: { type: String, trim: true, maxLength: 500 },
+    reviewKey: { type: String },
     tags: [{ type: String }],
     status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
   },
@@ -20,6 +21,11 @@ const reviewSchema = new mongoose.Schema(
 
 // Ensure one review per user per listing
 reviewSchema.index({ reviewer: 1, listing: 1 }, { unique: true });
+// One copy of the same review text per reviewer
+reviewSchema.index(
+  { reviewer: 1, reviewKey: 1 },
+  { unique: true, partialFilterExpression: { reviewKey: { $gt: '' } }, name: 'one_review_text_per_reviewer' }
+);
 // Index for shop reviews
 reviewSchema.index({ shopId: 1, status: 1 });
 

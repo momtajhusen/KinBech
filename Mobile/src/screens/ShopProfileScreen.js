@@ -27,6 +27,7 @@ import { ProductCardSkeleton, Skeleton } from '../components/SkeletonLoader';
 import { isNearEnd } from '../utils/scroll';
 import { VoiceSearchToggle, useVoiceSearchBox } from '../components/VoiceHost';
 import EmptyState from '../components/EmptyState';
+import AppAboutSection from '../components/AppAboutSection';
 import ProductCard, { compactCardLayout } from '../components/ProductCard';
 import LazyList, { LazyScrollProvider, useLazyScroll } from '../components/LazyList';
 import { Ping, PressableScale, Reanimated, enterQuick } from '../components/Motion';
@@ -927,6 +928,7 @@ export default function ShopProfileScreen({ route, navigation }) {
         {renderTabs()}
         <View onLayout={(e) => setProductsTop(e.nativeEvent.layout.y)}>
           {tab === 'products' ? renderProducts() : tab === 'reviews' ? renderReviews() : renderAbout()}
+          {isOwner ? <AppAboutSection style={styles.appAbout} /> : null}
         </View>
       </Animated.ScrollView>
       </LazyScrollProvider>
@@ -1545,6 +1547,7 @@ const createStyles = (colors) => ({
     fontWeight: '800',
     color: colors.text,
   },
+  appAbout: { marginTop: 18, marginHorizontal: GRID_PADDING },
   aboutText: {
     fontSize: 14,
     lineHeight: 21,

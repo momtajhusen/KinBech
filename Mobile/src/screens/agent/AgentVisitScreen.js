@@ -455,6 +455,9 @@ export default function AgentVisitScreen({ navigation, route }) {
       {STEPS.filter((step) => !['consent', 'store_profile', 'items_20', 'interest_form', 'next_visit'].includes(step.key)).map((step) => (
         <View key={step.key} style={{ marginBottom: 12 }}>
           <Text style={{ color: colors.text, fontWeight: '600' }}>{t(`agent.step`, { n: step.n })} · {step.key}</Text>
+          {step.key === 'self_test' ? (
+            <Text style={{ color: colors.textMuted, marginVertical: 4 }}>{t('agent.selfTestReview')}</Text>
+          ) : null}
           {step.photo ? (
             <PressableScale onPress={() => takePhoto(step.key)}>
               <Text style={{ color: colors.primary }}>{done[step.key] ? '✓' : t('agent.takePhoto')}</Text>

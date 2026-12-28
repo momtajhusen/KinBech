@@ -4,6 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { PressableScale } from '../../components/Motion';
+import AppAboutSection from '../../components/AppAboutSection';
 import { api } from '../../services/api';
 import { useTheme } from '../../theme';
 import { startAgentVisitWorker } from '../../services/agentVisitWorker';
@@ -146,6 +147,8 @@ export default function AgentHomeScreen({ navigation }) {
           <Text style={{ color: colors.textMuted }}>{visit.shopName || visit.targetName}</Text>
         </PressableScale>
       )) : null}
+
+      <AppAboutSection style={{ marginTop: 6 }} />
     </ScrollView>
   );
 }

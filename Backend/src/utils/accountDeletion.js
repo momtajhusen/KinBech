@@ -7,6 +7,7 @@ const Wishlist = require('../models/Wishlist');
 const Notification = require('../models/Notification');
 const Session = require('../models/Session');
 const Review = require('../models/Review');
+const AppReview = require('../models/AppReview');
 const SupportTicket = require('../models/SupportTicket');
 const UserInterest = require('../models/UserInterest');
 const SellerScore = require('../models/SellerScore');
@@ -97,6 +98,7 @@ async function purgeUser(userId) {
   await UserInterest.deleteMany({ user: userId });
   await SellerScore.deleteMany({ user: userId });
   await LivePresence.deleteMany({ user: userId });
+  await AppReview.deleteMany({ user: userId });
   await Message.updateMany({ sender: userId, kind: 'text' }, { $set: { text: 'Message removed' } });
   await Message.updateMany(
     { sender: userId, kind: 'voice' },
@@ -155,7 +157,7 @@ const MESSAGE_EXPORT_LIMIT = 5000;
 /** Everything we hold about the user, as one JSON document ("Download my data"). */
 async function buildExport(user) {
   const userId = user._id;
-  const [profile, listings, shops, wishlist, reviews, notifications, sessions, tickets, chats] = await Promise.all([
+  const [profile, listings, shops, wishlist, reviews, notifications, sessions, tickets, chats, appReviews] = await Promise.all([
     User.findById(userId)
       .select('name phone email role status avatarUrl location coordinates bio addresses paymentMethods preferences sellerTypePreference referralCode featuredCredits soldCount boughtCount createdAt')
       .lean(),
@@ -167,6 +169,7 @@ async function buildExport(user) {
     Session.find({ user: userId }).sort({ createdAt: -1 }).lean(),
     SupportTicket.find({ user: userId }).lean(),
     Chat.find({ participants: userId }).populate('listing', 'title').lean(),
+    AppReview.find({ user: userId }).select('text rating createdAt').lean(),
   ]);
 
   const messages = await Message.find({ chat: { $in: chats.map((c) => c._id) }, deletedFor: { $ne: userId } })
@@ -188,6 +191,7 @@ async function buildExport(user) {
     shops: shops.map((s) => ({ ...s, panNumber: openField(s.panNumber), vatNumber: openField(s.vatNumber) })),
     wishlist: wishlist?.listings || [],
     reviewsWritten: reviews,
+    appReviews,
     chats: chats.map((c) => ({
       id: String(c._id),
       listing: c.listing?.title || '',

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import Icon from '../../components/Icon';
 import LogoutConfirmModal from '../../components/LogoutConfirmModal';
+import AppAboutSection from '../../components/AppAboutSection';
 import { Float, PressableScale, Pulse, Reanimated, SoftPop, enterCard, enterUp } from '../../components/Motion';
 import { AdminHeader, toneColors } from '../../components/admin/AdminKit';
 import { useAuth } from '../../context/AuthContext';
@@ -137,6 +138,8 @@ export default function AdminMoreScreen({ navigation }) {
         ) : null}
         {switchError ? <Text style={styles.switchError}>{switchError}</Text> : null}
 
+        <AppAboutSection style={styles.about} />
+
         <PressableScale onPress={() => setConfirmLogout(true)} entering={enterUp(LINKS.length + 2, 45)} contentStyle={styles.logout}>
           <Icon name="log-out" size={18} color={colors.error} />
           <Text style={styles.logoutText}>{t('adminMore.logout')}</Text>
@@ -219,6 +222,8 @@ const createStyles = (colors) => ({
     boxShadow: colors.clay,
   },
   switchError: { marginTop: 8, marginHorizontal: 20, fontSize: 12, fontWeight: '600', color: colors.error },
+
+  about: { marginTop: 18, marginHorizontal: 16 },
 
   logout: {
     flexDirection: 'row',

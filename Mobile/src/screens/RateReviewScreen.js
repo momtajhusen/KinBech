@@ -98,7 +98,9 @@ export default function RateReviewScreen({ navigation, route }) {
           title: data?.code === 'DEAL_REQUIRED' ? t('rateReview.notYet') : t('rateReview.failedTitle'),
           message: data?.code === 'DEAL_REQUIRED'
             ? t('rateReview.dealRequired')
-            : error,
+            : data?.code === 'DUPLICATE_REVIEW'
+              ? t('rateReview.duplicateReview')
+              : error,
           onConfirm: () => setAlertConfig(null),
         }));
         return;

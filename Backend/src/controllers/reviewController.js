@@ -1,4 +1,6 @@
 const Review = require('../models/Review');
+const AppReview = require('../models/AppReview');
+const { DUPLICATE_REVIEW, reviewTextKey, isDuplicateReviewKey } = require('../utils/reviewText');
 const User = require('../models/User');
 const Listing = require('../models/Listing');
 const Shop = require('../models/Shop');
@@ -56,6 +58,17 @@ async function createReview(req, res, next) {
       return res.status(400).json({ message: 'You have already reviewed this listing' });
     }
 
+    const reviewText = String(review || '').slice(0, 500);
+    const reviewKey = reviewTextKey(reviewText);
+    if (reviewKey) {
+      const previous = await Review.find({ reviewer: req.user._id, review: { $nin: ['', null] } })
+        .select('review reviewKey')
+        .lean();
+      if (previous.some((row) => (row.reviewKey || reviewTextKey(row.review)) === reviewKey)) {
+        return res.status(409).json(DUPLICATE_REVIEW);
+      }
+    }
+
     if (review) {
       const contentCheck = await evaluatePublicText({ review: String(review) }, 'review');
       if (!contentCheck.ok) {
@@ -72,7 +85,8 @@ async function createReview(req, res, next) {
       chat: chat._id,
       listing: listing._id,
       rating: stars,
-      review: String(review || '').slice(0, 500),
+      review: reviewText,
+      reviewKey: reviewKey || undefined,
       tags: Array.isArray(tags) ? tags.slice(0, 10).map(String) : [],
       // Deal-verified reviews go live; admins can still reject them.
       status: 'approved',
@@ -91,6 +105,28 @@ async function createReview(req, res, next) {
       }
     });
   } catch (error) {
+    if (isDuplicateReviewKey(error)) return res.status(409).json(DUPLICATE_REVIEW);
+    next(error);
+  }
+}
+
+async function createAppReview(req, res, next) {
+  try {
+    const text = String(req.body?.text || '').trim().slice(0, 500);
+    const reviewKey = reviewTextKey(text);
+    const rating = Number(req.body?.rating);
+    if (!reviewKey) return res.status(400).json({ message: 'Review text is required' });
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      return res.status(400).json({ message: 'A rating from 1 to 5 is required' });
+    }
+
+    if (await AppReview.exists({ user: req.user._id, reviewKey })) {
+      return res.status(409).json(DUPLICATE_REVIEW);
+    }
+    const saved = await AppReview.create({ user: req.user._id, text, reviewKey, rating });
+    res.status(201).json({ id: saved._id });
+  } catch (error) {
+    if (isDuplicateReviewKey(error)) return res.status(409).json(DUPLICATE_REVIEW);
     next(error);
   }
 }
@@ -233,6 +269,7 @@ module.exports = {
   refreshRatings,
   backfillReviewSellers,
   createReview,
+  createAppReview,
   getShopReviews,
   getUserReviews,
   getMyReviews,

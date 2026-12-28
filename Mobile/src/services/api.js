@@ -871,6 +871,8 @@ export const api = {
     request('/auth/support', { method: 'POST', body: JSON.stringify(payload) }),
   createReview: (payload) =>
     request('/reviews', { method: 'POST', body: JSON.stringify(payload) }),
+  createAppReview: (payload) =>
+    request('/reviews/app', { method: 'POST', body: JSON.stringify(payload) }),
   getUserReviews: (userId) => request(`/reviews/user/${userId}`),
   getMyReviews: () => request('/reviews/my'),
   

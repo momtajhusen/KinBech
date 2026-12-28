@@ -371,6 +371,7 @@
     "notYet": "Not yet",
     "failedTitle": "Review failed",
     "dealRequired": "You can rate the seller once your meetup for this item is done.",
+    "duplicateReview": "You have already given this review.",
     "submittedTitle": "Review Submitted",
     "submittedMessage": "Thank you for your feedback!",
     "errorTitle": "Error",

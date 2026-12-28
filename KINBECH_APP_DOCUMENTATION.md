@@ -128,7 +128,7 @@ Buyer nearby listings dekhta hai, save karta hai, chat karta hai, call karta hai
 
 ### Reviews, reports, notifications
 
-- **IMPLEMENTED** — Rate and review — deal ke baad rating de sakte hain.
+- **IMPLEMENTED** — Rate and review — deal ke baad rating de sakte hain. Ek hi user wahi review text dobara submit nahi kar sakta.
 - **IMPLEMENTED** — Meetup safety feedback — meetup spot safe tha ya nahi, ye bata sakte hain.
 - **IMPLEMENTED** — Report or block user — user report ya block ho sakta hai.
 - **IMPLEMENTED** — Notifications — chat, call, listing, aur deal updates milte hain.
@@ -161,6 +161,7 @@ Buyer nearby listings dekhta hai, save karta hai, chat karta hai, call karta hai
 - **IMPLEMENTED** — Download my data — apna data file download kar sakta hai.
 - **IMPLEMENTED** — Delete account — account deletion request kar sakta hai.
 - **IMPLEMENTED** — Help, contact, legal pages — support aur policy padh sakta hai.
+- **IMPLEMENTED** — About aur Play Store review — Profile (guest, buyer, individual seller, store seller), apni Seller Profile, apni Shop Profile, Agent Home, aur Admin More par About section hai. Review KinBech dabane par app ke andar review sheet khulti hai. English aur Nepali mein 4-4 chhote review suggestions hain. User 1 se 5 star rating chunta hai aur review likhta hai, ya suggestion ke copy icon se text bharta aur copy karta hai. Sheet ka Review KinBech button rating aur text save karta hai, text copy karta hai, aur Play Store ka reviews section kholta hai, jahan user paste karta hai. Wahi user wahi text dobara de to app batati hai ki review pehle se diya ja chuka hai. Guest ka record phone par rehta hai.
 - **IMPLEMENTED** — Offline saved data — pehle load hua data offline bhi dikh sakta hai.
 - **IMPLEMENTED** — Tester mode — tester account private test marketplace dekhta hai.
 
@@ -232,7 +233,7 @@ Har screen ke liye naam, role, kya dikhta hai, aur user kya karta hai.
 #### Profile
 
 - Role: buyer, individual seller, store seller
-- UI: guest ho to login card. Member ho to photo, stats, badges, listings, purchases, wallet, wishlist, check-in, leaderboard, recently viewed, settings.
+- UI: guest ho to login card. Member ho to photo, stats, badges, listings, purchases, wallet, wishlist, check-in, leaderboard, recently viewed, settings, About section with Play Store review.
 - Flow: user apna account manage karta hai aur related screens kholta hai. Shop account par store shortcuts dikhte hain.
 
 #### All Categories
@@ -304,13 +305,13 @@ Har screen ke liye naam, role, kya dikhta hai, aur user kya karta hai.
 #### Seller Profile
 
 - Role: buyer
-- UI: seller photo, naam, location, listings, chat, call, report.
+- UI: seller photo, naam, location, listings, chat, call, report. Apni profile par app ka About aur review section.
 - Flow: buyer seller ke items dekhta hai, chat ya call karta hai.
 
 #### Shop Profile
 
 - Role: buyer, store seller
-- UI: cover, logo, hours, products, reviews, about. Buyer: chat, call, directions, follow, showroom. Owner: Add, Edit, Stats, Report, QR.
+- UI: cover, logo, hours, products, reviews, about. Buyer: chat, call, directions, follow, showroom. Owner: Add, Edit, Stats, Report, QR, app ka About aur review section.
 - Flow: buyer store browse karta hai. Owner store manage karta hai.
 
 #### Showroom
@@ -329,7 +330,7 @@ Har screen ke liye naam, role, kya dikhta hai, aur user kya karta hai.
 
 - Role: buyer
 - UI: stars, tags, review text, meetup spot safe question.
-- Flow: deal ke baad user rating deta hai aur review submit karta hai.
+- Flow: deal ke baad user rating deta hai aur review submit karta hai. Wahi review text pehle diya ho to app batati hai ki review pehle se diya ja chuka hai.
 
 #### Report Block User
 
@@ -760,7 +761,7 @@ Field agent ek normal KinBech user rehta hai. Super Admin us account ko agent ba
 #### Agent Home
 
 - Role: field agent
-- UI: aaj ke counts, duty, drafts, due visits, streak, month rank, flagged photos, training banner, marketplace switch, Scan account QR.
+- UI: aaj ke counts, duty, drafts, due visits, streak, month rank, flagged photos, training banner, marketplace switch, Scan account QR, About section with Play Store review.
 - Flow: agent aaj ka kaam dekhta hai, draft visit kholta hai. Training pass na ho to visit nahi khulti, pehle training screen aati hai. Onboarding ke dauran Scan account QR se dukandar ke phone ka QR scan karke uska account is phone par add aur switch kar sakta hai. Agent mode on hone par bhi Accounts, Account QR, Scan account QR, aur Training khule rehte hain.
 
 #### Training
@@ -772,7 +773,7 @@ Field agent ek normal KinBech user rehta hai. Super Admin us account ko agent ba
 #### Visit
 
 - Role: field agent
-- UI: progress bar, checklist, photos, interest, next visit date, Scan account QR, Chat, Call, Rate list photo jab flag on ho, WhatsApp status poster jab flag on ho.
+- UI: progress bar, checklist (self-test step mein seller account se review aur rating dene ka nirdesh), photos, interest, next visit date, Scan account QR, Chat, Call, Rate list photo jab flag on ho, WhatsApp status poster jab flag on ho.
 - Flow: agent GPS se visit shuru karta hai, steps bharta hai, submit karta hai. Visit screen se Scan account QR khul sakta hai. Dukandar ka KinBech account mil jaye to Chat aur Call se seedha baat ho sakti hai. Account na ho to app batati hai. Rate list flag on ho aur shop link ho to photo AI se drafts banti hain. Agent shopkeeper account par switch karke Shop Drafts mein check karta hai, item photo jodta hai, aur Publish all ready drafts se live karta hai. Net na ho to rate list photo phone par rehti hai. Status poster flag on ho aur shop link ho to agent usi dukaan ka public poster bana sakta hai.
 
 ---
@@ -1284,7 +1285,7 @@ Har page ke liye naam, Super Admin ko kya dikhta hai, aur kya action milta hai.
 #### Admin More
 
 - Role: Super Admin, admin
-- UI: profile, Live, Scam, Testers, Shops, Payments, Support, Reviews, switch to seller, logout.
+- UI: profile, Live, Scam, Testers, Shops, Payments, Support, Reviews, switch to seller, About section with Play Store review, logout.
 - Flow: admin extra screens kholta hai.
 - **IMPLEMENTED** — Admin More — Super Admin extra admin screens khol sakta hai, linked seller account par switch kar sakta hai, aur logout kar sakta hai.
 
@@ -1381,6 +1382,7 @@ Backend account, listing, chat, shop, AI, moderation, aur admin kaam chalata hai
 - **IMPLEMENTED** — Chat API — messages, offers, meetup, calls.
 - **IMPLEMENTED** — Shop API — shop profile, analytics, sales report, storefront QR, WhatsApp status poster.
 - **IMPLEMENTED** — Wishlist, notifications, reports, reviews APIs.
+- **IMPLEMENTED** — Duplicate review rok — `POST /reviews` ek reviewer ka wahi review text dobara save nahi karta. `POST /reviews/app` app review ka text aur 1–5 rating `app_reviews` mein save karta hai. Dono jagah user aur review text par unique index hai.
 - **IMPLEMENTED** — Media upload API — photos aur video upload.
 - **IMPLEMENTED** — AI API — listing suggest, image search, voice search, voice sell.
 - **IMPLEMENTED** — Map, categories, sellers APIs.
@@ -1451,7 +1453,7 @@ Is section se jaldi scan karo. Har line pehle se documented hai. Detail usi role
 | Chat and Call | Buyer | Messages, offers, meetup, voice note, in-app call |
 | Profiles | Buyer | Seller, shop, follow, showroom, QR |
 | Check-in, Leaderboard, Badges | Buyer | Store check-in, ranks, badges |
-| Account | Buyer | Google sign-in, wallet, privacy, devices, QR se multiple accounts, delete account, notification type switches |
+| Account | Buyer | Google sign-in, wallet, privacy, devices, QR se multiple accounts, delete account, notification type switches, About section with Play Store review suggestions, star rating, aur duplicate review rok |
 
 ### Individual Seller scan
 
@@ -1476,7 +1478,7 @@ Is section se jaldi scan karo. Har line pehle se documented hai. Detail usi role
 
 | Screen or area | Role | Key features |
 |---|---|---|
-| Agent Home, Targets, Visit, Training | Field agent | Duty, walk-in shop, GPS visit, checklist, offline sync, QR se dukandar account add, in-app chat aur call, streak, training test, flagged photo feedback, rate list photo drafts |
+| Agent Home, Targets, Visit, Training | Field agent | Duty, walk-in shop, GPS visit, checklist (self-test mein seller review aur rating), offline sync, QR se dukandar account add, in-app chat aur call, streak, training test, flagged photo feedback, rate list photo drafts |
 | My shops and Report | Field agent | Raw/complete tags, A-Z timeline, day and week counts |
 
 ### AI scan
@@ -1519,6 +1521,7 @@ Is section se jaldi scan karo. Har line pehle se documented hai. Detail usi role
 | Area | Status | What is saved or served |
 |---|---|---|
 | Account, listing, chat, shop | **IMPLEMENTED** | Login, posts, messages, analytics, demand events, matching, store alerts, live demand board |
+| Reviews | **IMPLEMENTED** | Seller reviews, app review with star rating, duplicate review text rok |
 | AI, media, map, categories | **IMPLEMENTED** | Suggest, upload, nearby, categories |
 | Push, realtime, moderation | **IMPLEMENTED** | Alerts, live updates, safety checks, pushRules send gate default off |
 | Admin scopes and activity log | **IMPLEMENTED** | Permission ke hisaab se admin kaam |

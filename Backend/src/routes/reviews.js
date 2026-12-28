@@ -1,5 +1,5 @@
 const { Router } = require('express');
-const { createReview, getShopReviews, getUserReviews, getMyReviews, getAllReviews, updateReviewStatus } = require('../controllers/reviewController');
+const { createReview, createAppReview, getShopReviews, getUserReviews, getMyReviews, getAllReviews, updateReviewStatus } = require('../controllers/reviewController');
 const { requireAuth, requireScope } = require('../middleware/auth');
 const { auditRoute } = require('../utils/audit');
 
@@ -7,6 +7,7 @@ const router = Router();
 
 // User routes
 router.post('/', requireAuth, createReview);
+router.post('/app', requireAuth, createAppReview);
 router.get('/my', requireAuth, getMyReviews);
 router.get('/shop/:shopId', getShopReviews);
 router.get('/user/:userId', getUserReviews);

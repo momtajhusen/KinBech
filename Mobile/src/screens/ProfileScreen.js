@@ -3,7 +3,6 @@ import Icon from '../components/Icon';
 import { useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next';
-import Constants from 'expo-constants';
 import { ActivityIndicator, Image, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
@@ -22,6 +21,7 @@ import { useAccountStatus } from '../hooks/useAccountStatus';
 import { useAccountSwitch } from '../hooks/useAccountSwitch';
 import AccountStatusCard from '../components/AccountStatusCard';
 import TesterModeButton from '../components/TesterModeButton';
+import AppAboutSection from '../components/AppAboutSection';
 import { isFieldAgentUser, setAgentMode } from '../utils/agentMode';
 import { resetRoot } from '../navigation/navigationRef';
 import { dateLocale } from '../i18n';
@@ -213,14 +213,7 @@ function GuestProfile({ navigation }) {
             </View>
           </View>
 
-          <View style={styles.footer}>
-            <Text style={styles.appName}>KinBech</Text>
-            <Text style={styles.appInfo}>
-              {Constants.expoConfig?.version
-                ? t('profile.footerVersion', { version: Constants.expoConfig.version })
-                : t('profile.footer')}
-            </Text>
-          </View>
+          <AppAboutSection />
         </View>
       </ScrollView>
     </View>
@@ -852,6 +845,8 @@ function MemberProfile({ navigation }) {
             </View>
           ) : null}
 
+          <AppAboutSection tint={sectionTint} />
+
           <Pressable
             style={({ pressed }) => [styles.logoutBtn, pressed && styles.pressed]}
             onPress={() => setShowLogoutModal(true)}
@@ -859,15 +854,6 @@ function MemberProfile({ navigation }) {
             <Icon name="log-out-outline" size={17} color={colors.danger} />
             <Text style={styles.logoutText}>{t('profile.logout')}</Text>
           </Pressable>
-
-          <View style={styles.footer}>
-            <Text style={styles.appName}>KinBech</Text>
-            <Text style={styles.appInfo}>
-              {Constants.expoConfig?.version
-                ? t('profile.footerVersion', { version: Constants.expoConfig.version })
-                : t('profile.footer')}
-            </Text>
-          </View>
         </View>
       </ScrollView>
 
@@ -1439,18 +1425,5 @@ const createStyles = (colors) => ({
     fontSize: 15,
     fontWeight: '700',
     color: colors.danger,
-  },
-  footer: {
-    alignItems: 'center',
-    gap: 2,
-  },
-  appName: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: colors.textSecondary,
-  },
-  appInfo: {
-    fontSize: 11,
-    color: colors.textMuted,
   },
 });

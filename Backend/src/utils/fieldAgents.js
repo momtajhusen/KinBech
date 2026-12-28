@@ -29,7 +29,7 @@ const VISIT_STEPS = [
   { key: 'consent', required: true, proof: 'form', label: 'Shopkeeper consent, name and phone' },
   { key: 'store_profile', required: true, proof: 'auto', label: 'Store profile' },
   { key: 'items_20', required: true, proof: 'auto', label: 'Main items listed' },
-  { key: 'self_test', required: true, proof: 'tick', label: 'Self-test from another phone' },
+  { key: 'self_test', required: true, proof: 'tick', label: 'Self-test from another phone. After setup, give both a review and a rating from the seller account in the mobile app (Profile > About > Review KinBech)' },
   { key: 'qr_banner', required: true, proof: 'photo', label: 'Store QR banner placed' },
   { key: 'qr_checkin', required: true, proof: 'photo', label: 'Check-in QR placed' },
   { key: 'parchi', required: false, proof: 'tick', label: 'Printed slip given' },
